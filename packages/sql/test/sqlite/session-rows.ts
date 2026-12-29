@@ -13,9 +13,8 @@
 // an unknown pragma (`pragma x = …`, the probe for the grammar's value forms)
 // compiles to nothing; such a row says so in `readback`.
 //
-// PENDING_L6 holds texts both engines accept that need the DML (L6) this
-// parser doesn't read yet; they are not oracle rows until they parse
-// (session.test.ts fails once one does). L5's (PENDING_L5) are rows now.
+// The texts L7 left for L5 (queries) and L6 (DML and triggers) under EXPLAIN
+// are rows now.
 
 import { REFUSED } from "../../src/sqlite/engine-lists";
 import type { StmtRow } from "./table-rows";
@@ -393,6 +392,15 @@ const HAND_ROWS: SessionRow[] = [
   stp("rejected", "explain create table t(a, b from)", "explain: the inner statement's name check stops it"),
   no("explain create table z(a, b from)", "explain: the companion, refused at from"),
   no("explain explain begin", "explain: twice"),
+  // L6: the DML and triggers under EXPLAIN (L7's PENDING_L6).
+  ok("explain insert into t values (1, 2, 3)", "explain: INSERT"),
+  ok("explain query plan update t set a = 1", "explain: QUERY PLAN of UPDATE"),
+  ok("explain delete from t", "explain: DELETE"),
+  ok("explain replace into t values (1, 2, 3)", "explain: REPLACE"),
+  ok("explain with c as (select 1 limit 1) delete from t", "explain: WITH before DELETE"),
+  ok("explain insert into u values (1, 2, 3) on conflict (id) do update set a = 1 returning *", "explain: an upsert"),
+  ok("explain create trigger z after insert on t begin select 1; end", "explain: CREATE TRIGGER"),
+  ok("explain drop trigger tr", "explain: DROP TRIGGER"),
   no("explain query plan explain begin", "explain: QUERY PLAN then EXPLAIN"),
   no("explain query begin", "explain: QUERY without PLAN"),
   no("explain plan begin", "explain: PLAN alone"),
@@ -507,13 +515,4 @@ const HAND_TEXTS = new Set(HAND_ROWS.map((row) => row.stmt));
 export const SESSION_ROWS: readonly SessionRow[] = [
   ...HAND_ROWS,
   ...NAME_ROWS.filter((row) => !HAND_TEXTS.has(row.stmt)),
-];
-
-/** Texts both engines accept that need L6's DML and triggers under EXPLAIN. */
-export const PENDING_L6: readonly string[] = [
-  "explain insert into t values (1, 2, 3)",
-  "explain query plan update t set a = 1",
-  "explain delete from t",
-  "explain replace into t values (1, 2, 3)",
-  "explain create trigger z after insert on t begin select 1; end",
 ];

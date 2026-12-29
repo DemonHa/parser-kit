@@ -8,7 +8,7 @@ import { createInputStream, ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { createSqliteGrammar, type Statement } from "../../src/sqlite/grammar";
 import { createSqliteLexer } from "../../src/sqlite/lexer";
-import { BANNED_PRAGMAS, PENDING_L6, SESSION_ROWS } from "./session-rows";
+import { BANNED_PRAGMAS, SESSION_ROWS } from "./session-rows";
 
 const parse = (text: string): Statement => createSqliteGrammar().statement.parse(text);
 const parseAll = (text: string): Statement[] => createSqliteGrammar().statements.parse(text);
@@ -306,22 +306,5 @@ describe("the session rows", () => {
       return w.includes("pragma") && first !== "pragma";
     });
     expect(offending.map((row) => row.stmt)).toEqual([]);
-  });
-
-  it("wait for L6: the pending texts don't parse yet", () => {
-    for (const [slice, texts] of [["L6", PENDING_L6]] as const) {
-      const parsing = texts.filter((text) => {
-        try {
-          parseAll(text);
-          return true;
-        } catch {
-          return false;
-        }
-      });
-      expect(
-        parsing,
-        `${slice} parses these now: move them from PENDING_${slice} into SESSION_ROWS (session-rows.ts) and run \`pnpm oracle:sqlite --update\``,
-      ).toEqual([]);
-    }
   });
 });

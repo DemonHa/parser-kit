@@ -42,6 +42,7 @@ import {
   type Rule,
   type Span,
 } from "@parser-kit/core";
+import { buildDml, DML_WORDS, type DmlStmt } from "./dml";
 import { createSqliteLexer, type NameQuote, quoteOf, rawName, type SqliteTokenType, separatorError } from "./lexer";
 import { buildQueries, type Over, type Query, startsQuery } from "./select";
 import { buildSession, SESSION_WORDS, type SessionStmt } from "./session";
@@ -162,8 +163,8 @@ export type Expr =
 
 export type ExprKind = Expr["kind"];
 
-/** Every statement the grammar reads: the DDL (tables.ts) and the session statements (session.ts). */
-export type Statement = Stmt | SessionStmt;
+/** Every statement the grammar reads: the DDL and queries (tables.ts), the session statements (session.ts) and the DML and triggers (dml.ts). */
+export type Statement = Stmt | SessionStmt | DmlStmt;
 
 // --- binding powers ---
 
@@ -268,6 +269,19 @@ const pend = (ctx: Ctx, message: string, span: Span, overrides = false): void =>
   let list = pendingChecks.get(ctx);
   if (list === undefined) pendingChecks.set(ctx, (list = []));
   list.push({ message, start: span.start, end: span.end, follower, overrides });
+};
+
+/**
+ * SQLite ends the input with a virtual `;`. Inside a trigger body that `;`
+ * ends the step, so the actions it reduces run and the checks pending on the
+ * end fire before the parse fails for want of END (`incomplete input`): they
+ * move to just before the end of the text (L6).
+ */
+const endStepAtEnd = (ctx: Ctx): void => {
+  if (ctx.peek() !== null) return;
+  const end = ctx.lastEnd();
+  const atEnd: Position = { row: end.row, col: end.col - 0.5 };
+  for (const check of pendingChecks.get(ctx) ?? []) if (check.follower === END) check.follower = atEnd;
 };
 
 const sameFollower = (a: Pending, b: Pending) => !before(a.follower, b.follower) && !before(b.follower, a.follower);
@@ -856,12 +870,30 @@ const buildGrammar = (): SqliteGrammar => {
     numberChecks,
     query: (ctx) => queries.query(ctx),
     numberedParameters: (ctx) => numbered.get(ctx) ?? 0,
+    trigger: (ctx, start, temp) => dml.createTrigger(ctx, start, temp),
+  });
+  const dml = buildDml({
+    expr: (ctx) => climb(ctx, 0),
+    orderItem,
+    pend,
+    numberedParameters: (ctx) => numbered.get(ctx) ?? 0,
+    endStepAtEnd,
+    queries,
   });
 
-  /** The statement dispatch: a session word to session.ts, SELECT, VALUES or WITH to select.ts (L5), the rest to the DDL rules. */
+  /** The statement dispatch: a session word to session.ts, INSERT / REPLACE / UPDATE / DELETE (also after WITH) to dml.ts (L6), SELECT, VALUES or WITH to select.ts (L5), the rest to the DDL rules. */
   const dispatch = (ctx: Ctx): Statement => {
     const tok = ctx.peek();
     if (tok !== null && tok.type === "ident" && SESSION_WORDS.has(tok.value)) return session.statement(ctx);
+    if (tok !== null && tok.type === "ident" && DML_WORDS.has(tok.value)) return dml.statement(ctx);
+    if (isWord(tok, "with")) {
+      // A statement's WITH, read once: INSERT, REPLACE, UPDATE or DELETE take it (L6), else the query does.
+      const w = queries.withClause(ctx);
+      const next = ctx.peek();
+      if (next !== null && next.type === "ident" && DML_WORDS.has(next.value)) return dml.statement(ctx, w);
+      if (!isWord(next, "select", "values")) return expected(ctx, "SELECT, VALUES, INSERT, REPLACE, UPDATE or DELETE");
+      return { kind: "select", query: queries.query(ctx, w), span: spanFrom(w.span.start, ctx) };
+    }
     if (startsQuery(tok)) {
       const start = ctx.position();
       return { kind: "select", query: queries.query(ctx), span: spanFrom(start, ctx) };

@@ -1,6 +1,6 @@
-// R1 for SQLite expressions, DDL and session statements and queries: generated
-// text (arbitraries.ts, table-arbitraries.ts, session-arbitraries.ts,
-// query-arbitraries.ts) parses, prints
+// R1 for SQLite expressions, DDL and session statements, queries, and DML and
+// triggers: generated text (arbitraries.ts, table-arbitraries.ts,
+// session-arbitraries.ts, query-arbitraries.ts, dml-arbitraries.ts) parses, prints
 // back to the same tree and prints the same again, at every width. Seeded and
 // capped as the PostgreSQL property tests are (harness/property.ts).
 
@@ -10,6 +10,7 @@ import { roundTrips, run, TIMEOUT } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
 import { sqliteExpressions, sqliteStatements } from "../sqlite-adapter";
 import { expression } from "./arbitraries";
+import { dmlStatement, triggerStatement } from "./dml-arbitraries";
 import { query } from "./query-arbitraries";
 import { sessionStatement } from "./session-arbitraries";
 import { ddlStatement } from "./table-arbitraries";
@@ -90,6 +91,7 @@ describe("SQLite queries, generated", () => {
     },
     TIMEOUT,
   );
+  // Capped at 100: 200 runs took 4.7 s of vitest's 5 s on CI's Node 18 runner (harness/property.ts's rule).
   it(
     "R1: print back to the same tree",
     () => {
@@ -98,9 +100,32 @@ describe("SQLite queries, generated", () => {
           const failures = roundTrips(d, text, OPTION_SETS);
           if (failures.length > 0) throw new Error(failures.join("\n"));
         }),
-        run(200),
+        run(100),
       );
     },
     TIMEOUT,
   );
+});
+
+describe("SQLite DML and triggers, generated", () => {
+  const d = sqliteStatements();
+  // Capped at 100 for DML, whose statements carry generated queries: 200 runs took 4.6 s on CI's Node 18 runner.
+  for (const [what, arb, runs] of [
+    ["DML", dmlStatement, 100],
+    ["triggers", triggerStatement, 200],
+  ] as const) {
+    it(
+      `R1: ${what} print back to the same tree`,
+      () => {
+        fc.assert(
+          fc.property(arb(), (text) => {
+            const failures = roundTrips(d, text, OPTION_SETS);
+            if (failures.length > 0) throw new Error(failures.join("\n"));
+          }),
+          run(runs),
+        );
+      },
+      TIMEOUT,
+    );
+  }
 });

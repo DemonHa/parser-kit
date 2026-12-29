@@ -304,8 +304,10 @@ internals and grammar-authoring gotchas.
   (L4: CREATE TABLE, CREATE INDEX, CREATE VIRTUAL TABLE, ALTER TABLE, DROP
   TABLE / INDEX), the session statements (L7: PRAGMA, transactions and
   savepoints, ATTACH / DETACH, VACUUM, ANALYZE, REINDEX, EXPLAIN [QUERY
-  PLAN]) and the queries (L5: SELECT, compounds, WITH, VALUES, FROM and
-  joins, windows, subqueries, CREATE VIEW, DROP VIEW, CREATE TABLE … AS).
+  PLAN]), the queries (L5: SELECT, compounds, WITH, VALUES, FROM and
+  joins, windows, subqueries, CREATE VIEW, DROP VIEW, CREATE TABLE … AS) and
+  the DML and triggers (L6: INSERT / REPLACE with upserts and RETURNING,
+  UPDATE, DELETE, WITH before each, CREATE / DROP TRIGGER).
   - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
     `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
     `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators
@@ -430,7 +432,9 @@ internals and grammar-authoring gotchas.
     allowed in views` on the same test (`sqlite3CreateView` raises it first,
     before any name lookup; only a parameter that got a number counts:
     `?0`/`?00` and `?N` past the limit don't, so `create view z as select ?0`
-    keeps `?0`'s check). Precedent for L6 (`trigger cannot use variables`).
+    keeps `?0`'s check). L6 mirrors `trigger cannot use variables` on the
+    same test. DROP TRIGGER (L6) is read here beside DROP VIEW; CREATE TRIGGER
+    is `dml.ts`'s, reached through the kit's `trigger` hook.
   - `select.ts` (L5): the query rules (`buildQueries`) and their AST, shaped
     after MySQL's for S5: a `Query` (WITH, a body, ORDER BY and LIMIT of the
     whole) over a body of SELECTs and VALUES chained by set operations to the
@@ -479,6 +483,44 @@ internals and grammar-authoring gotchas.
     statements: every refusal is a syntax error, and what SQLite reports after
     the parse (`unknown database x`, `no such table: x`, `unable to identify
     the object to be reindexed`, a name ATTACH resolves) is `invalid`.
+  - `dml.ts` (L6): INSERT / REPLACE (OR and a conflict action, INTO required,
+    `[schema.]t`, an alias with AS only, an `idlist` of columns, DEFAULT
+    VALUES or a query, an upsert chain where only the last may lack a target,
+    RETURNING), UPDATE (OR, AS, INDEXED BY / NOT INDEXED, SET items `a = e`,
+    `a == e` or `(a, …) = e` (`list` kept for one column), FROM through
+    `select.ts`'s `from`, WHERE, RETURNING), DELETE (FROM, AS, INDEXED BY,
+    WHERE, RETURNING), and CREATE TRIGGER (`DmlStmt`); `grammar.ts`'s dispatch
+    reads a statement's WITH once and hands it to INSERT, REPLACE, UPDATE or
+    DELETE, else to the query (`select.ts`'s `query(ctx, w)`); a query's WITH
+    never takes DML. No ORDER BY / LIMIT on UPDATE or DELETE (optional build).
+    **The upsert's ON:** after INSERT … SELECT … FROM, an ON after an item
+    that has no ON or USING yet is the join's, as SQLite's LALR parser reads
+    it (`select * from t on conflict do nothing` fails at DO); `select.ts`'s
+    FROM reader already takes it, so an upsert follows a query only after
+    WHERE, GROUP BY, HAVING, WINDOW, ORDER BY, LIMIT, a join's ON or USING, or
+    no FROM. **Trigger bodies** are the same readers in trigger mode: SELECT
+    (WITH allowed), VALUES, INSERT / REPLACE, UPDATE (FROM allowed), DELETE,
+    each ending in `;`; no DEFAULT VALUES, no WITH before DML, no RETURNING
+    on UPDATE or DELETE (syntax errors); a target's AS alias is 3.55 only. END
+    is a plain name inside a step; the body's END is the first `end` after a
+    step's `;`. **Checks mirrored**, with SQLite's timing: `N columns assigned
+    M values` for a SET list whose value isn't a subquery (a row value counts
+    its items, anything else one; a subquery is counted at code generation:
+    `invalid`), as the item is reduced (overriding); in a body, INDEXED BY /
+    NOT INDEXED (the `tridxby` reduction, overriding), RETURNING on INSERT
+    (overriding), and, as the step reduces at its `;`, a qualified target and
+    NULLS in the first upsert's target (yielding to an earlier message: `…
+    where 1_;` reports the separator; 3.39 raises the qualified-name check as
+    the name is read); a TEMP trigger's qualified name once BEGIN is read
+    (overriding); and, under L4's precedent, `trigger cannot use variables`
+    at the end (any parameter that got a number, as in CREATE VIEW). At the
+    end of input inside a body, SQLite's virtual `;` ends the step, so its
+    checks fire before `incomplete input` (`endStepAtEnd`). Not mirrored:
+    `all VALUES must have the same number of terms` (union rule, `only:
+    "3.39"`), upsert NULLS outside a trigger, RETURNING's `TABLE.*`, `ON
+    CONFLICT clause does not match`, `N values for M columns` (all after the
+    table lookup: `invalid`), and the trigger header's name checks
+    (`stopped`).
   - **Quotes are kept** (the `Expr` names' `quotes`, a call's or collation's
     `quote`): with DQS on (the default build, and 3.39 here) an unknown
     `"x"` falls back to the string `'x'` while `x`, `[x]` and `` `x` `` are
@@ -517,7 +559,15 @@ internals and grammar-authoring gotchas.
     SQLite names them by their text (`select (a) + (b)` names its column `(a)
     + (b)`, printed `a + b`), so an outer query that names such a column of a
     subquery, CTE or view by its text no longer resolves after printing; such
-    rows are `unprinted`.
+    rows are `unprinted`. `print/dml.ts` (L6) prints DML and triggers, a
+    clause per line when they don't fit (a trigger's header, BEGIN, a step per
+    line, END), spellings as written (REPLACE or INSERT OR REPLACE, `==`, a
+    one-column list, TEMP or TEMPORARY, FOR EACH ROW, a missing timing), and
+    refuses trees no text reads back as: what the grammar refuses (REPLACE
+    with OR, an upsert after DEFAULT VALUES or after one without a target,
+    empty lists, a body step's own WITH, DEFAULT VALUES, RETURNING or INDEXED
+    BY), what a mirrored check refuses, and an INSERT … SELECT whose FROM's
+    last item would take the upsert's ON.
   - `tokens.ts` holds the token predicates, `nameText`, the parse-context
     helpers (copied from MySQL's while `src/shared/` is locked; a follow-up
     for S5), `isNameIn(token, position)`, and (L5) `nameAt(ctx, position)`,
@@ -559,7 +609,11 @@ internals and grammar-authoring gotchas.
     GROUPS, PARTITION, RANGE, ROWS); an `AS` alias, a FROM table, a table
     function, INDEXED BY, USING and view or CTE columns read `column`, `t.*`
     reads `qualifier`, a view name `head`. Every other DDL slot reads
-    `column`, `type`, `collation` or `expr`. Later slices add positions to
+    `column`, `type`, `collation` or `expr`. L6 added no position: every DML
+    and trigger slot reads `column` but a trigger's name (`head`; after IF NOT
+    EXISTS `column`, as a view's) and
+    RETURNING's bare alias (`alias`), probed with all 147 keywords on both
+    engines. Later slices add positions to
     `POSITIONS` in `oracle.test.ts`; a position not yet recorded quotes on the
     strictest recorded list.
 
@@ -581,20 +635,25 @@ internals and grammar-authoring gotchas.
   golden), `quoting.test.ts` (built names in every DDL and query position),
   `schema-normalise.test.ts`, `property.test.ts`'s DDL R1 over
   `table-arbitraries.ts`; `session.test.ts` (session trees and refusals,
-  the session rows' rules: a PRAGMA first, no process-wide pragma, and the
-  tripwire for `PENDING_L5` / `PENDING_L6`), `session-print.test.ts` (P1–P4
+  the session rows' rules: a PRAGMA first, no process-wide pragma),
+  `session-print.test.ts` (P1–P4
   over `session-corpus.ts`, the family golden
   `test/stringify.sqlite.session.golden.sql`, built names in every session
   slot, the NotPrintable guards), `property.test.ts`'s session R1 over
   `session-arbitraries.ts`; L5's `select.test.ts` (query trees, every check
-  with its timing and the last-wins rule, the window keywords, depth, the
-  `PENDING_L6` texts), `query-print.test.ts` (P1–P4 over `query-corpus.ts`,
+  with its timing and the last-wins rule, the window keywords, depth, WITH
+  before DML), `query-print.test.ts` (P1–P4 over `query-corpus.ts`,
   the family golden `test/stringify.sqlite.query.golden.sql`, the window
   words printed, NotPrintable guards), `column-names.ts` with
   `column-names.test.ts` (the naming rule below), `property.test.ts`'s query
-  R1 over `query-arbitraries.ts`; the coverage battery
-  `test/sqlite-coverage.ts` (tables and indexes, virtual tables, ALTER/DROP,
-  queries, views, pragmas and session); and the engine oracle:
+  R1 over `query-arbitraries.ts`; L6's `dml.test.ts` (DML and trigger trees,
+  every check with its timing, the upsert's ON, END in a body, depth),
+  `dml-print.test.ts` (P1–P4 over `dml-corpus.ts`, DROP TRIGGER included,
+  the family golden `test/stringify.sqlite.dml.golden.sql`, NotPrintable
+  guards), `property.test.ts`'s DML and trigger R1 over `dml-arbitraries.ts`;
+  the coverage battery `test/sqlite-coverage.ts` (tables and indexes, virtual
+  tables, ALTER/DROP, queries, views, pragmas and session, DML, upserts,
+  triggers); and the engine oracle:
   - **Engines.** SQLite 3.55.0 (`@sqlite.org/sqlite-wasm` 3.55.0-build1, DQS=0
     compiled in, `ENABLE_UNKNOWN_SQL_FUNCTION`, which acts only under
     `EXPLAIN`) and 3.39.3 (`sql.js` 1.8.0: DQS on, no FTS5, no error offset;
@@ -653,7 +712,8 @@ internals and grammar-authoring gotchas.
     statement the parser reads (`accepted` or `invalid`) and its printed form
     (widths 80 and 1), statement by statement, and an EXPLAIN's statement on
     its own (with QUERY PLAN, its plan rows too; an EXPLAIN over a query,
-    L5, too): the same bytecode, or the
+    L5, or over DML, L6, too; an EXPLAIN of CREATE TRIGGER goes to the
+    trigger check): the same bytecode, or the
     same error; a row with a PRAGMA on fresh connections, the others on one
     connection per engine. The PRAGMA read-back runs each accepted PRAGMA
     row's pragmas and their printed forms on fresh connections, then reads
@@ -667,7 +727,24 @@ internals and grammar-authoring gotchas.
     which a constant SELECT leaves as it was) are the only steps that run
     statements; a CREATE TABLE … AS row steps its query in check 3, so every
     CTE in one carries a LIMIT (`acceptance.test.ts` fails one that doesn't:
-    a CTE recurses by naming itself, RECURSIVE or not).
+    a CTE recurses by naming itself, RECURSIVE or not). L6's checks (rows in
+    `dml-rows.ts`, each one statement on the fixture tables): **check 1 for
+    DML** compiles every accepted INSERT / REPLACE / UPDATE / DELETE row and
+    its printed form (widths 80 and 1) on the shared connection, and compares
+    RETURNING's column names (`comparableReturning`); **the effect check**
+    (after MySQL's M6a) runs each accepted DML hand row and its printed forms
+    on fresh connections on the fixture schema and `fixtures/data.sql`, and
+    compares the error, `changes()`, the RETURNING rows and every table's rows
+    (`effectUnrunnable` skips volatile calls); **the trigger check** creates
+    each accepted CREATE TRIGGER hand row and its printed forms on seeded
+    connections, compares the schema row, the stored text's tree (TEMP, IF
+    NOT EXISTS and the schema aside: SQLite stores `CREATE TRIGGER` and the
+    text from the unqualified name), the `EXPLAIN` of a statement that fires
+    it (trigger subprograms show in it on both engines; `Trace` rows' `p4`,
+    the step's text, and virtual-table addresses aside) and the tables after
+    running it. Check 3 leaves DML and CREATE TRIGGER rows out (DROP TRIGGER
+    stays in it). So DML rows, trigger bodies and CREATE TABLE … AS rows
+    carry a LIMIT on every CTE anywhere in their tree (`unboundedSteps`).
     A row with `unprinted` (why) is left out of the round trips and check 3: two STRICT types only 3.39
     passes, by its text trim of a trailing `always` / `generated`, which reads
     the spacing printing changes. A `stmt` row's `expect` follows
@@ -696,10 +773,11 @@ internals and grammar-authoring gotchas.
     nothing, so the answer constrains nothing (`stopped:` note, and a DDL row
     may collide with a fixture name only then); `invalid`, raised by the final
     action or later (resolution, codegen), so the parser accepts, including
-    end-of-statement shape rules not mirrored yet (`trigger cannot use
-    variables`, marked `shape` there: for the slice that parses it to decide,
-    with L4's and L5's as precedent); L5 mirrors `parameters are not allowed
-    in views` in `create_view` (`view parameters`); L4 widened
+    end-of-statement shape rules raised after a name lookup (marked `shape`
+    there); L5 mirrors `parameters are not allowed in views` in `create_view`
+    (`view parameters`), L6 `trigger cannot use variables` in
+    `create_trigger` (`trigger variables`) and decided the upsert target's
+    NULLS and RETURNING's `TABLE.*` stay `invalid`; L4 widened
     `check` to the end-of-statement rules the tokens alone decide and nothing
     defers, in their own statement kind only (`create_table`: STRICT types,
     WITHOUT ROWID's key and AUTOINCREMENT, generated columns only;

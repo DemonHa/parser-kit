@@ -306,7 +306,7 @@ describe("the SQLite expression grammar", () => {
     });
 
     it("never backtracks, so a check recorded is a check on the final tree", () => {
-      for (const file of ["grammar.ts", "select.ts"]) {
+      for (const file of ["grammar.ts", "select.ts", "dml.ts"]) {
         const source = readFileSync(new URL(`../../src/sqlite/${file}`, import.meta.url), "utf8");
         expect(source, file).not.toMatch(/\b(attempt|tryParse|optional|oneOf)\(/);
       }
@@ -315,7 +315,7 @@ describe("the SQLite expression grammar", () => {
     // SQLite's tokenizer makes WINDOW, OVER and FILTER keywords by the tokens around them, in any name slot, so
     // every reader that takes a bare word as a name asks `nameAt` (which asks `windowKeyword`), never `isNameIn`.
     it("reads every bare name through nameAt", () => {
-      for (const file of ["grammar.ts", "tables.ts", "select.ts", "session.ts"]) {
+      for (const file of ["grammar.ts", "tables.ts", "select.ts", "session.ts", "dml.ts"]) {
         const source = readFileSync(new URL(`../../src/sqlite/${file}`, import.meta.url), "utf8");
         expect(source, file).not.toMatch(/\bisNameIn\(/);
       }

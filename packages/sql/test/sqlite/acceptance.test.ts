@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createInputStream, ParseError } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { render } from "../../../../scripts/sqlite-keywords.mjs";
+import { isDmlStmt } from "../../src/sqlite/dml";
 import { KEYWORDS, REFUSED } from "../../src/sqlite/engine-lists";
 import { createSqliteGrammar } from "../../src/sqlite/grammar";
 import { createSqliteLexer, separatorError } from "../../src/sqlite/lexer";
@@ -398,14 +399,40 @@ describe("the SQLite engine lists", () => {
   });
 });
 
-/** Whether `text` holds a CREATE TABLE … AS with a CTE whose query has no LIMIT. */
-const unboundedCtas = (text: string): boolean =>
+/** The statements the oracle steps (check 3's CREATE TABLE … AS, L6's effect and trigger checks), EXPLAIN looked through. */
+const STEPPED = new Set(["createTableAs", "insert", "update", "delete", "createTrigger"]);
+
+/**
+ * Whether `text` holds a statement the oracle steps with a CTE, anywhere in its
+ * tree (subqueries, IN and EXISTS, VALUES rows, SET values, FROM, upserts,
+ * trigger body steps), whose query has no LIMIT. Walked without recursion.
+ */
+const unboundedSteps = (text: string): boolean =>
   createSqliteGrammar()
     .statements.parse(text)
-    .some(
-      (stmt) =>
-        stmt.kind === "createTableAs" && (stmt.query.with?.ctes.some((c) => c.query.limit === undefined) ?? false),
-    );
+    .map((stmt) => (stmt.kind === "explain" ? stmt.stmt : stmt))
+    .some((stmt) => {
+      if (!STEPPED.has(stmt.kind)) return false;
+      const todo: unknown[] = [stmt];
+      while (todo.length > 0) {
+        const node = todo.pop();
+        if (node === null || typeof node !== "object") continue;
+        if (Array.isArray(node)) {
+          todo.push(...node);
+          continue;
+        }
+        const ctes = (node as { with?: { ctes: { query: { limit?: unknown } }[] } }).with?.ctes;
+        if (ctes?.some((c) => c.query.limit === undefined)) return true;
+        for (const [key, child] of Object.entries(node)) if (key !== "span") todo.push(child);
+      }
+      return false;
+    });
+
+/** Whether a statement is L6's DML or a trigger, EXPLAIN looked through. */
+const isDmlRow = (text: string): boolean =>
+  createSqliteGrammar()
+    .statements.parse(text)
+    .some((stmt) => isDmlStmt(stmt.kind === "explain" ? stmt.stmt : stmt));
 
 describe("the SQLite statement grammar (DDL and queries) against the engines", () => {
   // An engine that stopped partway (a name check) read too little to say: the union rule counts only the
@@ -442,16 +469,35 @@ describe("the SQLite statement grammar (DDL and queries) against the engines", (
     expect(stmtRows.length).toBeGreaterThan(1700);
   });
 
-  // Check 3 runs CREATE TABLE … AS rows, which steps their query: every CTE in one must stop (a CTE that names
-  // itself recurses, RECURSIVE or not), so each carries a LIMIT.
-  it("has CREATE TABLE … AS rows whose every CTE carries a LIMIT", () => {
-    expect(unboundedCtas("create table z as with c(x) as (select 1 union all select x+1 from c) select * from c")).toBe(
-      true,
-    );
-    expect(unboundedCtas("create table z as with c(x) as (select 1 limit 1) select * from c")).toBe(false);
-    expect(unboundedCtas("select 1")).toBe(false);
-    const unbounded = stmtRows.filter((row) => row.expect === "accepted" && unboundedCtas(row.stmt)).map(label);
+  // Check 3 runs CREATE TABLE … AS rows, which steps their query, and L6's effect and trigger checks run DML and
+  // fire triggers: every CTE anywhere in one must stop (a CTE that names itself recurses, RECURSIVE or not), so
+  // each carries a LIMIT.
+  it("has rows the oracle steps whose every CTE carries a LIMIT", () => {
+    const loop = "with c(x) as (select 1 union all select x+1 from c)";
+    expect(unboundedSteps(`create table z as ${loop} select * from c`)).toBe(true);
+    expect(unboundedSteps("create table z as with c(x) as (select 1 limit 1) select * from c")).toBe(false);
+    expect(unboundedSteps(`create table z as select * from (${loop} select * from c)`)).toBe(true);
+    expect(unboundedSteps(`update t set a = (${loop} select x from c)`)).toBe(true);
+    expect(unboundedSteps(`insert into t ${loop} select x, x, x from c`)).toBe(true);
+    expect(unboundedSteps(`${loop} delete from t`)).toBe(true);
+    expect(unboundedSteps(`create trigger z after insert on t begin ${loop} select * from c; end`)).toBe(true);
+    expect(unboundedSteps(`explain create trigger z after insert on t begin ${loop} select * from c; end`)).toBe(true);
+    expect(unboundedSteps(`${loop} select * from c`)).toBe(false);
+    expect(unboundedSteps("select 1")).toBe(false);
+    const unbounded = stmtRows.filter((row) => row.expect === "accepted" && unboundedSteps(row.stmt)).map(label);
     expect(unbounded).toEqual([]);
+  });
+
+  // L6's effect and trigger checks run each DML or trigger row alone on the fixture tables.
+  it("has DML and trigger rows of one statement each", () => {
+    expect(isDmlRow("delete from t")).toBe(true);
+    expect(isDmlRow("explain create trigger z after insert on t begin select 1; end")).toBe(true);
+    expect(isDmlRow("select 1")).toBe(false);
+    const parse = (text: string) => createSqliteGrammar().statements.parse(text);
+    const mixed = stmtRows
+      .filter((row) => row.expect === "accepted" && isDmlRow(row.stmt) && parse(row.stmt).length !== 1)
+      .map(label);
+    expect(mixed).toEqual([]);
   });
 
   it("fails as 3.55 does: its message where it isn't a plain syntax error, and at its offset", () => {

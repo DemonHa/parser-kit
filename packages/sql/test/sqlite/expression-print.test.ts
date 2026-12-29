@@ -12,6 +12,7 @@ import { createSqlitePrinter } from "../../src/sqlite/print";
 import { parityAst, parityDiagnostics, serialise } from "../harness/parity";
 import { familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import { sqliteExpressions, sqliteStatements } from "../sqlite-adapter";
+import { DML_STATEMENTS, MALFORMED_DML } from "./dml-corpus";
 import { EXPRESSIONS, MALFORMED, PRINTER_CASES } from "./expression-corpus";
 import { MALFORMED_QUERIES, QUERY_STATEMENTS } from "./query-corpus";
 import { MALFORMED_SESSION, STATEMENTS as SESSION_STATEMENTS } from "./session-corpus";
@@ -94,18 +95,26 @@ describe("the SQLite expression printer", () => {
   });
 
   // The expressions' entries, then the DDL's (tables-corpus.ts), then the session statements' (session-corpus.ts),
-  // then the queries' (query-corpus.ts): one test per golden file.
+  // then the queries' (query-corpus.ts), then the DML and triggers' (dml-corpus.ts, L6): one test per golden file.
   it("pins every AST, spans included", async () => {
     const expressions = parityAst(d, EXPRESSIONS);
     const statements = parityAst(sqliteStatements(), STATEMENTS);
     const session = parityAst(sqliteStatements(), SESSION_STATEMENTS);
     const queries = parityAst(sqliteStatements(), QUERY_STATEMENTS);
-    expect([...expressions.failures, ...statements.failures, ...session.failures, ...queries.failures]).toEqual([]);
+    const dml = parityAst(sqliteStatements(), DML_STATEMENTS);
+    expect([
+      ...expressions.failures,
+      ...statements.failures,
+      ...session.failures,
+      ...queries.failures,
+      ...dml.failures,
+    ]).toEqual([]);
     const text = serialise([
       ...JSON.parse(expressions.text),
       ...JSON.parse(statements.text),
       ...JSON.parse(session.text),
       ...JSON.parse(queries.text),
+      ...JSON.parse(dml.text),
     ]);
     await expect(text).toMatchFileSnapshot("../parity.sqlite.ast.golden.json");
   });
@@ -115,12 +124,20 @@ describe("the SQLite expression printer", () => {
     const statements = parityDiagnostics(sqliteStatements(), MALFORMED_STATEMENTS);
     const session = parityDiagnostics(sqliteStatements(), MALFORMED_SESSION);
     const queries = parityDiagnostics(sqliteStatements(), MALFORMED_QUERIES);
-    expect([...expressions.failures, ...statements.failures, ...session.failures, ...queries.failures]).toEqual([]);
+    const dml = parityDiagnostics(sqliteStatements(), MALFORMED_DML);
+    expect([
+      ...expressions.failures,
+      ...statements.failures,
+      ...session.failures,
+      ...queries.failures,
+      ...dml.failures,
+    ]).toEqual([]);
     const text = serialise([
       ...JSON.parse(expressions.text),
       ...JSON.parse(statements.text),
       ...JSON.parse(session.text),
       ...JSON.parse(queries.text),
+      ...JSON.parse(dml.text),
     ]);
     await expect(text).toMatchFileSnapshot("../parity.sqlite.diagnostics.golden.json");
   });
@@ -135,6 +152,16 @@ describe("the SQLite expression printer", () => {
       }
     });
     expect(parsed).toEqual([]);
+    // L6's malformed DML and triggers, through the statement root.
+    const statementParsed = MALFORMED_DML.filter((source) => {
+      try {
+        sqliteStatements().parse(source);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    expect(statementParsed).toEqual([]);
   });
 
   it("quotes a JOIN_KW function name, which 3.39 refuses bare", () => {

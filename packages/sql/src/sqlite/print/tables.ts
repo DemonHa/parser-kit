@@ -302,6 +302,8 @@ export const buildTablesPrinter = (docs: ExprDocs): ((s: Stmt) => Doc) => {
           " AS",
           indent([line, docs.query(s.query)]),
         ]);
+      case "dropTrigger":
+        return ["DROP TRIGGER ", s.ifExists ? `IF EXISTS ${objectName(s.name, "column")}` : objectName(s.name, "head")];
       case "dropView":
         return ["DROP VIEW ", s.ifExists ? `IF EXISTS ${objectName(s.name, "column")}` : objectName(s.name, "head")];
       case "dropTable":

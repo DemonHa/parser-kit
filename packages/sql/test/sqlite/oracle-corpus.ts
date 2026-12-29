@@ -20,13 +20,14 @@
 //   engine's grammar took.
 // - `stmt`: a statement (table-rows.ts, L4's DDL; session-rows.ts, L7's
 //   session statements; query-rows.ts, L5's queries, views and CREATE TABLE …
-//   AS), sent as written, with what the parser does, by the same rule.
+//   AS; dml-rows.ts, L6's DML and triggers), sent as written, with what the parser does, by the same rule.
 //
 // Notes are unique. A row whose answer is a `check` has a note starting
 // `parse-check: <the check's name>`, a `stopped` one `stopped: `, a `limit`
 // one `lax: limit`.
 
 import { readFileSync } from "node:fs";
+import { DML_ROWS } from "./dml-rows";
 import { EXPRESSION_ROWS, type ExprRow } from "./expression-rows";
 import { LEXER_CASES } from "./lexer-cases";
 import type { EngineName, Refusal, Status } from "./oracle-classes";
@@ -219,6 +220,7 @@ export const ORACLE_ROWS: readonly OracleRow[] = [
   ...TABLE_ROWS,
   ...QUERY_ROWS,
   ...SESSION_ROWS,
+  ...DML_ROWS,
 ];
 /** The `lex` extras, so a test can check that each names a real case. */
 export const LEX_EXTRA_CASES: readonly string[] = Object.keys(LEX_EXTRAS);

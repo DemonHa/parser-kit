@@ -38,12 +38,14 @@ import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/sqlite-oracle.json";
+import { type CreateTrigger, isDmlStmt } from "../../src/sqlite/dml";
 import { createSqliteGrammar, type Expr, type Statement } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
 import type { Query } from "../../src/sqlite/select";
 import { isSessionStmt } from "../../src/sqlite/session";
 import { expression } from "./arbitraries";
-import { comparableNames } from "./column-names";
+import { comparableNames, comparableReturning } from "./column-names";
+import { DML_ROWS, effectUnrunnable } from "./dml-rows";
 import { classify, type EngineName, parsed, type Refusal, type Status, statementKind } from "./oracle-classes";
 import {
   type Answer,
@@ -705,6 +707,184 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
     }
   });
 
+  // Check 1 for DML (L6): every accepted INSERT, REPLACE, UPDATE and DELETE row (WITH before one included) and its
+  // printed form (widths 80 and 1) compile to the same program on each engine that accepted it, on the shared
+  // connection, and RETURNING names its columns alike where the names can't depend on spelling.
+  it("compiles every DML statement and its printed form alike", { timeout: 300_000 }, async () => {
+    const primary = await openPrimary();
+    const floor = await openFloor();
+    try {
+      const statements = createSqliteGrammar().statements;
+      const printer = createSqlitePrinter();
+      const golden = goldenEntries();
+      const failures: string[] = [];
+      const counts = { compared: 0, namesCompared: 0, notAccepted: 0, unexplained: 0 };
+      for (const row of ORACLE_ROWS) {
+        if (!("stmt" in row) || row.expect !== "accepted" || row.unprinted !== undefined) continue;
+        const tree = statements.parse(row.stmt);
+        const stmt = tree[0]!;
+        if (tree.length !== 1 || !(stmt.kind === "insert" || stmt.kind === "update" || stmt.kind === "delete"))
+          continue;
+        const entry = golden.get(rowKey("stmt", row.stmt))!;
+        for (const engine of [primary, floor] as Engine[]) {
+          if (entry[engine.name].status !== "accepted") {
+            counts.notAccepted++;
+            continue;
+          }
+          const source = engine.explain(row.stmt);
+          const sourceNames = engine.columns(row.stmt);
+          if ("error" in source || "error" in sourceNames) {
+            counts.unexplained++;
+            continue;
+          }
+          for (const width of [80, 1]) {
+            const printed = printer.stmt(stmt, { width });
+            const where = `${engine.name}, width ${width}: ${JSON.stringify(row.stmt)} printed ${JSON.stringify(printed)}`;
+            const other = engine.explain(printed);
+            if ("error" in other) failures.push(`${where}: ${other.error}`);
+            else if (other.program !== source.program) failures.push(`${where}: the programs differ`);
+            const otherNames = engine.columns(printed);
+            if (stmt.returning === undefined || "error" in otherNames) continue;
+            const a = comparableReturning(stmt.returning, sourceNames.names);
+            const b = comparableReturning(stmt.returning, otherNames.names);
+            if (JSON.stringify(a) !== JSON.stringify(b)) {
+              failures.push(`${where}: the RETURNING names differ: ${JSON.stringify(a)} against ${JSON.stringify(b)}`);
+            }
+            if (a.some((n) => n !== null)) counts.namesCompared++;
+          }
+          counts.compared++;
+        }
+      }
+      console.log(`[sqlite oracle] DML by bytecode: ${JSON.stringify(counts)}`);
+      expect(failures).toEqual([]);
+      // Every accepted DML row, on each engine that accepted it: a routing slip that drops them fails here.
+      expect(counts.compared).toBeGreaterThan(350);
+    } finally {
+      primary.close();
+      floor.close();
+    }
+  });
+
+  // The effect check (L6, after MySQL's M6a): every accepted INSERT, REPLACE, UPDATE and DELETE hand row runs,
+  // as written and as printed (widths 80 and 1), each on a fresh connection on the fixture schema and the rows of
+  // fixtures/data.sql, on each engine that accepted it. Each form must fail alike, or change the same number of
+  // rows, return the same RETURNING rows and leave every table with the same rows.
+  it("leaves the same tables after every DML row and its printed form", { timeout: 300_000 }, async () => {
+    const primary = await openPrimary();
+    const floor = await openFloor();
+    try {
+      const statements = createSqliteGrammar().statements;
+      const printer = createSqlitePrinter();
+      const golden = goldenEntries();
+      const failures: string[] = [];
+      const counts = { compared: 0, byError: 0, notAccepted: 0, unrunnable: 0, runnable: 0, primary: 0 };
+      for (const row of DML_ROWS) {
+        if (row.expect !== "accepted" || row.note.startsWith("dml name probe:")) continue;
+        const tree = statements.parse(row.stmt);
+        const stmt = tree[0]!;
+        if (!(stmt.kind === "insert" || stmt.kind === "update" || stmt.kind === "delete")) continue;
+        const entry = golden.get(rowKey("stmt", row.stmt))!;
+        // Runnable: 3.55 prepares it (an `invalid` row fails before it runs).
+        if (entry["3.55"].status === "accepted") counts.runnable++;
+        if (effectUnrunnable(row.stmt) !== null) {
+          counts.unrunnable++;
+          continue;
+        }
+        for (const engine of [primary, floor] as Engine[]) {
+          if (entry[engine.name].status !== "accepted") {
+            counts.notAccepted++;
+            continue;
+          }
+          const source = effectOf(engine, row.stmt);
+          for (const width of [80, 1]) {
+            const printed = printer.stmt(stmt, { width });
+            const other = effectOf(engine, printed);
+            if (other !== source) {
+              failures.push(
+                `${engine.name}, width ${width}: ${JSON.stringify(row.stmt)} printed ${JSON.stringify(printed)}\n  ${source}\n  against\n  ${other}`,
+              );
+            }
+          }
+          if (source.startsWith('{"error"')) counts.byError++;
+          else counts.compared++;
+          if (engine === primary) counts.primary++;
+        }
+      }
+      console.log(`[sqlite oracle] DML effects: ${JSON.stringify(counts)}`);
+      expect(failures).toEqual([]);
+      // At least 80% of the runnable hand rows compared on 3.55, and most of them by their tables.
+      expect(counts.primary).toBeGreaterThan(counts.runnable * 0.8);
+      expect(counts.compared).toBeGreaterThan(180);
+    } finally {
+      primary.close();
+      floor.close();
+    }
+  });
+
+  // The trigger check (plan §3.3, L6): every accepted CREATE TRIGGER hand row (and the statement under an
+  // EXPLAIN of one), as written and as printed (widths 80 and 1), is created in a fresh database on the fixture
+  // schema and data.sql, on each engine that accepted it. Then: the same schema row (from the schema the trigger
+  // lands in), its stored text parsing to the source's tree (TEMP, IF NOT EXISTS and the name's schema aside:
+  // sqlite3FinishTrigger stores `CREATE TRIGGER` and the text from the unqualified name on), the same program for
+  // a statement that fires it (`EXPLAIN`, without `addr`, without `Trace` rows' `p4`, which hold the step's text,
+  // and with virtual-table addresses masked), and the same error or tables after running it.
+  it("fires every trigger as its printed form does", { timeout: 300_000 }, async () => {
+    const primary = await openPrimary();
+    const floor = await openFloor();
+    try {
+      const statements = createSqliteGrammar().statements;
+      const printer = createSqlitePrinter();
+      const golden = goldenEntries();
+      const failures: string[] = [];
+      const counts = { fired: 0, createError: 0, notAccepted: 0, noFiring: 0 };
+      const rows = [
+        ...DML_ROWS.filter((row) => !row.note.startsWith("dml name probe:")),
+        ...SESSION_ROWS.filter((row) => /^explain create trigger/i.test(row.stmt)),
+      ];
+      for (const row of rows) {
+        if (row.expect !== "accepted") continue;
+        const tree = statements.parse(row.stmt);
+        if (tree.length !== 1) continue;
+        const outer = tree[0]!;
+        const stmt = outer.kind === "explain" ? outer.stmt : outer;
+        if (stmt.kind !== "createTrigger") continue;
+        const text = outer.kind === "explain" ? slice(row.stmt, stmt.span) : row.stmt;
+        const firing = firingStatement(stmt);
+        if (firing === null) {
+          counts.noFiring++;
+          continue;
+        }
+        const entry = golden.get(rowKey("stmt", row.stmt))!;
+        const expected = storedForm(stmt);
+        for (const engine of [primary, floor] as Engine[]) {
+          if (entry[engine.name].status !== "accepted") {
+            counts.notAccepted++;
+            continue;
+          }
+          const source = triggerEffect(engine, text, firing, expected);
+          for (const width of [80, 1]) {
+            const printed = printer.stmt(stmt, { width });
+            const other = triggerEffect(engine, printed, firing, expected);
+            if (other !== source) {
+              failures.push(
+                `${engine.name}, width ${width}: ${JSON.stringify(text)} printed ${JSON.stringify(printed)}\n  ${source}\n  against\n  ${other}`,
+              );
+            }
+          }
+          if (source.includes('"stored":"differs')) failures.push(`${engine.name}: ${JSON.stringify(text)}: ${source}`);
+          if (source.startsWith('{"create"')) counts.createError++;
+          else counts.fired++;
+        }
+      }
+      console.log(`[sqlite oracle] triggers fired: ${JSON.stringify(counts)}`);
+      expect(failures).toEqual([]);
+      expect(counts.fired).toBeGreaterThan(120);
+    } finally {
+      primary.close();
+      floor.close();
+    }
+  });
+
   // Check 3 (plan §3.3): every accepted DDL row and its printed form (widths 80 and 1) build the same schema,
   // each run in a fresh database on the fixture schema. A run-time error (an unknown module, a STORED column
   // added) must be the same for both forms.
@@ -720,7 +900,7 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
         ),
       );
       const failures: string[] = [];
-      const counts = { schema: 0, error: 0, notAccepted: 0, unprinted: 0, session: 0 };
+      const counts = { schema: 0, error: 0, notAccepted: 0, unprinted: 0, session: 0, dml: 0 };
       const errors = new Map<string, number>();
       for (const row of ORACLE_ROWS) {
         if (!("stmt" in row) || row.expect !== "accepted") continue;
@@ -734,7 +914,8 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
         // check 1's (and the PRAGMA read-back's).
         const inner = ddlOf(trees);
         if (inner === null) {
-          counts.session++;
+          if (trees.some((s) => isDmlStmt(s.kind === "explain" ? s.stmt : s))) counts.dml++;
+          else counts.session++;
           continue;
         }
         const tree = inner.tree;
@@ -798,6 +979,8 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
       console.log(`[sqlite oracle] compared by their run-time error: ${JSON.stringify(Object.fromEntries(errors))}`);
       expect(failures).toEqual([]);
       expect(counts.schema).toBeGreaterThan(200);
+      // DROP TRIGGER (L6) holds no query, so it is check 3's; the DML and CREATE TRIGGER rows aren't.
+      expect(counts.dml).toBeGreaterThan(300);
     } finally {
       primary.close();
       floor.close();
@@ -809,7 +992,8 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
   // with the same message. An EXPLAIN's statement is compared on its own, and with QUERY PLAN its plan rows
   // too. A row with a PRAGMA (which acts while prepared) runs on fresh connections; the others share one
   // connection per engine, which EXPLAIN never changes. An EXPLAIN of DDL is check 3's: its program embeds
-  // the statement's text. An EXPLAIN of a query (L5) is compared here, as a session statement is.
+  // the statement's text. An EXPLAIN of a query (L5) or of DML (L6) is compared here, as a session statement
+  // is; an EXPLAIN of CREATE TRIGGER is the trigger check's.
   it("compiles every session statement as its printed form", { timeout: 300_000 }, async () => {
     const primary = await openPrimary();
     const floor = await openFloor();
@@ -818,7 +1002,7 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
       const printer = createSqlitePrinter();
       const golden = goldenEntries();
       const failures: string[] = [];
-      const counts = { program: 0, error: 0, plans: 0, notParsed: 0, ddl: 0, queries: 0 };
+      const counts = { program: 0, error: 0, plans: 0, notParsed: 0, ddl: 0, queries: 0, dml: 0, triggers: 0 };
       for (const engine of [primary, floor] as Engine[]) {
         const shared = engine.scratch();
         try {
@@ -838,6 +1022,11 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
                   return tree.flatMap((stmt): string[] => {
                     const target = stmt.kind === "explain" ? stmt.stmt : stmt;
                     if (target.kind === "select") counts.queries++;
+                    else if (target.kind === "createTrigger") {
+                      // Its program embeds its text: the trigger check holds it.
+                      counts.triggers++;
+                      return [];
+                    } else if (isDmlStmt(target)) counts.dml++;
                     else if (!isSessionStmt(target)) {
                       counts.ddl++;
                       return [];
@@ -871,8 +1060,11 @@ describe.skipIf(!enabled)("the SQLite engine oracle", () => {
       console.log(`[sqlite oracle] session statements compiled: ${JSON.stringify(counts)}`);
       expect(failures).toEqual([]);
       expect(counts.program).toBeGreaterThan(400);
-      // EXPLAIN over a query (L5's, moved from L7's PENDING_L5) is compared here, its plan rows too.
+      // EXPLAIN over a query (L5's, moved from L7's PENDING_L5) is compared here, its plan rows too; over DML
+      // (L6's, from L7's PENDING_L6) too. No DDL target reaches here: check 3 holds it.
       expect(counts.queries).toBeGreaterThanOrEqual(4);
+      expect(counts.dml).toBeGreaterThanOrEqual(5);
+      expect(counts.ddl).toBe(0);
     } finally {
       primary.close();
       floor.close();
@@ -969,9 +1161,12 @@ const compiled = (db: Scratch, sql: string, explain = true): string => {
 /**
  * The DDL statements check 3 runs for a row: all of them when every statement
  * is DDL, the statement under a lone EXPLAIN of DDL (its text cut by its
- * span), or null when the row is a session statement's.
+ * span), or null when the row is a session statement's or holds L6's DML or a
+ * trigger.
  */
 const ddlOf = (trees: Statement[]): { tree: Statement[]; text: (sql: string) => string } | null => {
+  // L6's DML and triggers (EXPLAIN looked through) are check 1's, the effect check's and the trigger check's.
+  if (trees.some((s) => isDmlStmt(s.kind === "explain" ? s.stmt : s))) return null;
   if (trees.every((s) => !isSessionStmt(s))) return { tree: trees, text: (sql) => sql };
   const [only] = trees;
   // An EXPLAIN over a query (L5) is the session check's: a query runs nothing, and its program holds no text.
@@ -996,6 +1191,134 @@ const diffLines = (a: string, b: string): string => {
 const SCHEMAS = ["main", "temp", "aux"];
 const str = (text: string) => `'${text.replaceAll("'", "''")}'`;
 const ident = (text: string) => `"${text.replaceAll('"', '""')}"`;
+
+/** JSON with BigInts kept apart from numbers. */
+const json = (value: unknown): string => JSON.stringify(value, (_, v) => (typeof v === "bigint" ? `${v}n` : v));
+
+/** Every table's rows in every schema, by rowid: the FTS table itself, not its shadow tables. */
+const tablesOf = (db: Scratch): string[] =>
+  SCHEMAS.flatMap((schema) =>
+    (
+      db.rows(
+        `SELECT name FROM ${schema}.sqlite_schema WHERE type = 'table' AND name NOT GLOB 'ft_*' ORDER BY name`,
+      ) as [string][]
+    ).map(([name]) => `${schema}.${name}: ${json(db.rows(`SELECT * FROM ${schema}.${ident(name)} ORDER BY rowid`))}`),
+  );
+
+/** A fresh connection on the fixture schema and data.sql (the effect and trigger checks). */
+const seeded = (engine: Engine): Scratch => {
+  const db = engine.scratch();
+  const failed = db.run(schema("data.sql"));
+  if (failed !== null) throw new Error(`${engine.name}: data.sql didn't load: ${failed}`);
+  return db;
+};
+
+/** What a DML statement does on a seeded connection: its error, or its changes and RETURNING rows; then the tables. */
+const effectOf = (engine: Engine, sql: string): string => {
+  const db = seeded(engine);
+  try {
+    let outcome: Record<string, unknown>;
+    try {
+      const returned = db.rows(sql);
+      outcome = { changes: db.rows("SELECT changes()")[0]?.[0], returning: returned };
+    } catch (error) {
+      outcome = { error: (error as Error).message.replace(/^SQLITE_\w+: sqlite3 result code \d+: /, "") };
+    }
+    return json({ ...outcome, tables: tablesOf(db) });
+  } finally {
+    db.close();
+  }
+};
+
+/** The fixture tables' columns, for a statement that fires a trigger on one. */
+const FIRING_COLUMNS: Record<string, readonly string[]> = {
+  t: ["a", "b", "c"],
+  u: ["id", "a", "b"],
+  log: ["x"],
+  v: ["a", "b"],
+  at: ["x"],
+};
+
+/** A statement that fires a trigger: an INSERT, an UPDATE of every column, or a DELETE on its table; null for none. */
+const firingStatement = (trigger: CreateTrigger): string | null => {
+  const parts = trigger.table.parts;
+  const columns = FIRING_COLUMNS[parts[parts.length - 1]!.toLowerCase()];
+  if (columns === undefined) return null;
+  const table = parts.map(ident).join(".");
+  switch (trigger.event.kind) {
+    case "insert":
+      return `INSERT INTO ${table} VALUES (${columns.map((_, i) => 90 + i).join(", ")})`;
+    case "update":
+      return `UPDATE ${table} SET ${columns.map((c) => `${c} = ${c}`).join(", ")}`;
+    case "delete":
+      return `DELETE FROM ${table}`;
+  }
+};
+
+/** A trigger's tree as SQLite stores its text: no TEMP, IF NOT EXISTS or schema, and no spans. */
+const storedForm = (trigger: CreateTrigger): string => {
+  const { temp: _temp, ifNotExists: _ifNotExists, ...rest } = trigger;
+  const last = trigger.name.parts.length - 1;
+  const name = {
+    parts: [trigger.name.parts[last]!],
+    ...(trigger.name.quotes !== undefined && { quotes: [trigger.name.quotes[last]!] }),
+  };
+  return JSON.stringify({ ...rest, name }, (key, value) => (key === "span" ? undefined : value));
+};
+
+/** A program without `addr`, `Trace` rows' `p4` (the step's text) and virtual-table addresses. */
+const triggerProgram = (db: Scratch, firing: string): string => {
+  try {
+    const rows = db.rows(`EXPLAIN ${firing}`).map((row) => {
+      const out = row.slice(1);
+      if (out[0] === "Trace") out[4] = null;
+      return out;
+    });
+    return json(rows).replace(/"vtab:[0-9A-F]+"/g, '"vtab"');
+  } catch (error) {
+    return `error: ${(error as Error).message}`;
+  }
+};
+
+/** What a CREATE TRIGGER does on a seeded connection: its schema row, the stored tree, the firing program and effect. */
+const triggerEffect = (engine: Engine, create: string, firing: string, expected: string): string => {
+  const db = seeded(engine);
+  try {
+    const failed = db.run(create);
+    if (failed !== null) return json({ create: failed });
+    let row: unknown[] | undefined;
+    let schemaName = "";
+    for (const schema of SCHEMAS) {
+      const found = db
+        .rows(`SELECT type, name, tbl_name, sql FROM ${schema}.sqlite_schema WHERE type = 'trigger' AND name <> 'tr'`)
+        .at(0);
+      if (found !== undefined) {
+        row = found;
+        schemaName = schema;
+        break;
+      }
+    }
+    if (row === undefined) return json({ create: "no trigger stored" });
+    let stored: string;
+    try {
+      const tree = createSqliteGrammar().statements.parse(row[3] as string)[0] as CreateTrigger;
+      stored = storedForm(tree) === expected ? "same" : `differs: ${row[3]}`;
+    } catch (error) {
+      stored = `differs: doesn't parse: ${(error as Error).message}`;
+    }
+    const program = triggerProgram(db, firing);
+    let outcome: Record<string, unknown>;
+    try {
+      db.rows(firing);
+      outcome = { changes: db.rows("SELECT changes()")[0]?.[0] };
+    } catch (error) {
+      outcome = { error: (error as Error).message.replace(/^SQLITE_\w+: sqlite3 result code \d+: /, "") };
+    }
+    return json({ schema: schemaName, row: row.slice(0, 3), stored, program, ...outcome, tables: tablesOf(db) });
+  } finally {
+    db.close();
+  }
+};
 
 /** A core span's text in `sql` (rows split on \n, UTF-16 columns). */
 const slice = (sql: string, span: { start: { row: number; col: number }; end: { row: number; col: number } }) => {

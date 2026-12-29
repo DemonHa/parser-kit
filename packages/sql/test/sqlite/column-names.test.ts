@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { createSqliteGrammar, type Statement } from "../../src/sqlite/grammar";
 import { createSqlitePrinter } from "../../src/sqlite/print";
-import { allStable, comparableNames } from "./column-names";
+import { allStable, comparableNames, comparableReturning } from "./column-names";
 
 const query = (text: string) =>
   (createSqliteGrammar().statement.parse(text) as Extract<Statement, { kind: "select" }>).query;
@@ -58,5 +58,30 @@ describe("the result-column naming rule", () => {
     expect(comparableNames(query("select a from t union select b + 1 from u"), ["a"])).toEqual(["a"]);
     expect(comparableNames(query("select a + 1 from t union select b from u"), ["a + 1"])).toEqual([null]);
     expect(comparableNames(query("values (1, 2)"), ["column1", "column2"])).toEqual(["column1", "column2"]);
+  });
+
+  it("holds RETURNING (L6) to the same rule: a star over the target is stable, `(a) + (b)` isn't", () => {
+    const returning = (text: string) => {
+      const stmt = createSqliteGrammar().statement.parse(text) as Extract<Statement, { kind: "delete" }>;
+      return stmt.returning!;
+    };
+    expect(comparableReturning(returning("delete from t returning *, a, b as x"), ["a", "b", "c", "a", "x"])).toEqual([
+      "a",
+      "b",
+      "c",
+      "a",
+      "x",
+    ]);
+    expect(comparableReturning(returning("delete from t returning (a) + (b), a"), ["(a) + (b)", "a"])).toEqual([
+      null,
+      "a",
+    ]);
+    // A star among unstable items: its width isn't known, so no name is compared.
+    expect(comparableReturning(returning("delete from t returning *, a + 1"), ["a", "b", "c", "a + 1"])).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 });

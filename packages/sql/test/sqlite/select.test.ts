@@ -9,7 +9,6 @@ import { ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { createSqliteGrammar, type Statement } from "../../src/sqlite/grammar";
 import { frameError, joinTypeError } from "../../src/sqlite/select";
-import { PENDING_L6 } from "./query-rows";
 
 const parse = (text: string): Statement => createSqliteGrammar().statement.parse(text);
 const parseAll = (text: string): Statement[] => createSqliteGrammar().statements.parse(text);
@@ -314,8 +313,14 @@ describe("the SQLite query grammar", () => {
       expect(error("with recursive as (select 1) select 1").at).toBe("as (select 1) select 1");
     });
 
-    it("leaves WITH before INSERT, UPDATE and DELETE to L6 (both engines take them)", () => {
-      for (const text of PENDING_L6) expect(() => parseAll(text), text).toThrow(ParseError);
+    it("leaves WITH before INSERT, UPDATE and DELETE to the statement root (L6)", () => {
+      // oracle: with: before INSERT
+      expect(parseAll("with c as (select 1 limit 1) insert into log values (1)")[0]).toMatchObject({
+        kind: "insert",
+        with: { ctes: [{ name: { name: "c" } }] },
+      });
+      // A query's WITH doesn't take DML: only a statement's does.
+      expect(() => parseAll("select * from (with c as (select 1) delete from t)")).toThrow(ParseError);
     });
   });
 

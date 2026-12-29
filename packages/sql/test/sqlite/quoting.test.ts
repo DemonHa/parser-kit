@@ -3,8 +3,8 @@
 // refused by either engine there, from engine-lists.golden.json) lets the word
 // through and it lexes as one bare name; elsewhere it prints double-quoted. A
 // parsed name keeps its own quote. The oracle checks each recorded list
-// against the engines; this holds the printer to the lists, in every DDL
-// position, and checks that what it prints reads back.
+// against the engines; this holds the printer to the lists, in every DDL,
+// query and DML position, and checks that what it prints reads back.
 
 import { stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
@@ -54,6 +54,17 @@ const SLOTS: [string, string][] = [
   ["create view z(W) as select 1", "column"],
   ["drop view W", "head"],
   ["create table W as select 1", "head"],
+  // L6's DML and trigger slots.
+  ["insert into W.W as W (W) values (1)", "column"],
+  ["replace into W values (1)", "column"],
+  ["update W as W indexed by W set W = 1, (W) = (1)", "column"],
+  ["insert into u values (1) on conflict do update set W = 1", "column"],
+  ["delete from W as W", "column"],
+  ["delete from t returning a as W", "column"],
+  ["delete from t returning a W", "alias"],
+  ["create trigger W after update of W on W.W begin update W set W = 1; end", "head"],
+  ["create trigger if not exists W after insert on t begin select 1; end", "column"],
+  ["drop trigger W", "head"],
 ];
 
 /** `template` with every `W` replaced by a name built with no quote, printed, as the printer prints the tree. */
