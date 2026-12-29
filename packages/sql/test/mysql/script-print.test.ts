@@ -50,17 +50,18 @@ const joined = (set: ModeSetName): string => {
 
 describe("mysql stringifyScript", () => {
   for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
-    it(`prints the corpora's scripts back to the same items (${set})`, () => {
-      const script = createMysqlScript(MODE_SETS[set]);
-      const printer = createMysqlPrinter(MODE_SETS[set]);
-      const items = script.parseScript(joined(set));
-      expect(items.length).toBeGreaterThan(600);
-      for (const options of LAYOUTS) {
+    // One test per layout, so each stays well inside the default timeout on Node 18.
+    for (const options of LAYOUTS) {
+      it(`prints the corpora's scripts back to the same items (${set}, ${JSON.stringify(options)})`, () => {
+        const script = createMysqlScript(MODE_SETS[set]);
+        const printer = createMysqlPrinter(MODE_SETS[set]);
+        const items = script.parseScript(joined(set));
+        expect(items.length).toBeGreaterThan(600);
         const printed = printer.stringifyScript(items, options);
-        expect(strip(script.parseScript(printed)), JSON.stringify(options)).toEqual(strip(items));
+        expect(strip(script.parseScript(printed))).toEqual(strip(items));
         expect(printer.stringifyScript(script.parseScript(printed), options)).toBe(printed);
-      }
-    });
+      });
+    }
   }
 
   it("prints every command, a statement's \\g and \\G, and a lone go", async () => {
