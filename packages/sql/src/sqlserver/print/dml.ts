@@ -171,6 +171,7 @@ const setDoc = (items: readonly SetItem[]): Doc => {
 const whereDoc = (w: Expr | { kind: "currentOf"; global?: true; cursor: string } | undefined): Doc[] => {
   if (w === undefined) return [];
   if (w.kind === "currentOf") {
+    if (w.global && w.cursor.startsWith("@")) throw new NotPrintableError("GLOBAL before a cursor variable");
     const cursor = w.cursor.startsWith("@")
       ? w.cursor
       : // Bare, a local cursor named global reads as GLOBAL and the next word.
@@ -208,7 +209,7 @@ const assigns = (q: Query): boolean => {
 /**
  * Whether an OUTPUT item followed by `(` reads otherwise: one with no alias
  * whose text ends in a name (`inserted.a (SELECT 1)` reads as a call: 156 on
- * the servers), a COLLATE's collation or a member.
+ * the servers), a COLLATE's collation, a member or a niladic word.
  */
 const endsInName = (item: SelectItem): boolean => {
   if (item.kind !== "expr" || item.alias !== undefined) return false;
@@ -234,6 +235,8 @@ const endsInName = (item: SelectItem): boolean => {
       case "dollar":
       case "member":
       case "collate":
+      // CURRENT_TIMESTAMP and kin take no parentheses: one before `(` is refused.
+      case "niladic":
         return true;
       case "nextValue":
         return e.over === undefined;

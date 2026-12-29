@@ -717,6 +717,11 @@ export const DML_ROWS: readonly StmtRow[] = [
   ok("MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE ;;", "merge: `;;`"),
   refused("MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE", "merge: ends with `;` (10713)", [10713]),
   refused(
+    "MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE SELECT using FROM x",
+    "merge: `;` before a statement that names using (10713)",
+    [10713],
+  ),
+  refused(
     "MERGE t USING u ON t.a = u.a WHEN MATCHED THEN DELETE SELECT 1",
     "merge: `;` before the next statement (10713)",
     [10713],

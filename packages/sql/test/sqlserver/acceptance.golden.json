@@ -63923,6 +63923,29 @@
   },
   {
     "kind": "stmt",
+    "sql": "MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE SELECT using FROM x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10713
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          10713
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "MERGE t USING u ON t.a = u.a WHEN MATCHED THEN DELETE SELECT 1",
     "modes": [
       "DEFAULT"

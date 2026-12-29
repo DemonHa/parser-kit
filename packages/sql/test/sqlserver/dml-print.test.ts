@@ -213,6 +213,10 @@ describe("the SQL Server DML printer's refusals", () => {
     refuses({ ...bare, source: paren });
     const added = one<Ins>("INSERT t (a) OUTPUT inserted.a + inserted.b SELECT 1");
     refuses({ ...added, source: paren });
+    // A niladic word before `(` reads as a call it doesn't take ("CURRENT_TIMESTAMP takes no parentheses").
+    for (const item of ["CURRENT_TIMESTAMP", "1 + SYSTEM_USER", "-CURRENT_USER"]) {
+      refuses({ ...one<Ins>(`INSERT t (a) OUTPUT ${item} SELECT 1`), source: paren });
+    }
     const second = one<Ins>("INSERT t (a) OUTPUT 1 INTO u (a) OUTPUT inserted.a SELECT 1");
     refuses({ ...second, source: paren });
     // An alias, a literal or a star before the `(` reads back as written.
@@ -227,6 +231,11 @@ describe("the SQL Server DML printer's refusals", () => {
     refuses({ ...ins, source: { kind: "values", rows: [[]] } });
     const assigning = one<Stmt>("SELECT @v = 1") as never;
     refuses({ ...ins, source: { kind: "query", query: assigning } });
+  });
+
+  it("refuses GLOBAL before a cursor variable", () => {
+    const upd = one<Upd>("UPDATE t SET a = 1 WHERE CURRENT OF @c");
+    refuses({ ...upd, where: { kind: "currentOf", global: true, cursor: "@c" } });
   });
 
   it("refuses SET items and MERGE clauses no spelling reads back", () => {

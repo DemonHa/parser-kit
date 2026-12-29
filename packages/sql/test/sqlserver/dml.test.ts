@@ -351,7 +351,7 @@ describe("MERGE", () => {
     );
     // oracle: merge: AS using
     expect(errorOf("MERGE t AS using USING u ON 1 = 1 WHEN MATCHED THEN DELETE;")).toBe(
-      "Inside MERGE, a bare `using` is the keyword: bracket a name so spelled ([using]) (1:17)",
+      "Inside MERGE, a bare `using` is the keyword: bracket a name so spelled ([using]) (1:11)",
     );
     // oracle: merge: a bare source named using
     expect(errorOf("MERGE t USING using ON 1 = 1 WHEN MATCHED THEN DELETE;")).toBe(
@@ -360,6 +360,10 @@ describe("MERGE", () => {
     // oracle: merge: an OUTPUT column using
     expect(errorOf("MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE OUTPUT deleted.using;")).toBe(
       "Inside MERGE, a bare `using` is the keyword: bracket a name so spelled ([using]) (1:65)",
+    );
+    // oracle: check: merge: `;` before a statement that names using (10713)
+    expect(errorOf("MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE SELECT using FROM x")).toBe(
+      "A MERGE statement ends with `;` (1:50)",
     );
     // oracle: merge: using in a subquery
     expect(tree("MERGE t USING u ON a IN (SELECT using FROM u) WHEN MATCHED THEN DELETE;")).toMatchObject({

@@ -219,7 +219,7 @@ export const isTargetConstant = (a: FunctionArg): boolean => {
   return ["default", "number", "money", "hex", "string", "null", "variable"].includes(a.kind);
 };
 
-/** Whether every node a query holds is an assigning SELECT (199 in INSERT, a check made here). */
+/** The span of the first assigning SELECT a query holds, if any (199 in INSERT, a check made here). */
 const assigningSelect = (q: Query): Span | undefined => {
   const stack: Query[] = [q];
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
@@ -607,7 +607,7 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
   const mergeAlias = (ctx: Ctx): Alias | undefined => {
     if (isWord(ctx.peek(), "as")) {
       ctx.next();
-      if (isWord(ctx.peek(), "using")) return expected(ctx, "an alias (an alias named using needs brackets)");
+      if (isWord(ctx.peek(), "using")) return ctx.croak(USING_MESSAGE);
       return { name: readName(ctx, "an alias"), as: true };
     }
     const tok = ctx.peek();
@@ -692,20 +692,27 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
     };
   };
 
+  const USING_MESSAGE = "Inside MERGE, a bare `using` is the keyword: bracket a name so spelled ([using])";
+
   /**
    * 102 on the servers: from MERGE to its end, `using` is a keyword wherever it
    * stands bare (a name, an alias, a column's part, a join's source), except
-   * inside a parenthesised query; the first one is the keyword. Found by one
-   * scan ahead, the cursor on MERGE: it croaks at the second.
+   * inside a parenthesised query; the first one is the keyword. One scan
+   * ahead, the cursor on MERGE, finds the others, as token indexes; the MERGE
+   * rule refuses the first that falls inside the statement once it is read
+   * (one past its end, before a missing `;`, belongs to the next statement:
+   * the servers answer 10713 there).
    */
-  const extraUsing = (ctx: Ctx): void => {
+  const extraUsing = (ctx: Ctx): { index: number; tok: Tok }[] => {
+    const out: { index: number; tok: Tok }[] = [];
+    const base = ctx.consumed();
     let seen = false;
     // Open parentheses, each marked whether it holds a query (where `using` is a name again).
     const open: boolean[] = [];
     let inQuery = 0;
     for (let i = 1; ; i++) {
       const tok = ctx.peekAhead(i);
-      if (tok === null || (open.length === 0 && isPunc(tok, ";"))) return;
+      if (tok === null || (open.length === 0 && isPunc(tok, ";"))) return out;
       if (isPunc(tok, "(")) {
         const query = isWord(ctx.peekAhead(i + 1), "select");
         open.push(query);
@@ -713,13 +720,7 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
       } else if (isPunc(tok, ")")) {
         if (open.pop()) inQuery--;
       } else if (inQuery === 0 && isWord(tok, "using")) {
-        if (seen) {
-          ctx.croak(
-            "Inside MERGE, a bare `using` is the keyword: bracket a name so spelled ([using])",
-            tok.position.start,
-            tok.position.end,
-          );
-        }
+        if (seen) out.push({ index: base + i, tok });
         seen = true;
       }
     }
@@ -727,7 +728,7 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
 
   const merge = (ctx: Ctx, pre?: PreWith): Merge => {
     const start = pre?.start ?? ctx.position();
-    extraUsing(ctx);
+    const extra = extraUsing(ctx);
     ctx.next();
     const t = top(ctx);
     const into = eatWord(ctx, "into");
@@ -735,7 +736,7 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
     const alias = mergeAlias(ctx);
     expectWord(ctx, "using");
     // 102 on the servers: `MERGE t using USING u` reads the first `using` as the keyword, and no source is so named.
-    if (isWord(ctx.peek(), "using")) return expected(ctx, "a source");
+    if (isWord(ctx.peek(), "using")) return ctx.croak(USING_MESSAGE);
     const source = queries.joinChain(ctx);
     expectWord(ctx, "on");
     const on = condition(ctx);
@@ -745,6 +746,8 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
     while (isWord(ctx.peek(), "when")) when.push(whenClause(ctx, seen));
     const out = output(ctx);
     const opt = option(ctx);
+    const inside = extra.find((u) => u.index < ctx.consumed());
+    if (inside !== undefined) ctx.croak(USING_MESSAGE, inside.tok.position.start, inside.tok.position.end);
     if (!isPunc(ctx.peek(), ";")) {
       // Error 10713 on the servers (a check, made here): MERGE ends with `;`, before the next
       // statement and at the end of the batch alike.

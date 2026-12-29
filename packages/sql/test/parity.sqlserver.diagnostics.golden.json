@@ -4389,13 +4389,6 @@
         }
       },
       {
-        "message": "Expected a statement but found \"t\" (1:6)",
-        "end": {
-          "row": 1,
-          "col": 7
-        }
-      },
-      {
         "message": "Expected a table name but found \";\" (1:55)",
         "end": {
           "row": 1,
