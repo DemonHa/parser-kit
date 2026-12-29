@@ -430647,6 +430647,59 @@
   },
   {
     "kind": "script",
+    "sql": "DO 1\\g -- c\nuse oracle\n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "split": [
+          "DO 1",
+          "-- c\nuse oracle"
+        ],
+        "clientErrors": [],
+        "segments": [
+          [
+            {
+              "status": "accepted",
+              "digest": "DO ?"
+            }
+          ],
+          [
+            {
+              "status": "accepted",
+              "digest": "USE `oracle`"
+            }
+          ]
+        ]
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "split": [
+          "DO 1",
+          "-- c\nuse oracle"
+        ],
+        "clientErrors": [],
+        "segments": [
+          [
+            {
+              "status": "accepted",
+              "digest": "DO ?"
+            }
+          ],
+          [
+            {
+              "status": "accepted",
+              "digest": "USE `oracle`"
+            }
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
     "sql": "quit\nDO 1;\n",
     "modes": [
       "DEFAULT"

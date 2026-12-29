@@ -20,12 +20,15 @@ import { CALL_FALLBACK, CALL_FORMS, type CastType, callableName, type Expr, RESE
 import { INTRODUCER_CHARSETS, NEVER_NAMES } from "../keywords";
 import { createMysqlLexer } from "../lexer";
 import { type MysqlMode, modeKey, parsingModes } from "../modes";
+import type { ScriptItem } from "../script";
 import type { Stmt } from "../tables";
 import { accountsFamily } from "./accounts";
 import { ddlFamily } from "./ddl";
 import { dmlFamily } from "./dml";
+import { formatScript } from "./format";
 import { BIT, binaryLevel, isLeadingInterval, LEVEL, levelOf, prefixOperandMin, SIMPLE, tailOf } from "./levels";
 import { atParts, EXPRESSION_SCOPES, PLAIN, quoteName } from "./names";
+import { scriptPrinter } from "./script";
 import { queriesFamily } from "./select";
 import { sessionFamily } from "./session";
 import { tablesFamily } from "./tables";
@@ -49,7 +52,21 @@ export interface MysqlPrinter {
   stmt(s: Stmt, options?: MysqlPrintOptions): string;
   /** Statements, one per line, each ending as `semicolons` says. */
   statements(list: readonly Stmt[], options?: MysqlPrintOptions): string;
+  /**
+   * `parseScript`'s items back as a script the mysql client runs the same way: each statement ended by the
+   * current delimiter (or `\g` / `\G` where a `go` / `ego` item follows it), each command on its own line.
+   */
+  stringifyScript(items: readonly ScriptItem[], options?: MysqlScriptPrintOptions): string;
+  /**
+   * Format a script, text to text: parse it as `parseScript` does and print it as `stringifyScript` does,
+   * keeping its comments (`print/format.ts` says where they go, and how versioned comments are kept). Throws
+   * the first `ParseError`.
+   */
+  format(text: string, options?: MysqlScriptPrintOptions): string;
 }
+
+/** `stringifyScript`'s options: `MysqlPrintOptions`'s, less `semicolons` (every statement ends as the script needs). */
+export type MysqlScriptPrintOptions = Omit<MysqlPrintOptions, "semicolons">;
 
 const built = new Map<string, MysqlPrinter>();
 
@@ -112,6 +129,7 @@ const bareCallName = (name: string): boolean => {
 };
 
 const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
+  const noBackslashEscapes = modes.includes("NO_BACKSLASH_ESCAPES");
   const pipes = modes.includes("PIPES_AS_CONCAT");
   const highNot = modes.includes("HIGH_NOT_PRECEDENCE");
   const noBackslash = modes.includes("NO_BACKSLASH_ESCAPES");
@@ -489,9 +507,12 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
     ...handlersOf(accounts.family),
   });
 
+  const stmt = (s: Stmt, options?: MysqlPrintOptions) => layoutFor(options)(printStatement(s));
   return {
     expr: (e, options) => layoutFor(options)(print(e)),
-    stmt: (s, options) => layoutFor(options)(printStatement(s)),
+    stmt,
+    stringifyScript: scriptPrinter(stmt, noBackslashEscapes),
+    format: (text, options) => formatScript(modes, stmt, noBackslashEscapes, text, options),
     statements: (list, options) => {
       const layout = layoutFor(options);
       const semicolons = options?.semicolons ?? "always";

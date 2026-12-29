@@ -8,8 +8,8 @@
 // - Lines end at LF; a CR before the LF is dropped, a UTF-8 byte order mark at
 //   the start too. A blank line with an empty buffer is skipped.
 // - The current delimiter (`;` at first) ends a statement outside strings
-//   (`'`, `"`, backticks) and plain `/* */` comments, as a case-sensitive
-//   prefix; inside `/*! … */` and `/*+ … */` it ends one too. Spaces after it,
+//   (`'`, `"`, backticks), plain `/* */` comments and `/*+ … */` hints, as a
+//   case-sensitive prefix; inside `/*! … */` it ends one too. Spaces after it,
 //   and a `#` or `-- ` comment after them on its line, go with the statement.
 // - `#` and `--` followed by whitespace (or the line's end) comment to the
 //   line's end, hiding a delimiter; one read with an empty buffer is sent on its
@@ -167,12 +167,11 @@ const pastComments = (text: string): number => {
   return p;
 };
 
-/** Splits a script as the mysql client does, under NO_BACKSLASH_ESCAPES or not. */
-export const splitScript = (source: string, noBackslashEscapes = false): Split => {
+/** Splits a script as the mysql client does, under NO_BACKSLASH_ESCAPES or not, starting with `delimiter`. */
+export const splitScript = (source: string, noBackslashEscapes = false, delimiter = ";"): Split => {
   const pieces: Piece[] = [];
   const blank = new Uint8Array(source.length);
   const blankRange = (from: number, to: number) => blank.fill(1, from, to);
-  let delimiter = ";";
   // The statement buffer: its text and, per character, its source offset (-1 for an added line break).
   let buffer = "";
   let offsets: number[] = [];

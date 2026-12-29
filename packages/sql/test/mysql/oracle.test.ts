@@ -30,6 +30,11 @@
 // and its printed form leave the same `t` and `u` (in `oracle_query`, each in a
 // transaction that is rolled back). The choices these
 // checks make without a server live in oracle-fixtures.ts.
+//
+// The record test also runs the script rows (script-rows.ts) through each
+// server's own mysql client and records its split, and dumps the scripted
+// schemas in dumps/schemas/ with each server's own mysqldump into dumps/
+// (script-oracle.ts says how); both need the oracle's containers.
 
 import { readFileSync } from "node:fs";
 import fc from "fast-check";

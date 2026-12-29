@@ -57,7 +57,7 @@ export const SCRIPT_ROWS: ScriptRow[] = [
   { script: "DO /* ; */ 1;\nDO 2 # ;\n;\nDO 3 -- ;\n;\n", note: "script: comments hide the delimiter" },
   { script: "DO 1 --x;\nDO 2 --\n;\n", note: "script: -- without whitespace after it is no comment" },
   { script: "/*!40101 DO 1; */ DO 2;\n", note: "script: ; inside a versioned comment splits it" },
-  { script: "DO /*+ ; */ 1;\n", note: "script: ; inside a hint comment splits it" },
+  { script: "DO /*+ ; */ 1;\n", note: "script: ; inside a hint comment does not split it" },
   {
     script: "/*!40101 DO 1 */;\n/*!50003 DO 2 */ ;\n",
     note: "script: a statement wrapped whole in a versioned comment",
@@ -149,6 +149,10 @@ export const SCRIPT_ROWS: ScriptRow[] = [
     note: "script: a named command after a comment on its line",
     v80Split:
       "8.0's client reads a command only with an empty buffer; 8.4 skips comments before it (`skip_over_comments_and_space`)",
+  },
+  {
+    script: "DO 1\\g -- c\nuse oracle\n",
+    note: "script: a comment after \\g keeps the buffer, so the next line is SQL",
   },
   { script: "quit\nDO 1;\n", note: "script: quit stops the client" },
   { script: "DO 1;\n\\q\nDO 2;\n", note: "script: \\q stops the client" },

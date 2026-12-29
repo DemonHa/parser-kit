@@ -91,7 +91,7 @@ export const createMysqlScript = (modes: Iterable<string> = []): MysqlScriptRead
           });
         }
       }
-      errors.sort((a, b) => (before(a.start, b.start) ? -1 : before(b.start, a.start) ? 1 : 0));
+      errors.sort((a, b) => a.start.row - b.start.row || a.start.col - b.start.col);
       return { ast: items, errors };
     };
     reader = Object.freeze({
