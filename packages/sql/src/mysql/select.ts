@@ -7,10 +7,12 @@
 // (8.4 or 8.0): what MySQL refuses after parsing (an unknown table, two INTO
 // clauses, ALL with DISTINCT) parses. Query spellings are kept as written
 // (INNER, CROSS, OUTER, AS, KEY in hints, UNION DISTINCT, LIMIT's comma form,
-// FIELDS or COLUMNS after INTO OUTFILE), since the digest keeps them; only the
-// words MySQL's lexer reads as one token fold, as the digest folds them:
-// DISTINCTROW as DISTINCT, SOME as ANY, JSON_TABLE's FIELDS as COLUMNS, and
-// INTO OUTFILE's CHARSET and CHAR SET as CHARACTER SET. Chains (set operations, joins, lists)
+// FIELDS or COLUMNS after INTO OUTFILE), since the digest keeps them. What
+// folds: the words MySQL's lexer reads as one token (DISTINCTROW as DISTINCT,
+// SOME as ANY, JSON_TABLE's FIELDS as COLUMNS, CHAR SET as CHARACTER SET),
+// INTO OUTFILE's CHARSET as CHARACTER SET (a rewrite the digest check declares,
+// as for CREATE TABLE), and JSON_TABLE column types, printed as CREATE TABLE's
+// types are. Chains (set operations, joins, lists)
 // are loops, joins waiting for their ON on an explicit stack; parentheses and
 // subqueries recurse.
 
@@ -1133,7 +1135,8 @@ export const queryRules = (base: QueryBase): QueryRules => {
   };
 
   /** A parenthesised operand holding the query-level INTO: nothing may follow it but `)`. */
-  const closedByInto = (body: QueryBody): boolean => body.kind === "parenQuery" && body.query.into !== undefined;
+  const closedByInto = (body: QueryBody): boolean =>
+    body.kind === "parenQuery" && (body.query.into !== undefined || closedByInto(body.query.body));
 
   const setOp = (ctx: Ctx, op: SetOp["op"], left: QueryBody, right: () => QueryBody): QueryBody => {
     const node: Omit<SetOp, "span" | "right"> = { kind: "setOp", op, left };

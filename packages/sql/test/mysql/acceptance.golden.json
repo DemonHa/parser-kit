@@ -58736,5 +58736,90 @@
         "digest": "SELECT ST_COLLECT ( DISTINCTROW POINT ( `a` , `b` ) ) OVER ( ) FROM `t`"
       }
     }
+  },
+  {
+    "kind": "stmt",
+    "sql": "((SELECT 1 FROM DUAL INTO @x)) UNION SELECT 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "((SELECT 1 FROM DUAL INTO @x)) ORDER BY 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "((SELECT 1 FROM DUAL INTO @x)) INTO @y",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "((SELECT 1 FROM DUAL INTO @x)) FOR UPDATE",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "WITH c AS (SELECT 1) SELECT 1 UNION WITH d AS (SELECT 2) SELECT 2",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "rejected"
+      }
+    }
   }
 ]

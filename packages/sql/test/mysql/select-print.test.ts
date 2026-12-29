@@ -173,6 +173,15 @@ describe("the MySQL query printer, default mode", () => {
     expect(print("SELECT 'x' AS 'y'")).toBe("SELECT 'x' AS 'y'");
   });
 
+  it("prints nested items with string aliases in time", () => {
+    // Each item's check for a trailing string lays out the doc it then prints, so nesting doesn't double the work.
+    const text = `SELECT ${"(SELECT ".repeat(30)}1${") 'y'".repeat(30)}`;
+    const stmt = createMysqlGrammar().statement.parse(text);
+    const begin = performance.now();
+    createMysqlPrinter().stmt(stmt);
+    expect(performance.now() - begin).toBeLessThan(2000);
+  });
+
   it("prints export options and JSON_TABLE's literals as written", () => {
     const print = (text: string) => createMysqlPrinter().stmt(createMysqlGrammar().statement.parse(text));
     expect(print("SELECT 1 INTO OUTFILE 'f' FIELDS TERMINATED BY 0x2c LINES TERMINATED BY x'0d0a'")).toBe(

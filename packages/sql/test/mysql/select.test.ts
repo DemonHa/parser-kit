@@ -522,4 +522,17 @@ describe("the forms review probed: FROM, INTO, JSON_TABLE, windows and locking",
     // oracle: into: OUTFILE with CHARSET
     expect(tree("SELECT a INTO OUTFILE '/tmp/f' CHARSET utf8mb4 FROM t").body.into.charset).toBe("utf8mb4");
   });
+
+  it("ends the statement after a query holding INTO, however deep its parentheses", () => {
+    // oracle: into: doubly parenthesised, then UNION
+    fails("((SELECT 1 FROM DUAL INTO @x)) UNION SELECT 2", /Expected the end of the statement/);
+    // oracle: into: doubly parenthesised, then ORDER BY
+    fails("((SELECT 1 FROM DUAL INTO @x)) ORDER BY 1", /Expected the end of the statement/);
+    // oracle: into: doubly parenthesised, then INTO
+    fails("((SELECT 1 FROM DUAL INTO @x)) INTO @y", /Expected the end of the statement/);
+    // oracle: into: doubly parenthesised, then FOR UPDATE
+    fails("((SELECT 1 FROM DUAL INTO @x)) FOR UPDATE", /Expected the end of the statement/);
+    // oracle: into: inside the root's parentheses
+    expect(tree("((SELECT 1 FROM DUAL INTO @x))").kind).toBe("query");
+  });
 });

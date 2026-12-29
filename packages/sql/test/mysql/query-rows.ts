@@ -1100,4 +1100,11 @@ export const QUERY_ROWS: StmtRow[] = [
   ok("SELECT ST_COLLECT(POINT(a, b)) OVER () FROM t", "winfn: ST_COLLECT OVER"),
   ok("SELECT ST_COLLECT(DISTINCT POINT(a, b)) FROM t", "aggregates: ST_COLLECT DISTINCT"),
   ok("SELECT ST_COLLECT(DISTINCT POINT(a, b)) OVER () FROM t", "winfn: ST_COLLECT DISTINCT OVER"),
+
+  // --- INTO in doubled parentheses, WITH as an operand ---
+  no("((SELECT 1 FROM DUAL INTO @x)) UNION SELECT 2", "into: doubly parenthesised, then UNION"),
+  no("((SELECT 1 FROM DUAL INTO @x)) ORDER BY 1", "into: doubly parenthesised, then ORDER BY"),
+  no("((SELECT 1 FROM DUAL INTO @x)) INTO @y", "into: doubly parenthesised, then INTO"),
+  no("((SELECT 1 FROM DUAL INTO @x)) FOR UPDATE", "into: doubly parenthesised, then FOR UPDATE"),
+  no("WITH c AS (SELECT 1) SELECT 1 UNION WITH d AS (SELECT 2) SELECT 2", "with: WITH as a set operand"),
 ];

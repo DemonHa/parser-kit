@@ -7,8 +7,10 @@
 // Spellings are printed as the tree keeps them (INNER, CROSS, OUTER, AS, KEY
 // in hints, UNION DISTINCT, LIMIT's comma form), so a query and its printed
 // form digest alike; a parsed tree's parentheses are ParenQuery and `parens`
-// nodes, printed as they are. Only a tree built without one where the grammar
-// needs it (a UNION as an INTERSECT's operand) gets parentheses added.
+// nodes, printed as they are. Parentheses are added only where the grammar
+// needs them and the tree has none: a built UNION as an INTERSECT's operand,
+// or an item ending in a string before a string alias without AS (`('x') 'y'`),
+// which MySQL would otherwise join into one string.
 
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
 import { commaList, parenList, parens } from "../../shared/print/docs";
@@ -45,8 +47,8 @@ export interface QueryPrintBase {
   expr: (e: Expr) => Doc;
   /** A string literal for the target mode. */
   str: (value: string) => string;
-  /** Whether an expression's printed text ends in a quote: a string alias written after it would join it. */
-  endsInString: (e: Expr) => boolean;
+  /** Whether a printed doc ends in a quote: a string alias written after it would join it. */
+  endsInString: (doc: Doc) => boolean;
   /** A name, backticked. */
   name: (name: string) => string;
   /** A character-set or collation name. */
@@ -260,8 +262,10 @@ export const queriesFamily = (base: QueryPrintBase) => {
     if (i.alias === undefined) return expr(i.expr);
     const aliasName = i.alias.string ? str(i.alias.name) : name(i.alias.name);
     // MySQL joins adjacent strings: `('x') 'y'` keeps its parentheses, or `'y'` would join `'x'`.
-    const joins = i.alias.string && !i.alias.as && base.endsInString(i.expr);
-    return [joins ? parens(expr(i.expr)) : expr(i.expr), i.alias.as ? " AS " : " ", aliasName];
+    // The doc is laid out once to test it and printed from the same doc: nesting costs no more per level.
+    const doc = expr(i.expr);
+    const joins = i.alias.string && !i.alias.as && base.endsInString(doc);
+    return [joins ? parens(doc) : doc, i.alias.as ? " AS " : " ", aliasName];
   };
 
   /** A clause: its keyword, then its body indented when it breaks. */

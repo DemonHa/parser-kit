@@ -87,10 +87,11 @@ internals and grammar-authoring gotchas.
     window calls from here. Query spellings are kept as written (INNER and
     CROSS, OUTER, AS, KEY and INDEX in hints, UNION DISTINCT, LIMIT's comma),
     and FIELDS or COLUMNS after INTO OUTFILE, so the printer gives them back;
-    only the words MySQL's lexer reads as one token fold, as the server's
-    digest folds them: DISTINCTROW as DISTINCT, SOME as ANY, JSON_TABLE's
-    FIELDS as COLUMNS, and INTO OUTFILE's CHARSET and CHAR SET as CHARACTER
-    SET. A statement that
+    what folds is the words MySQL's lexer reads as one token (DISTINCTROW as
+    DISTINCT, SOME as ANY, JSON_TABLE's FIELDS as COLUMNS, CHAR SET as
+    CHARACTER SET), INTO OUTFILE's CHARSET as CHARACTER SET (a rewrite the
+    digest check declares, as for CREATE TABLE), and JSON_TABLE column types,
+    printed as CREATE TABLE's types are. A statement that
     starts with a query word or `(` is a query; CREATE TABLE takes one after
     its definition (`… [IGNORE|REPLACE] [AS] query`). Its readers that nest
     (joins, set operations) loop rather than recurse, and a subquery calls
@@ -106,8 +107,10 @@ internals and grammar-authoring gotchas.
     the layer ladder its parentheses (and the test generator) follow;
     `tables.ts` is the CREATE family, through the shared registry, in the
     spellings SHOW CREATE TABLE uses; `select.ts` the query family, which
-    prints a query's spellings as written (less the folds above) and parenthesises set operations
-    only where their grouping needs it; `names.ts` quotes names.
+    prints a query's spellings as written (less the folds above) and adds
+    parentheses only where the tree lacks ones the grammar needs (a built set
+    operation's operand, an item ending in a string before a string alias
+    written without AS); `names.ts` quotes names.
 
   `test/mysql/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1);
