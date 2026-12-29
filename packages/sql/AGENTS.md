@@ -249,9 +249,10 @@ internals and grammar-authoring gotchas.
 
 Only `build/`, `src/` and the changelog are published (`files` in `package.json`), plus the files npm always adds; CI's Package
 job (`../../scripts/verify-packages.sh`) fails if tests, benches, goldens or
-fixtures reach the tarball. `src/mysql` and `build/*/mysql` are left out of
-`files` until the MySQL dialect ships, and the same job fails if any of them
-reaches the tarball.
+fixtures reach the tarball. Each unshipped
+dialect's `src/<dialect>` and `build/*/<dialect>` (MySQL's and SQLite's so
+far) are left out of `files` until that dialect ships, and the same job fails
+if any of them reaches the tarball (the dialect list in `verify-packages.sh`).
 
 ## Rules
 
