@@ -89,3 +89,131 @@ SET @a = 1;
 
 -- USE master SET NOCOUNT ON SET @a = 1 SELECT @a
 SELECT @a;
+
+-- IF 1 = 1 SELECT 1
+IF 1 = 1 SELECT 1;
+
+-- IF EXISTS (SELECT * FROM sys.objects WHERE name = N'a long name to break the line') DROP TABLE dbo.t ELSE PRINT 'no'
+IF
+  EXISTS (
+    SELECT * FROM sys.objects WHERE name = N'a long name to break the line'
+  )
+  DROP TABLE dbo.t;
+ELSE
+  PRINT 'no';
+
+-- IF 1=1 SELECT 1; ELSE IF 2=2 SELECT 2 ELSE BEGIN SELECT 3; SELECT 4 END
+IF 1 = 1
+  SELECT 1;
+ELSE
+  IF 2 = 2
+    SELECT 2;
+  ELSE
+    BEGIN
+      SELECT 3;
+      SELECT 4;
+    END;
+
+-- IF 1=1 IF 2=2 SELECT 1 ELSE SELECT 2
+IF 1 = 1 IF 2 = 2 SELECT 1; ELSE SELECT 2;
+
+-- IF NOT EXISTS (SELECT 1) BEGIN CREATE TABLE t (a int) END
+IF NOT EXISTS (SELECT 1)
+  BEGIN
+    CREATE TABLE t (a int);
+  END;
+
+-- BEGIN SELECT 1 END
+BEGIN
+  SELECT 1;
+END;
+
+-- BEGIN BEGIN SET NOCOUNT ON; PRINT 'x' END END
+BEGIN
+  BEGIN
+    SET NOCOUNT ON;
+    PRINT 'x';
+  END;
+END;
+
+-- BEGIN SELECT 1 END; WITH c AS (SELECT 1 a) SELECT a FROM c
+BEGIN
+  SELECT 1;
+END;
+
+-- BEGIN SELECT 1 END; WITH c AS (SELECT 1 a) SELECT a FROM c
+WITH c AS (SELECT 1 a) SELECT a FROM c;
+
+-- DECLARE @a int
+DECLARE @a int;
+
+-- DECLARE @a int = 1, @b AS varchar(10) = 'x', @@c money, @ int
+DECLARE @a int = 1, @b varchar(10) = 'x', @@c money, @ int;
+
+-- DECLARE @total decimal(12, 2) = (SELECT SUM(amount) FROM dbo.orders WHERE customer_id = 42)
+DECLARE
+  @total decimal(12, 2) =
+    (SELECT SUM(amount) FROM dbo.orders WHERE customer_id = 42);
+
+-- DECLARE @t TABLE (a int PRIMARY KEY, b int DEFAULT 1, INDEX ix (b))
+DECLARE @t TABLE (a int PRIMARY KEY, b int DEFAULT 1, INDEX ix (b));
+
+-- EXEC p
+EXEC p;
+
+-- EXECUTE dbo.p 1, 'a', N'b', $1, 0x1, NULL, -1, - $5, DEFAULT, abc, [a b], [go], [select]
+EXEC dbo.p
+  1,
+  'a',
+  N'b',
+  $1,
+  0x1,
+  NULL,
+  -1,
+  -$5,
+  DEFAULT,
+  abc,
+  [a b],
+  [go],
+  [select];
+
+-- EXEC @r = p;2 @a = 1, @b = @x OUTPUT, @c = DEFAULT
+EXEC @r = p;2 @a = 1, @b = @x OUTPUT, @c = DEFAULT;
+
+-- EXEC @n
+EXEC @n;
+
+-- EXEC ..p
+EXEC ..p;
+
+-- EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'The customers', @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'customer'
+EXEC sys.sp_addextendedproperty
+  @name = N'MS_Description',
+  @value = N'The customers',
+  @level0type = N'SCHEMA',
+  @level0name = N'dbo',
+  @level1type = N'TABLE',
+  @level1name = N'customer';
+
+-- EXEC ('SELECT 1' + @s + N'x')
+EXEC ('SELECT 1' + @s + N'x');
+
+-- PRINT 'a'
+PRINT 'a';
+
+-- PRINT N'a long message, ' + CAST(@n AS nvarchar(10)) + N', and a tail long enough to break the line'
+PRINT
+  N'a long message, ' + CAST(@n AS nvarchar(10)) +
+    N', and a tail long enough to break the line';
+
+-- DECLARE @a int SET @a = 1 PRINT @a EXEC p @a
+DECLARE @a int;
+
+-- DECLARE @a int SET @a = 1 PRINT @a EXEC p @a
+SET @a = 1;
+
+-- DECLARE @a int SET @a = 1 PRINT @a EXEC p @a
+PRINT @a;
+
+-- DECLARE @a int SET @a = 1 PRINT @a EXEC p @a
+EXEC p @a;

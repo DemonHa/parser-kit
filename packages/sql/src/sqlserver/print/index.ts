@@ -10,8 +10,10 @@ import type { Doc } from "@parser-kit/core/print";
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
 import type { Expr, Stmt } from "../grammar";
+import type { ModuleStmt } from "../modules";
 import type { Batch } from "../script";
 import { print } from "./expr";
+import { bodyBreaksScript, printEnableTrigger, printModule } from "./modules";
 import { printObjectStatement } from "./objects";
 import { printProceduralStatement } from "./procedural";
 import { query, view } from "./query";
@@ -65,16 +67,47 @@ const printStatement = (s: Stmt): Doc => {
     case "setIsolation":
     case "setVariable":
     case "use":
-      return printProceduralStatement(s);
+    case "if":
+    case "block":
+    case "declare":
+    case "declareTable":
+    case "exec":
+    case "execString":
+    case "print":
+      return printProceduralStatement(s, printStatement);
+    case "createProcedure":
+    case "alterProcedure":
+    case "createFunction":
+    case "alterFunction":
+    case "createTrigger":
+    case "alterTrigger":
+      return printModule(s);
+    case "enableTrigger":
+      return printEnableTrigger(s);
     default:
       throw new NotPrintableError((s as { kind: string }).kind);
   }
 };
 
+const isModule = (s: Stmt): s is ModuleStmt =>
+  s.kind.endsWith("Procedure") || s.kind.endsWith("Function") || s.kind.endsWith("Trigger")
+    ? s.kind !== "enableTrigger"
+    : false;
+
+/**
+ * A module (T6b) is its list's only statement (111 before it; after it, its
+ * body would take the rest) and takes no `;`, which would join its body.
+ */
 const statements = (list: readonly Stmt[], options: SqlserverPrintOptions | undefined): string[] => {
   const layout = layoutFor(options);
   const between = options?.semicolons === "between";
-  return list.map((s, i) => layout(!between || i < list.length - 1 ? [printStatement(s), ";"] : printStatement(s)));
+  return list.map((s, i) => {
+    if (isModule(s)) {
+      if (list.length > 1) throw new NotPrintableError(`${s.kind} with other statements in its batch`);
+      return layout(printStatement(s));
+    }
+    return layout(!between || i < list.length - 1 ? [printStatement(s), ";"] : printStatement(s));
+  });
 };
 
 const goLine = (b: Batch<Stmt>): string => {
@@ -90,6 +123,10 @@ const printer: SqlserverPrinter = {
     batches
       .flatMap((b) => {
         if (b.kind !== "batch") throw new NotPrintableError((b as { kind: string }).kind);
+        // A body read through a one-batch root may hold a line sqlcmd would split or run.
+        for (const s of b.statements) {
+          if (isModule(s) && bodyBreaksScript(s)) throw new NotPrintableError(`${s.kind} with a GO line in its body`);
+        }
         return [...statements(b.statements, options), ...(b.go !== null ? [goLine(b)] : [])];
       })
       .join("\n"),

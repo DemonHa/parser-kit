@@ -48,16 +48,22 @@
 // the same columns, flags and rows.
 
 import { readFileSync } from "node:fs";
+import { stripSpans } from "@parser-kit/core";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/sqlserver-oracle.json";
 import { createSqlserverGrammar, type Expr, type Stmt, type Window } from "../../src/sqlserver/grammar";
+import type { EnableTrigger, ModuleStmt, TriggerTarget } from "../../src/sqlserver/modules";
 import { createSqlserverPrinter } from "../../src/sqlserver/print";
+import { LineTable, splitter } from "../../src/sqlserver/script";
 import type { Query, Select, TableRef, ViewStmt } from "../../src/sqlserver/select";
 import type { ColumnAttribute, CreateIndex, InlineIndex, Option } from "../../src/sqlserver/tables";
 import { condition, expression } from "./arbitraries";
 import { CONDITIONS, ON_ONLY, SCALARS, STATEMENTS } from "./expression-corpus";
+import { FIXTURES, outsideScratch } from "./fixture-corpus";
 import { CANDIDATES } from "./keyword-candidates";
+import { MODULE_ON_ONLY, MODULE_STATEMENTS } from "./module-corpus";
+import { MODULE_ROWS } from "./module-rows";
 import {
   type CondRow,
   type ExprRow,
@@ -76,6 +82,7 @@ import {
 } from "./oracle-corpus";
 import { open, type Session } from "./oracle-session";
 import { runScript, sqlcmdProblem } from "./oracle-sqlcmd";
+import { PROCEDURAL_ROWS } from "./procedural-rows";
 import { query as generatedQuery } from "./query-arbitraries";
 import { QUERY_TAIL_ROWS } from "./query-tail-rows";
 import { OBJECT_STATEMENTS, OBJECTS_ON_ONLY, PROCEDURAL_ON_ONLY, PROCEDURAL_STATEMENTS } from "./script-corpus";
@@ -664,9 +671,12 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
             ...OBJECT_STATEMENTS,
             ...(on ? OBJECTS_ON_ONLY : []),
             // A source that changed the session (SET OFFSETS, FIPS_FLAGGER, …) would change every pair after it.
-            ...[...PROCEDURAL_STATEMENTS, ...(on ? PROCEDURAL_ON_ONLY : [])].filter(
-              (text) => sessionChange({ stmt: text, expect: "accepted", note: text }) === undefined,
-            ),
+            ...[
+              ...PROCEDURAL_STATEMENTS,
+              ...(on ? PROCEDURAL_ON_ONLY : []),
+              ...MODULE_STATEMENTS,
+              ...(on ? MODULE_ON_ONLY : []),
+            ].filter((text) => sessionChange({ stmt: text, expect: "accepted", note: text }) === undefined),
           ].map((text): Pair => {
             const tree = grammar.statements.parse(text);
             return [text, printer.statements(tree), tree, text];
@@ -907,6 +917,185 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
     console.log(`[oracle] created ${compared} views and their printed forms`);
     expect(failures).toEqual([]);
   });
+
+  it("creates each module from the row and from its printed form alike", { timeout: 900_000 }, async () => {
+    // T6b. For every module row a server accepts under a mode, on that server: the scratch database
+    // emptied, the fixed preamble and the row's setup (and, for ALTER, a stub of the same kind), then the
+    // row, then the module snapshot; the same again with the printed form. Both must run, and the
+    // snapshots must be equal, unless the row's `snapshot` says why it can't run (then both fail alike).
+    // Temporary procedures and anything `staysInScratch` refuses are never created.
+    const printer = createSqlserverPrinter();
+    const failures: string[] = [];
+    let compared = 0;
+    const started = Date.now();
+    const names = ["v2022", "v2019"] as const;
+    await Promise.all(
+      urls.map(async (url, i) => {
+        const server = names[i]!;
+        const session = await open(url as string, { byName: false });
+        try {
+          let dirty = true;
+          for (const row of MODULE_ROWS) {
+            if (row.expect !== "accepted") continue;
+            for (const mode of modesOf(row)) {
+              if (answerOf(row, server, mode)?.status !== "accepted") continue;
+              const grammar = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]);
+              const tree = grammar.statements.parse(row.stmt);
+              const module = tree[0] as ModuleStmt;
+              if (module.name.at(-1)!.startsWith("#") || !staysInScratch(tree)) continue;
+              const printed = printer.statements(tree);
+              const label = `${server} ${mode} "${row.note}"`;
+              const reread = grammar.statements.parse(printed);
+              if (!staysInScratch(reread)) {
+                failures.push(`${label}: the printed form leaves the scratch database: ${printed}`);
+                continue;
+              }
+              const setup = [...MODULE_PREAMBLE, ...[row.setup ?? []].flat(), ...stubFor(module)];
+              const before = await runModule(session, setup, row.stmt, mode, dirty);
+              const after = await runModule(session, setup, printed, mode, false);
+              dirty = false;
+              compared++;
+              const exemption = typeof row.snapshot === "string" ? row.snapshot : row.snapshot?.[mode];
+              if (before.setup.length > 0) failures.push(`${label}: its setup fails: ${before.setup.join(", ")}`);
+              else if (exemption !== undefined) {
+                if (before.errors.length === 0)
+                  failures.push(`${label}: runs, so its exemption (${exemption}) is stale`);
+                else if (JSON.stringify(before.errors) !== JSON.stringify(after.errors))
+                  failures.push(`${label}: fails with ${before.errors}; printed ${printed} fails with ${after.errors}`);
+              } else if (before.errors.length > 0) failures.push(`${label}: fails with ${before.errors}`);
+              else if (after.errors.length > 0)
+                failures.push(`${label}: printed ${printed} fails with ${after.errors}`);
+              else if (before.catalog !== after.catalog)
+                failures.push(`${label}: printed ${printed}\n  ${before.catalog}\n  ${after.catalog}`);
+            }
+          }
+          await dropScratch(session);
+        } finally {
+          session.close();
+        }
+      }),
+    );
+    console.log(
+      `[oracle] created ${compared} modules and their printed forms in ${((Date.now() - started) / 1000).toFixed(1)} s`,
+    );
+    expect(failures).toEqual([]);
+  });
+
+  it("enables and disables triggers from the row and from its printed form alike", { timeout: 600_000 }, async () => {
+    // T6b. Only rows made of top-level ENABLE / DISABLE TRIGGER statements on an object or DATABASE run
+    // (`enableOnly`): any other statement a row holds is PARSEONLY only. Each runs after its setup, which
+    // makes triggers in both states, then every trigger's is_disabled is read; the same for the printed
+    // form, from the same setup.
+    const printer = createSqlserverPrinter();
+    const failures: string[] = [];
+    let compared = 0;
+    const names = ["v2022", "v2019"] as const;
+    await Promise.all(
+      urls.map(async (url, i) => {
+        const server = names[i]!;
+        const session = await open(url as string, { byName: false });
+        try {
+          let dirty = true;
+          for (const row of PROCEDURAL_ROWS) {
+            if (row.expect !== "accepted" || row.declare !== undefined) continue;
+            for (const mode of modesOf(row)) {
+              if (answerOf(row, server, mode)?.status !== "accepted") continue;
+              const grammar = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]);
+              const tree = grammar.statements.parse(row.stmt);
+              if (!enableOnly(tree)) continue;
+              const printed = printer.statements(tree);
+              const label = `${server} ${mode} "${row.note}"`;
+              if (!enableOnly(grammar.statements.parse(printed))) {
+                failures.push(
+                  `${label}: the printed form isn't only ENABLE / DISABLE in the scratch database: ${printed}`,
+                );
+                continue;
+              }
+              const setup = [row.setup ?? []].flat();
+              const before = await runModule(session, setup, row.stmt, mode, dirty, TRIGGER_STATES);
+              const after = await runModule(session, setup, printed, mode, false, TRIGGER_STATES);
+              dirty = false;
+              compared++;
+              const exemption = typeof row.snapshot === "string" ? row.snapshot : row.snapshot?.[mode];
+              if (before.setup.length > 0) failures.push(`${label}: its setup fails: ${before.setup.join(", ")}`);
+              else if (exemption !== undefined) {
+                if (before.errors.length === 0)
+                  failures.push(`${label}: runs, so its exemption (${exemption}) is stale`);
+                else if (JSON.stringify(before.errors) !== JSON.stringify(after.errors))
+                  failures.push(`${label}: fails with ${before.errors}; printed ${printed} fails with ${after.errors}`);
+              } else if (before.errors.length > 0) failures.push(`${label}: fails with ${before.errors}`);
+              else if (after.errors.length > 0)
+                failures.push(`${label}: printed ${printed} fails with ${after.errors}`);
+              else if (before.catalog !== after.catalog)
+                failures.push(`${label}: printed ${printed}\n  ${before.catalog}\n  ${after.catalog}`);
+            }
+          }
+          await dropScratch(session);
+        } finally {
+          session.close();
+        }
+      }),
+    );
+    console.log(`[oracle] ran ${compared} ENABLE / DISABLE TRIGGER rows and their printed forms`);
+    expect(compared).toBeGreaterThan(10);
+    expect(failures).toEqual([]);
+  });
+
+  it("runs each fixture and its printed form alike in a scratch database", { timeout: 900_000 }, async () => {
+    // T6b, schema import end to end: each fixture (and the SSMS-shaped one with CRLF line ends, as SSMS
+    // writes it) runs batch by batch, as the splitter splits it, in a fresh scratch database on a fresh
+    // session (its own SETs change the session); then the catalog (tables, modules, views' columns,
+    // extended properties) is read. The same for its printed form, which is re-parsed first and must be
+    // the same tree and stay in the scratch database. No batch may fail.
+    const printer = createSqlserverPrinter();
+    const grammar = createSqlserverGrammar();
+    const failures: string[] = [];
+    let ran = 0;
+    const started = Date.now();
+    const sources = [...FIXTURES].flatMap(([name, text]): [string, string][] =>
+      name.startsWith("ssms-generate")
+        ? [
+            [name, text],
+            [`${name} (CRLF)`, text.replace(/\r?\n/g, "\r\n")],
+          ]
+        : [[name, text]],
+    );
+    const names = ["v2022", "v2019"] as const;
+    await Promise.all(
+      urls.map(async (url, i) => {
+        const server = names[i]!;
+        for (const [name, text] of sources) {
+          const batches = grammar.script.parse(text);
+          const printed = printer.script(batches);
+          const label = `${server} ${name}`;
+          const reread = grammar.script.parse(printed);
+          const outside = outsideScratch(batches) ?? outsideScratch(reread);
+          if (outside !== undefined) {
+            failures.push(`${label}: holds ${outside}, never run`);
+            continue;
+          }
+          if (JSON.stringify(stripSpans(reread)) !== JSON.stringify(stripSpans(batches))) {
+            failures.push(`${label}: the printed form reads as another script, never run`);
+            continue;
+          }
+          const before = await runScriptIn(url as string, server, text);
+          const after = await runScriptIn(url as string, server, printed);
+          ran++;
+          if (before.errors.length > 0) failures.push(`${label}: fails: ${before.errors.join("; ")}`);
+          else if (after.errors.length > 0)
+            failures.push(`${label}: its printed form fails: ${after.errors.join("; ")}`);
+          else if (before.catalog !== after.catalog)
+            failures.push(`${label}: the catalogs differ\n  ${before.catalog}\n  ${after.catalog}`);
+          else if (!before.catalog.includes('"module"')) failures.push(`${label}: created no module`);
+        }
+      }),
+    );
+    console.log(
+      `[oracle] ran ${ran} fixtures and their printed forms in ${((Date.now() - started) / 1000).toFixed(1)} s`,
+    );
+    expect(ran).toBe(sources.length * 2);
+    expect(failures).toEqual([]);
+  });
 });
 
 // --- the query and view checks ---
@@ -1131,6 +1320,17 @@ const normalise = (value: unknown): unknown => {
  */
 const EMPTY_SCRATCH = `
 DECLARE @sql nvarchar(max) = N'';
+-- T6b: database triggers, procedures and functions first (a schema-bound function or a READONLY
+-- table-type parameter blocks dropping its table or type), and the users rows set up.
+SELECT @sql += N'DROP TRIGGER ' + QUOTENAME(name) + N' ON DATABASE;' FROM sys.triggers WHERE parent_class = 0;
+SELECT @sql += N'DROP PROCEDURE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N';'
+  FROM sys.procedures WHERE is_ms_shipped = 0;
+SELECT @sql += N'DROP FUNCTION ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N';'
+  FROM sys.objects WHERE is_ms_shipped = 0 AND type IN ('FN', 'IF', 'TF');
+SELECT @sql += N'DROP USER ' + QUOTENAME(name) + N';' FROM sys.database_principals
+  WHERE principal_id > 4 AND type IN ('S', 'U', 'G') AND is_fixed_role = 0 AND name NOT LIKE '##%';
+EXEC (@sql);
+SET @sql = N'';
 SELECT @sql += N'ALTER TABLE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N' SET (SYSTEM_VERSIONING = OFF);'
   FROM sys.tables WHERE temporal_type = 2;
 SELECT @sql += N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(parent_object_id))
@@ -1173,7 +1373,10 @@ UNION ALL SELECT name FROM sys.partition_schemes UNION ALL SELECT name FROM sys.
 UNION ALL SELECT name FROM sys.xml_schema_collections WHERE xml_collection_id > 1
 UNION ALL SELECT name FROM sys.column_encryption_keys UNION ALL SELECT name FROM sys.column_master_keys
 UNION ALL SELECT name FROM sys.schemas WHERE schema_id BETWEEN 5 AND 16383
-UNION ALL SELECT 'change tracking' FROM sys.change_tracking_databases WHERE database_id = DB_ID()`,
+UNION ALL SELECT 'change tracking' FROM sys.change_tracking_databases WHERE database_id = DB_ID()
+UNION ALL SELECT name FROM sys.triggers WHERE parent_class = 0
+UNION ALL SELECT name FROM sys.database_principals
+  WHERE principal_id > 4 AND type IN ('S', 'U', 'G') AND is_fixed_role = 0 AND name NOT LIKE '##%'`,
     );
     if (left.errors.length === 0 && left.rows.length === 0) return;
   }
@@ -1230,4 +1433,167 @@ const createIn = async (
     expect(await session.batch(`USE ${SCRATCH}`)).toEqual([]);
   }
   return { setup, errors, catalog: catalog.join("\n") };
+};
+
+// --- the module checks (T6b) ---
+
+/** What every module row is created after: trigger targets and a table type. */
+const MODULE_PREAMBLE = [
+  "CREATE TABLE t (a int, b int)",
+  "CREATE TABLE u (a int)",
+  "CREATE TYPE dbo.tt AS TABLE (a int)",
+];
+
+/** For ALTER: a stub of what ALTER can't change (a function's return kind, a trigger's target and class). */
+const stubFor = (m: ModuleStmt): string[] => {
+  if (!m.kind.startsWith("alter")) return [];
+  const name = m.name.map((part) => `[${part.replace(/]/g, "]]")}]`).join(".");
+  switch (m.kind) {
+    case "alterProcedure":
+      return [`CREATE PROCEDURE ${name} AS SELECT 1`];
+    case "alterFunction":
+      return [
+        m.returns.kind === "scalar"
+          ? `CREATE FUNCTION ${name}() RETURNS int AS BEGIN RETURN 1 END`
+          : m.returns.kind === "table"
+            ? `CREATE FUNCTION ${name}() RETURNS TABLE AS RETURN SELECT 1 AS a`
+            : `CREATE FUNCTION ${name}() RETURNS @t TABLE (a int) AS BEGIN RETURN END`,
+      ];
+    case "alterTrigger": {
+      const target = targetText(m.target);
+      const ddl = typeof m.target === "string";
+      return [`CREATE TRIGGER ${name} ON ${target} ${ddl ? "FOR CREATE_SYNONYM" : "AFTER INSERT"} AS SELECT 1`];
+    }
+    default:
+      return [];
+  }
+};
+
+const targetText = (t: TriggerTarget): string =>
+  t === "database"
+    ? "DATABASE"
+    : t === "allServer"
+      ? "ALL SERVER"
+      : t.name.map((part) => `[${part.replace(/]/g, "]]")}]`).join(".");
+
+/** The trigger targets and ENABLE / DISABLE targets in a tree, at any depth. */
+const targetsIn = (value: unknown, into: TriggerTarget[] = []): TriggerTarget[] => {
+  if (Array.isArray(value)) for (const v of value) targetsIn(v, into);
+  else if (value !== null && typeof value === "object") {
+    const node = value as { kind?: string; target?: TriggerTarget };
+    if ((node.kind === "enableTrigger" || node.kind?.endsWith("Trigger")) && node.target !== undefined)
+      into.push(node.target);
+    for (const v of Object.values(value)) targetsIn(v, into);
+  }
+  return into;
+};
+
+/**
+ * Whether running a tree stays in the scratch database: no ALL SERVER target
+ * (a server trigger acts on the whole oracle server) and no trigger target
+ * with a database part (another database's). Checked on every source and every
+ * re-parsed printed form before it runs.
+ */
+const staysInScratch = (tree: Stmt[]): boolean =>
+  targetsIn(tree).every((t) => t !== "allServer" && (t === "database" || t.name.length < 3));
+
+/** A tree of nothing but top-level ENABLE / DISABLE TRIGGER statements that stay in the scratch database. */
+const enableOnly = (tree: Stmt[]): boolean =>
+  tree.length > 0 &&
+  tree.every((s) => s.kind === "enableTrigger") &&
+  staysInScratch(tree) &&
+  (tree as EnableTrigger[]).every((s) => s.triggers === "all" || s.triggers.every((n) => !n.at(-1)!.startsWith("#")));
+
+/** The module snapshot: modules, parameters, triggers and their events, returned columns, by name. */
+const MODULE_SNAPSHOT = [
+  `SELECT 'module', SCHEMA_NAME(o.schema_id), o.name, o.type, m.uses_ansi_nulls, m.uses_quoted_identifier,
+     m.is_schema_bound, m.uses_native_compilation, m.null_on_null_input, m.is_recompiled,
+     CASE m.execute_as_principal_id WHEN -2 THEN 'OWNER' ELSE USER_NAME(m.execute_as_principal_id) END,
+     OBJECTPROPERTY(o.object_id, 'IsEncrypted'), OBJECTPROPERTY(o.object_id, 'ExecIsStartup'),
+     OBJECTPROPERTY(o.object_id, 'IsReplProc')
+   FROM sys.objects o JOIN sys.sql_modules m ON m.object_id = o.object_id
+   WHERE o.is_ms_shipped = 0 AND o.type IN ('P', 'FN', 'IF', 'TF', 'TR')`,
+  `SELECT 'parameter', OBJECT_NAME(p.object_id), p.parameter_id, p.name, TYPE_NAME(p.user_type_id), p.max_length,
+     p.precision, p.scale, p.is_output, p.is_readonly, p.is_nullable, p.is_cursor_ref
+   FROM sys.parameters p JOIN sys.objects o ON o.object_id = p.object_id WHERE o.is_ms_shipped = 0`,
+  `SELECT 'numbered', OBJECT_NAME(object_id), procedure_number FROM sys.numbered_procedures`,
+  `SELECT 'trigger', t.name, t.parent_class, OBJECT_NAME(t.parent_id), t.is_disabled, t.is_instead_of_trigger,
+     t.is_not_for_replication FROM sys.triggers t`,
+  `SELECT 'event', OBJECT_NAME(e.object_id), e.type_desc FROM sys.trigger_events e`,
+  `SELECT 'event', t.name, e.type_desc FROM sys.trigger_events e JOIN sys.triggers t ON t.object_id = e.object_id
+   WHERE t.parent_class = 0`,
+  `SELECT 'column', OBJECT_NAME(c.object_id), c.column_id, c.name, TYPE_NAME(c.user_type_id), c.max_length,
+     c.is_nullable FROM sys.columns c JOIN sys.objects o ON o.object_id = c.object_id
+   WHERE o.is_ms_shipped = 0 AND o.type IN ('IF', 'TF', 'V')`,
+  `SELECT 'property', ep.class_desc, OBJECT_NAME(ep.major_id), COL_NAME(ep.major_id, ep.minor_id), ep.name,
+     CAST(ep.value AS nvarchar(4000)) FROM sys.extended_properties ep`,
+];
+
+/** Every trigger's state, for the ENABLE / DISABLE check. */
+const TRIGGER_STATES = [`SELECT name, parent_class, is_disabled FROM sys.triggers`];
+
+/**
+ * Runs `text` in an emptied scratch database after `setup` (under ON), the
+ * text itself under `mode`: the setup's errors, the text's, and the snapshot.
+ */
+const runModule = async (
+  session: Session,
+  setup: readonly string[],
+  text: string,
+  mode: OracleMode,
+  fresh: boolean,
+  queries: readonly string[] = MODULE_SNAPSHOT,
+): Promise<{ setup: number[]; errors: number[]; catalog: string }> => {
+  await resetScratch(session, fresh);
+  expect(await session.batch("SET QUOTED_IDENTIFIER ON")).toEqual([]);
+  const setupErrors: number[] = [];
+  for (const batch of setup) setupErrors.push(...(await session.batch(batch)));
+  if (mode === "QUOTED_IDENTIFIER_OFF") expect(await session.batch("SET QUOTED_IDENTIFIER OFF")).toEqual([]);
+  const errors = await session.batch(text);
+  expect(await session.batch("SET QUOTED_IDENTIFIER ON")).toEqual([]);
+  return { setup: setupErrors, errors, catalog: await snapshotOf(session, queries) };
+};
+
+/** The rows of each snapshot query, each as JSON, sorted. */
+const snapshotOf = async (session: Session, queries: readonly string[]): Promise<string> => {
+  const out: string[] = [];
+  for (const sql of queries) {
+    const { rows, errors } = await session.query(sql);
+    expect(errors, sql).toEqual([]);
+    out.push(...rows.map((r) => JSON.stringify(r)));
+  }
+  return out.sort().join("\n");
+};
+
+/** Runs a script's batches (the splitter's) in a fresh scratch database on a fresh session: errors per batch, and the catalog. */
+const runScriptIn = async (
+  url: string,
+  server: "v2022" | "v2019",
+  text: string,
+): Promise<{ errors: string[]; catalog: string }> => {
+  const session = await open(url, { byName: false });
+  try {
+    await resetScratch(session, true);
+    const lines = new LineTable(text);
+    const split = splitter(text, lines);
+    const errors: string[] = [];
+    for (let slice = split.next(); slice !== null; slice = split.next()) {
+      const batch = text.slice(slice.start, slice.end);
+      if (batch.trim() === "") continue;
+      const found = await session.batch(batch);
+      if (found.length > 0) errors.push(`${JSON.stringify(batch.slice(0, 80))}: ${found}`);
+    }
+    expect(await session.batch("SET QUOTED_IDENTIFIER ON")).toEqual([]);
+    const tables = catalogQuery(server).replaceAll("/*TABLES*/", "");
+    const { rows, errors: failed } = await session.query(tables);
+    expect(failed, "the catalog snapshot query").toEqual([]);
+    const catalog = [
+      ...rows.map((row) => JSON.stringify(row.map(normalise))),
+      ...(await snapshotOf(session, MODULE_SNAPSHOT)).split("\n"),
+    ];
+    await dropScratch(session);
+    return { errors, catalog: catalog.sort().join("\n") };
+  } finally {
+    session.close();
+  }
 };

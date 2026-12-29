@@ -15,6 +15,8 @@
 // refuses. A script row's lines are never sqlcmd commands (`:setvar`, `exit`,
 // `!!`, …) and its GO counts are 0 to 2: sqlcmd sends a batch `n` times.
 
+import { readdirSync, readFileSync } from "node:fs";
+import { LineTable, splitter } from "../../src/sqlserver/script";
 import type { BatchExpect, ScriptRow, StmtRow } from "./oracle-corpus";
 
 type More = Partial<StmtRow>;
@@ -360,4 +362,111 @@ export const SCRIPT_ROWS: readonly ScriptRow[] = [
     [accepted, accepted, accepted, accepted, accepted],
     "ssms: the Generate Scripts preamble, a table and its drop",
   ),
+  // --- modules (T6b) ---
+  script(
+    "SELECT 1\nCREATE PROCEDURE p AS SELECT 1",
+    [{ expect: "rejected", parserCheck: true, errors: [111], check: "a procedure is first in its batch (111)" }],
+    "modules: a procedure after a statement in its batch",
+  ),
+  script(
+    "SELECT 1\nCREATE OR ALTER PROC p AS SELECT 1",
+    [{ expect: "rejected", parserCheck: true, errors: [111], check: "a procedure is first in its batch (111)" }],
+    "modules: CREATE OR ALTER PROC after a statement",
+  ),
+  script(
+    "SELECT 1\nALTER PROC p AS SELECT 1",
+    [{ expect: "rejected", parserCheck: true, errors: [111], check: "a procedure is first in its batch (111)" }],
+    "modules: ALTER PROC after a statement",
+  ),
+  script(
+    "SELECT 1\nCREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END",
+    [{ expect: "rejected", parserCheck: true, errors: [111, 178], check: "a function is first in its batch (111)" }],
+    "modules: a function after a statement in its batch",
+  ),
+  script(
+    "SELECT 1;\nCREATE TRIGGER tr ON t AFTER INSERT AS SELECT 1",
+    [{ expect: "rejected", parserCheck: true, errors: [111], check: "a trigger is first in its batch (111)" }],
+    "modules: a trigger after a statement and a `;`",
+  ),
+  script(
+    "SELECT 1\nGO\nCREATE PROC p AS SELECT 1\nGO\nCREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END\nGO\nCREATE TRIGGER tr ON t AFTER INSERT AS SELECT 1\nGO\nSELECT 2",
+    [accepted, accepted, accepted, accepted, accepted],
+    "modules: each module first in its batch",
+  ),
+  script(
+    "CREATE PROC p AS\nSELECT 1\nSELECT 2\nGO\nSELECT 3",
+    [accepted, accepted],
+    "modules: a body ends at its GO line",
+  ),
+  script(
+    'CREATE PROC p AS\nSET QUOTED_IDENTIFIER OFF\nCREATE TABLE "t" (a int)\nGO\nCREATE TABLE "t" (a int)',
+    [accepted, accepted],
+    "modules: a SET in a body switches nothing, there or after",
+  ),
+  script(
+    'IF 1=0 SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)',
+    [accepted, syntax(102)],
+    "modules: IF reaches the switch through SET",
+  ),
+  script(
+    'SELECT 1\nCREATE PROC p AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)',
+    [
+      { expect: "rejected", parserCheck: true, errors: [111], check: "a procedure is first in its batch (111)" },
+      accepted,
+    ],
+    "modules: a module refused for 111 switches nothing",
+  ),
+  script(
+    'IF 1=1 CREATE PROC p AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)',
+    [syntax(156), syntax(102)],
+    "modules: after a module refused inside IF, a SET in its would-be body switches",
+  ),
+  script(
+    'CREATE PROC p @a AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)',
+    [syntax(156), accepted],
+    "modules: after a header's syntax error, a SET in the body switches nothing",
+  ),
+  script(
+    'CREATE PROC p WITH FOO AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)',
+    [{ expect: "rejected", parserCheck: true, errors: [195], check: "an unknown procedure option (195)" }, accepted],
+    "modules: after an option check, a SET in the body switches nothing",
+  ),
+  script(
+    'CREATE PROC a.b.c AS SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)',
+    [
+      { expect: "rejected", parserCheck: true, errors: [166], check: "a procedure's name has no database part (166)" },
+      syntax(102),
+    ],
+    "modules: after a database part in the name, a SET in the body switches",
+  ),
+  script(
+    'CREATE FUNCTION f() RETURNS int AS SELECT 1 SET QUOTED_IDENTIFIER OFF\nGO\nCREATE TABLE "t" (a int)',
+    [syntax(156), accepted],
+    "modules: after a function body not starting with BEGIN, a SET switches nothing",
+  ),
+  // --- the SSMS-style fixtures (T6b): sqlcmd sends every batch, and each is accepted ---
+  ...fixtureRows(),
+  script("CREATE PROC p AS\n/*\nGO\n*/\nSELECT 1\nGO", [accepted], "modules: a GO inside a comment in a body"),
+  script("CREATE PROC p AS\nSELECT 'a\nGO\nb'\nGO", [accepted], "modules: a GO inside a string in a body"),
 ];
+
+/** The batches sqlcmd sends of a script: the splitter's, but empty ones. */
+function sentBatches(text: string): number {
+  const lines = new LineTable(text);
+  const split = splitter(text, lines);
+  let count = 0;
+  for (let slice = split.next(); slice !== null; slice = split.next()) if (slice.end > slice.start) count++;
+  return count;
+}
+
+/** A script row per fixture in test/fixtures/sqlserver/: every batch accepted. */
+function fixtureRows(): ScriptRow[] {
+  const dir = new URL("../fixtures/sqlserver/", import.meta.url);
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort()
+    .map((f) => {
+      const text = readFileSync(new URL(f, dir), "utf8");
+      return script(text, Array<BatchExpect>(sentBatches(text)).fill(accepted), `fixtures: ${f}`);
+    });
+}
