@@ -386,6 +386,7 @@ export const EXPRESSION_ROWS: (ExprRow | CondRow | StmtRow)[] = [
   ok("CAST(1 AS xml(1))", "types: xml with a number is a length, not a schema collection"),
   ok("CAST(1 AS xml(max))", "types: xml(max) is a length"),
   ok("CAST(1 AS xml([max]))", "types: a bracketed max in xml is a schema collection"),
+  ok("CAST(1 AS xml(DOCUMENT max))", "types: a bare max after DOCUMENT is a schema collection"),
   ok("CAST(1 AS [xml](1, 2))", "types: check: 192, xml with two numbers", { errors: [192] }),
   ok("CAST(1 AS [varchar](max))", "types: a bracketed varchar takes MAX", { value: '"1"' }),
   no("CAST(1 AS nchar(max))", "types: nchar takes no MAX", { errors: [156] }),

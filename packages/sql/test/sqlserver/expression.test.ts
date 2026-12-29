@@ -380,6 +380,16 @@ describe("calls and special forms", () => {
     });
     // oracle: TRIM: check: 195 on 2019, a side word before a parenthesis then FROM is the side (2022)
     expect(scalar("TRIM(LEADING ('x') FROM a)")).toMatchObject({ side: "leading", chars: { value: "x" } });
+    // Nested TRIMs whose side word could still be a column don't parse their text twice per level.
+    for (const make of [
+      (k: number) => `${"TRIM(LEADING (".repeat(k)}1${"))".repeat(k)}`,
+      (k: number) => `${"TRIM(LEADING -".repeat(k)}1${")".repeat(k)}`,
+      (k: number) => `${"TRIM(LEADING -".repeat(k)}1${" FROM a)".repeat(k)}`,
+    ]) {
+      const started = performance.now();
+      g.expression.parse(make(60));
+      expect(performance.now() - started, make(2)).toBeLessThan(500);
+    }
     // A malformed side form reports where it breaks, not at the characters.
     expect(() => scalar("TRIM(LEADING 'x' FROM)")).toThrow('Expected an expression but found ")" (1:21)');
     expect(() => scalar("TRIM(LEADING 'x' FORM a)")).toThrow('Expected FROM but found "form" (1:17)');

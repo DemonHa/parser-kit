@@ -931,14 +931,14 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     // reading, `TRIM(LEADING -1 FROM x)` included); otherwise it is a column,
     // as 2019 reads `TRIM(BOTH FROM x)` and `TRIM(LEADING -1)`.
     if (isWord(ctx.peek(), "leading", "trailing", "both") && startsCharacters(ctx.peekAhead(1))) {
-      // Only before a sign, `~` or `(` can the word still be a column or a call (`TRIM(LEADING -1)`,
-      // `TRIM(LEADING(1))`, as 2019 reads them): there the side form is tried and the other
-      // reading taken if it fails. Elsewhere it is the side form, whose own error stands.
+      // Before a sign or `(` the word may still be a column or a call (`TRIM(LEADING -1)`,
+      // `TRIM(LEADING(1))`, as 2019 reads them): it is the side only where a FROM follows at
+      // the TRIM's own depth, which a scan ahead decides (once per TRIM, so nested ones stay
+      // cheap). Elsewhere it is the side form, whose own error stands.
       const next = ctx.peekAhead(1);
-      const ambiguous = isOp(next, "-", "+", "~") || isPunc(next, "(");
-      const sided = ambiguous ? ctx.tryParse(trimSide) : trimSide.parse(ctx);
-      if (sided !== null) {
-        const { span: _, ...node } = sided as Extract<Expr, { kind: "trim" }>;
+      const ambiguous = isOp(next, "-", "+") || isPunc(next, "(");
+      if (!ambiguous || fromFollows(ctx)) {
+        const { span: _, ...node } = trimSide.parse(ctx) as Extract<Expr, { kind: "trim" }>;
         return { ...node, span: ctx.spanFrom(start) };
       }
     }
@@ -956,6 +956,20 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       from,
       span: ctx.spanFrom(start),
     };
+  };
+
+  /** Whether a FROM stands at depth 0 before the `)` that closes TRIM, the cursor on its side word. */
+  const fromFollows = (ctx: Ctx): boolean => {
+    let depth = 0;
+    for (let i = 1; ; i++) {
+      const tok = ctx.peekAhead(i);
+      if (tok === null) return false;
+      if (isPunc(tok, "(")) depth++;
+      else if (isPunc(tok, ")")) {
+        if (depth === 0) return false;
+        depth--;
+      } else if (depth === 0 && isWord(tok, "from")) return true;
+    }
   };
 
   /** Whether a token after TRIM's side word may start its characters. */
