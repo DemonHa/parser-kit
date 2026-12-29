@@ -143,6 +143,16 @@ describe("readQuotedBody", () => {
     expect(body.end.col).toBe(14);
   });
 
+  it("reads a `[…]` body when the closing quote differs from the opener", () => {
+    // SQL Server's bracketed names: the opener is skipped, `]` closes and `]]` is one `]`.
+    const form: QuotedForm = { quote: "]", doubling: true, unterminated: "Unterminated quoted identifier" };
+    const body = read("[a]]b] tail", form);
+    expect(body.value).toBe("a]b");
+    expect([body.start.col, body.end.col]).toEqual([1, 5]);
+    expect(body.rest).toBe(" tail");
+    expect(() => read("[ab", form)).toThrow("Unterminated quoted identifier");
+  });
+
   it("croaks with the form's message when the input ends inside the body", () => {
     expect(() => read("'abc", STRING)).toThrow(ParseError);
     expect(() => read("'abc", STRING)).toThrow("Unterminated string");
