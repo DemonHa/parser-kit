@@ -523,7 +523,31 @@ const SET_OPERATIONS: StmtRow[] = [
   ),
   ok(
     "SELECT * FROM (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1 ORDER BY 1 OFFSET 0 ROWS) x",
-    "set: an operand's ORDER BY and the whole query's",
+    "set: two operands' own ORDER BY",
+  ),
+  ok(
+    "SELECT (SELECT 1 UNION SELECT TOP 1 WITH TIES a FROM t ORDER BY a)",
+    "set: the last operand's WITH TIES and ORDER BY in a scalar subquery",
+  ),
+  ok(
+    "SELECT * FROM (SELECT 1 a UNION SELECT TOP 1 WITH TIES a FROM t ORDER BY a) x",
+    "set: the last operand's WITH TIES in a derived table",
+  ),
+  ok(
+    "WITH c AS (SELECT 1 a UNION SELECT TOP 1 WITH TIES a FROM t ORDER BY a) SELECT * FROM c",
+    "set: the last operand's WITH TIES in a CTE",
+  ),
+  ok(
+    "CREATE VIEW v AS SELECT 1 a UNION SELECT TOP 1 WITH TIES a FROM t ORDER BY a",
+    "set: the last operand's WITH TIES in a view",
+  ),
+  ok(
+    "SELECT 1 WHERE 1 IN (SELECT 1 UNION SELECT TOP 1 WITH TIES a FROM t ORDER BY a)",
+    "set: the last operand's WITH TIES in IN",
+  ),
+  ok(
+    "SELECT * FROM (SELECT a FROM t UNION ALL SELECT b FROM u ORDER BY b OFFSET 1 ROWS) x",
+    "set: the last operand's OFFSET is its own",
   ),
   ok(
     "SELECT * FROM ((SELECT TOP 1 a FROM t ORDER BY a) UNION SELECT 1) x",

@@ -213,7 +213,7 @@ describe("the SQL Server query printer, default mode", () => {
     expect(print("SELECT * FROM f([nolock], 1)")).toBe("SELECT * FROM f(nolock, 1);");
   });
 
-  it("prints a set operand's ORDER BY bare where it reads back, in parentheses on the last operand", () => {
+  it("prints a set operand's own ORDER BY bare after it", () => {
     // oracle: set: a middle operand's ORDER BY in a derived table
     expect(print("SELECT * FROM (SELECT 1 a UNION SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 2) x")).toBe(
       "SELECT * FROM (SELECT 1 a UNION SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 2) x;",

@@ -1051,11 +1051,10 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
     }
   };
 
-  /** Where a set chain stands: what its operands may hold, and the ORDER BY its last operand handed up. */
+  /** Where a set chain stands: what its operands may hold, and whether it is a statement's own query. */
   interface Chain {
     allow: Allow;
     statement: boolean;
-    hoisted?: QueryTail;
   }
 
   /** 156 on the servers: an assigning SELECT with no FROM takes no ORDER BY, parenthesised or not. */
@@ -1071,21 +1070,15 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
   /**
    * An operand, and outside a statement's own query its own ORDER BY, OFFSET
    * and FETCH (both servers take `SELECT TOP 1 a FROM t ORDER BY a UNION
-   * SELECT 1` in a subquery, a CTE, a derived table or a view). Where no set
-   * operator follows them, they are the whole query's: handed up in `hoisted`.
+   * SELECT 1` in a subquery, a CTE, a derived table or a view). The last
+   * operand's are its own too, as the servers run them: in a derived table,
+   * `… UNION ALL SELECT b FROM u ORDER BY b OFFSET 1 ROWS` skips a row of u only.
    */
   const operandIn = (ctx: Ctx, chain: Chain): Query => {
     const q = operand(ctx, chain.allow);
     if (chain.statement || q.kind !== "select" || !isWord(ctx.peek(), "order")) return q;
     assignOrder(ctx, q);
-    const own = tail(ctx, q, q.span.start, undefined);
-    if (isSetOperator(ctx.peek())) return own;
-    chain.hoisted = {
-      ...(own.orderBy !== undefined && { orderBy: own.orderBy }),
-      ...(own.offset !== undefined && { offset: own.offset }),
-      ...(own.fetch !== undefined && { fetch: own.fetch }),
-    };
-    return q;
+    return tail(ctx, q, q.span.start, undefined);
   };
 
   const combine = (ctx: Ctx, chain: Chain, op: SetOperation["op"], left: Query, right: () => Query): Query => {
@@ -1129,8 +1122,8 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
   };
 
   /** ORDER BY, OFFSET and FETCH after a query's body. */
-  const tail = (ctx: Ctx, body: Query, start: Pos, withClause: Cte[] | undefined, hoisted: QueryTail = {}): Query => {
-    const extra: QueryTail = { ...hoisted };
+  const tail = (ctx: Ctx, body: Query, start: Pos, withClause: Cte[] | undefined): Query => {
+    const extra: QueryTail = {};
     if (withClause !== undefined) extra.with = withClause;
     if (isWord(ctx.peek(), "order") && isWord(ctx.peekAhead(1), "by")) {
       extra.orderBy = deps.orderBy(ctx);
@@ -1230,7 +1223,7 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
       // 156 on the servers: only a statement's own parenthesised query takes ORDER BY after it.
       ctx.croak("ORDER BY follows a parenthesised query only in a statement's own query");
     }
-    const query = tail(ctx, body, start, withClause, chain.hoisted);
+    const query = tail(ctx, body, start, withClause);
     if (whole) checkTies(query);
     return query;
   }

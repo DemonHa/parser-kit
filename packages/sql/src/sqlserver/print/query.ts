@@ -19,7 +19,6 @@ import {
   type GroupItem,
   type IndexRef,
   type Query,
-  type QueryTail,
   type Select,
   TABLE_HINTS,
   type TableHint,
@@ -228,33 +227,24 @@ const selectDoc = (s: Select): Doc[] => {
 /** A set operator's precedence: INTERSECT binds tighter than UNION and EXCEPT. */
 const precedence = (op: string): number => (op === "intersect" ? 2 : 1);
 
-/** A query's own ORDER BY, OFFSET or FETCH. */
-const ownTail = (q: QueryTail): boolean => q.orderBy !== undefined || q.offset !== undefined || q.fetch !== undefined;
-
 /**
  * A set operation's operand: parenthesised where the tree needs it. An
- * operand's own ORDER BY, OFFSET and FETCH print bare after it (as a subquery
- * reads them) unless it is the last operand of the whole query, where they
- * would read as the whole query's; a WITH always takes parentheses.
+ * operand's own ORDER BY, OFFSET and FETCH print bare after it, as a
+ * subquery reads them (the only place they stand); a WITH takes parentheses.
  */
-const operandDoc = (q: Query, op: string, right: boolean, last: boolean): Doc => {
+const operandDoc = (q: Query, op: string, right: boolean): Doc => {
   const tight =
     q.kind === "setOperation" && (right ? precedence(q.op) <= precedence(op) : precedence(q.op) < precedence(op));
-  const tailed = q.kind !== "parenQuery" && (q.with !== undefined || (last && ownTail(q)));
-  return tight || tailed ? parens(query(q)) : query(q, last);
+  return tight || (q.kind !== "parenQuery" && q.with !== undefined) ? parens(query(q)) : query(q);
 };
 
-/** The body's own lines, without its WITH and tail; `last` marks the rightmost part of the whole query. */
-const bodyDoc = (q: Query, last: boolean): Doc[] => {
+/** The body's own lines, without its WITH and tail. */
+const bodyDoc = (q: Query): Doc[] => {
   switch (q.kind) {
     case "select":
       return selectDoc(q);
     case "setOperation":
-      return [
-        operandDoc(q.left, q.op, false, false),
-        [kw(q.op), q.all ? " ALL" : ""],
-        operandDoc(q.right, q.op, true, last && !ownTail(q)),
-      ];
+      return [operandDoc(q.left, q.op, false), [kw(q.op), q.all ? " ALL" : ""], operandDoc(q.right, q.op, true)];
     case "parenQuery":
       return [parens(query(q.query))];
     default:
@@ -263,10 +253,10 @@ const bodyDoc = (q: Query, last: boolean): Doc[] => {
 };
 
 /** A whole query: its WITH, its body, then ORDER BY, OFFSET and FETCH. */
-export const query = (q: Query, last = true): Doc => {
+export const query = (q: Query): Doc => {
   const parts: Doc[] = [];
   if (q.with !== undefined) parts.push(clause("WITH", commaList(q.with.map(cte))));
-  parts.push(...bodyDoc(q, last));
+  parts.push(...bodyDoc(q));
   if (q.orderBy !== undefined) parts.push(clause("ORDER BY", orderItems(q.orderBy)));
   if (q.offset !== undefined) parts.push(["OFFSET ", print(q.offset.count), " ", kw(q.offset.rows)]);
   if (q.fetch !== undefined) {

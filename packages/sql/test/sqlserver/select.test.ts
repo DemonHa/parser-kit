@@ -400,18 +400,20 @@ describe("set operations and WITH", () => {
     expect(one("SELECT * FROM (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1) x")).toMatchObject({
       from: [{ query: { kind: "setOperation", left: { kind: "select", orderBy: [{}] }, right: { kind: "select" } } }],
     });
-    // oracle: set: an operand's ORDER BY and the whole query's
+    // oracle: set: two operands' own ORDER BY
     expect(
       one("SELECT * FROM (SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1 ORDER BY 1 OFFSET 0 ROWS) x"),
     ).toMatchObject({
-      from: [{ query: { left: { orderBy: [{}] }, orderBy: [{}], offset: {} } }],
+      from: [{ query: { left: { orderBy: [{}] }, right: { orderBy: [{}], offset: {} } } }],
     });
-    // The last operand's ORDER BY is the whole query's.
+    // The last operand's ORDER BY is its own, as the servers run it (OFFSET skips one of its rows only).
     const last = one("SELECT * FROM (SELECT 1 a UNION SELECT TOP 1 a FROM t ORDER BY a) x") as {
       from: { query: { orderBy?: unknown; right: { orderBy?: unknown } } }[];
     };
-    expect(last.from[0]!.query.orderBy).toBeDefined();
-    expect(last.from[0]!.query.right.orderBy).toBeUndefined();
+    expect(last.from[0]!.query.orderBy).toBeUndefined();
+    expect(last.from[0]!.query.right.orderBy).toBeDefined();
+    // oracle: set: the last operand's WITH TIES and ORDER BY in a scalar subquery
+    expect(parse("SELECT (SELECT 1 UNION SELECT TOP 1 WITH TIES a FROM t ORDER BY a)")).toHaveLength(1);
     // oracle: set: an operand's ORDER BY in a view
     expect(parse("CREATE VIEW v AS SELECT TOP 1 a FROM t ORDER BY a UNION SELECT 1")).toHaveLength(1);
     // oracle: order: before a set operator

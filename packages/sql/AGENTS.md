@@ -776,8 +776,9 @@ internals and grammar-authoring gotchas.
     query ORDER BY ends the whole query only (156 before a set operator or
     inside a parenthesised operand), while in a subquery, CTE, derived
     table or view an operand takes its own ORDER BY / OFFSET / FETCH, bare
-    or parenthesised (the last operand's are the whole query's; the printer
-    parenthesises a hand-built last operand that holds its own); OFFSET needs ORDER BY,
+    or parenthesised, the last operand's too (the servers apply a trailing
+    ORDER BY / OFFSET there to the last operand, not the set operation, so
+    a set operation in a subquery has no whole-query ORDER BY); OFFSET needs ORDER BY,
     FETCH needs OFFSET (153), TOP and OFFSET don't mix (10741); WITH stands
     at a statement's or view's start only, never in a subquery or CTE; a
     view's name has at most two parts (166), isn't a temp name (4103), and
