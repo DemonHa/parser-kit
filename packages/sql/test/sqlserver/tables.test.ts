@@ -299,7 +299,7 @@ describe("ALTER TABLE", () => {
   });
 });
 
-describe("review round 1", () => {
+describe("options, DROP items, HASH, reference actions and MASKED", () => {
   it("knows an option by its own name only", () => {
     // oracle: options: an option named like an object property
     expect(message("CREATE TABLE t (a int) WITH (constructor = x)")).toBe("Unknown option constructor (1:29)");
@@ -344,6 +344,40 @@ describe("review round 1", () => {
     );
     // oracle: create index: PRIMARY XML INDEX comes later
     expect(message("CREATE PRIMARY XML INDEX ix ON t (a)")).toBe("CREATE PRIMARY XML INDEX is not supported yet (1:7)");
+  });
+});
+
+describe("IF EXISTS, filtered column indexes, one-option lists and ENCRYPTED", () => {
+  it("takes IF EXISTS right after COLUMN or CONSTRAINT only", () => {
+    // oracle: alter: IF EXISTS on a bare drop item
+    expect(message("ALTER TABLE t DROP IF EXISTS a")).toMatch(/Expected a constraint or column name/);
+    // oracle: alter: IF EXISTS inside DROP COLUMN's list
+    expect(message("ALTER TABLE t DROP COLUMN a, IF EXISTS b")).toMatch(/Expected a constraint or column name/);
+  });
+
+  it("filters an inline column index, but gives it no INCLUDE", () => {
+    // oracle: free: a filtered inline column index with options
+    expect(one("CREATE TABLE t (a int INDEX ix NONCLUSTERED WHERE a > 0 WITH (FILLFACTOR = 80))").items).toMatchObject([
+      { attributes: [{ kind: "index", where: { kind: "binary" }, options: [{ name: "FILLFACTOR" }] }] },
+    ]);
+    // oracle: free: an inline column index with INCLUDE
+    expect(message("CREATE TABLE t (a int INDEX ix INCLUDE (a))")).toMatch(/Expected/);
+  });
+
+  it("reads one option in CHANGE_TRACKING's and ALTER COLUMN's lists", () => {
+    // oracle: options: two ALTER COLUMN options
+    expect(message("ALTER TABLE t ALTER COLUMN a int WITH (ONLINE = ON, ONLINE = OFF)")).toMatch(/Expected "\)"/);
+    // oracle: options: two change tracking options
+    expect(
+      message("ALTER TABLE t ENABLE CHANGE_TRACKING WITH (TRACK_COLUMNS_UPDATED = ON, TRACK_COLUMNS_UPDATED = OFF)"),
+    ).toMatch(/Expected "\)"/);
+  });
+
+  it("needs ENCRYPTED's three options", () => {
+    // oracle: head: ENCRYPTED with one of its three options
+    expect(message("CREATE TABLE t (a int ENCRYPTED WITH (COLUMN_ENCRYPTION_KEY = k))")).toBe(
+      "ENCRYPTED names COLUMN_ENCRYPTION_KEY, ENCRYPTION_TYPE and ALGORITHM (1:22)",
+    );
   });
 });
 

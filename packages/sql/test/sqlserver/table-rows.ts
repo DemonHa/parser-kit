@@ -879,6 +879,51 @@ export const TABLE_ROWS: (StmtRow | SqlRow)[] = [
     strict: "XML indexes come in a post-ship slice",
   }),
 
+  // --- review round 2 ---
+  no("ALTER TABLE t DROP IF EXISTS a", "alter: IF EXISTS on a bare drop item", { errors: [156] }),
+  no("ALTER TABLE t DROP a, IF EXISTS b", "alter: IF EXISTS after a comma", { errors: [156] }),
+  no("ALTER TABLE t DROP COLUMN a, IF EXISTS b", "alter: IF EXISTS inside DROP COLUMN's list", { errors: [156] }),
+  no("ALTER TABLE t DROP CONSTRAINT IF EXISTS a, IF EXISTS b", "alter: IF EXISTS again after DROP CONSTRAINT", {
+    errors: [156],
+  }),
+  ok("CREATE TABLE t (a int INDEX ix WHERE a > 0)", "free: a filtered inline column index", {
+    snapshot: QI_INDEX,
+    modes: BOTH,
+  }),
+  ok(
+    "CREATE TABLE t (a int INDEX ix NONCLUSTERED WHERE a > 0 WITH (FILLFACTOR = 80))",
+    "free: a filtered inline column index with options",
+    {
+      snapshot: QI_INDEX,
+      modes: BOTH,
+    },
+  ),
+  no("CREATE TABLE t (a int INDEX ix INCLUDE (a))", "free: an inline column index with INCLUDE", { errors: [102] }),
+  no(
+    "ALTER TABLE t ENABLE CHANGE_TRACKING WITH (TRACK_COLUMNS_UPDATED = ON, TRACK_COLUMNS_UPDATED = OFF)",
+    "options: two change tracking options",
+    {
+      errors: [102],
+    },
+  ),
+  no("ALTER TABLE t ALTER COLUMN a int WITH (ONLINE = ON, ONLINE = OFF)", "options: two ALTER COLUMN options", {
+    errors: [102],
+  }),
+  no(
+    "CREATE TABLE t (a int ENCRYPTED WITH (COLUMN_ENCRYPTION_KEY = k))",
+    "head: ENCRYPTED with one of its three options",
+    {
+      errors: [102],
+    },
+  ),
+  no(
+    `CREATE TABLE t (a int ENCRYPTED WITH (COLUMN_ENCRYPTION_KEY = k, ENCRYPTION_TYPE = DETERMINISTIC, ENCRYPTION_TYPE = DETERMINISTIC))`,
+    "head: ENCRYPTED without ALGORITHM, a type twice",
+    {
+      errors: [102],
+    },
+  ),
+
   // --- CREATE INDEX ---
   ok("CREATE INDEX ix ON t (a)", "create index: a plain index", { setup: T }),
   ok(

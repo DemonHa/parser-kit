@@ -795,7 +795,7 @@ const dropScratch = async (session: Session): Promise<void> => {
   }
 };
 
-/** Creates a row's text in a fresh scratch database after its setup: the errors, and the catalog it leaves. */
+/** Creates a row's text in an empty scratch database (a fresh one when `fresh`) after its setup: the errors, and the catalog it leaves. */
 const createIn = async (
   session: Session,
   row: StmtRow,

@@ -4,11 +4,12 @@
 -- data space ids are replaced by names, and the names the server makes up
 -- (system-named constraints and the indexes behind them) by their kind; the
 -- runner sorts the rows, so their order doesn't matter. Simple queries compile
--- quickly in each fresh database, where one nested FOR JSON query took 0.4 s.
+-- quickly, where one nested FOR JSON query took 0.4 s a run.
 -- The runner replaces `/*TABLES*/` with its filter and, on SQL Server 2019,
 -- drops each line that ends in `-- 2022` (columns 2019's catalog lacks).
 SELECT 'table', SCHEMA_NAME(t.schema_id), t.name, t.temporal_type_desc, OBJECT_NAME(t.history_table_id),
-  t.lock_escalation_desc, lob.name, fs.name, t.is_memory_optimized, t.durability_desc
+  t.lock_escalation_desc, lob.name, fs.name, t.is_memory_optimized, t.durability_desc,
+  t.history_retention_period, t.history_retention_period_unit_desc
   , t.ledger_type_desc -- 2022
 FROM sys.tables AS t
 LEFT JOIN sys.data_spaces AS lob ON lob.data_space_id = t.lob_data_space_id

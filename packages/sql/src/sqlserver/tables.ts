@@ -288,11 +288,12 @@ export type DropItem =
   | { kind: "dropColumn"; ifExists?: true; names: string[]; span: Span }
   | { kind: "dropConstraint"; ifExists?: true; names: string[]; options: Option[]; span: Span }
   /**
-   * A bare `[IF EXISTS] name [WITH (…)]`. The servers drop a constraint by
+   * A bare `name [WITH (…)]` (IF EXISTS stands only after COLUMN or
+   * CONSTRAINT: 156 elsewhere). The servers drop a constraint by
    * that name, or, after a COLUMN item, a column (`DROP COLUMN a, b WITH (…)`
    * drops columns a and b: options are taken on a name after the first).
    */
-  | { kind: "dropName"; ifExists?: true; name: string; options: Option[]; span: Span }
+  | { kind: "dropName"; name: string; options: Option[]; span: Span }
   | { kind: "dropPeriod"; span: Span };
 
 export type TableKind =
@@ -628,11 +629,15 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     }
   };
 
-  /** `WITH (options)` when it stands here, else no options. */
-  const withList = (ctx: Ctx, specs?: Readonly<Record<string, OptionSpec>>): Option[] => {
+  /** `WITH (options)` when it stands here, else no options; `one` for a list of one (102 after a comma). */
+  const withList = (ctx: Ctx, specs?: Readonly<Record<string, OptionSpec>>, one = false): Option[] => {
     if (!isWord(ctx.peek(), "with") || !isPunc(ctx.peekAhead(1), "(")) return [];
     ctx.next();
-    return optionList(ctx, specs);
+    if (!one) return optionList(ctx, specs);
+    expectPunc(ctx, "(");
+    const only = option(ctx, specs);
+    expectPunc(ctx, ")");
+    return [only];
   };
 
   const eatOp = (ctx: Ctx, value: string): boolean => {
@@ -883,9 +888,10 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     // A column list is optional in both positions (the servers' grammar; a rowstore index needs one when built).
     if (isPunc(ctx.peek(), "(")) columns = indexColumns(ctx);
     if (columnstore && eatWord(ctx, "order")) order = nameList(ctx);
+    // INCLUDE only in the item list (102 on a column); WHERE in both.
     const include = table && eatWord(ctx, "include") ? nameList(ctx) : undefined;
     let where: Expr | undefined;
-    if (table && eatWord(ctx, "where")) where = condition(ctx);
+    if (eatWord(ctx, "where")) where = condition(ctx);
     const options = isWord(ctx.peek(), "with") ? indexOptions(ctx, "none") : [];
     const on = eatWord(ctx, "on") ? storage(ctx) : undefined;
     const filestreamOn = eatWord(ctx, "filestream_on") ? filegroup(ctx) : undefined;
@@ -940,7 +946,13 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       const start = ctx.position();
       ctx.next();
       ctx.next();
-      out.push({ kind: "encrypted", options: optionList(ctx, ENCRYPTED_OPTIONS), span: ctx.spanFrom(start) });
+      const options = optionList(ctx, ENCRYPTED_OPTIONS);
+      // All three named, in any order (102 otherwise).
+      const named = new Set(options.map((o) => o.name.toLowerCase()));
+      if (Object.keys(ENCRYPTED_OPTIONS).some((key) => !named.has(key))) {
+        ctx.croak("ENCRYPTED names COLUMN_ENCRYPTION_KEY, ENCRYPTION_TYPE and ALGORITHM", start, ctx.position());
+      }
+      out.push({ kind: "encrypted", options, span: ctx.spanFrom(start) });
     } else if (!filestream && !sparse && isWord(tok, "generated") && isWord(ctx.peekAhead(1), "always")) {
       if (max) ctx.croak("GENERATED ALWAYS doesn't follow a type with a (MAX) length");
       out.push(generated(ctx));
@@ -1283,7 +1295,7 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       if (notNull) ctx.next();
       attributes.push({ kind: "nullability", notNull, span: ctx.spanFrom(nstart) });
     }
-    const options = withList(ctx, ALTER_COLUMN_OPTIONS);
+    const options = withList(ctx, ALTER_COLUMN_OPTIONS, true);
     return { kind: "alterColumn", name, type, attributes, options, span: ctx.spanFrom(start) };
   };
 
@@ -1297,13 +1309,13 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       }
       const column = eatWord(ctx, "column");
       const constraint = !column && eatWord(ctx, "constraint");
-      const ifExists = eatWords(ctx, "if", "exists");
+      // IF EXISTS stands right after COLUMN or CONSTRAINT only (156 on a bare item or after a comma).
+      const ifExists = (column || constraint) && eatWords(ctx, "if", "exists");
       const exists = ifExists ? { ifExists: true as const } : {};
       const names = [readName(ctx, column ? "a column name" : "a constraint or column name")];
       if (!column && !constraint) {
         items.push({
           kind: "dropName",
-          ...exists,
           name: names[0]!,
           options: withList(ctx, DROP_OPTIONS),
           span: ctx.spanFrom(start),
@@ -1387,7 +1399,7 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     } else if (isWord(tok, "enable", "disable") && isWord(ctx.peekAhead(1), "change_tracking")) {
       const enable = ctx.next()!.value === "enable";
       ctx.next();
-      const options = withList(ctx, CHANGE_TRACKING_OPTIONS);
+      const options = withList(ctx, CHANGE_TRACKING_OPTIONS, true);
       action = { kind: "changeTracking", enable, options, span: ctx.spanFrom(astart) };
     } else if (isWord(tok, "set") && isPunc(ctx.peekAhead(1), "(")) {
       ctx.next();

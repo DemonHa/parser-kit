@@ -190,7 +190,7 @@ const dropItem = (d: DropItem): Doc => {
     case "dropColumn":
       return words("COLUMN", d.ifExists && "IF EXISTS", d.names.map(name).join(", "));
     case "dropName":
-      return words(d.ifExists && "IF EXISTS", name(d.name), withOptions(d.options));
+      return words(name(d.name), withOptions(d.options));
     default:
       throw new NotPrintableError((d as { kind: string }).kind);
   }

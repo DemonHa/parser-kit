@@ -43734,6 +43734,255 @@
     ]
   },
   {
+    "source": "CREATE TABLE t (a int INDEX ix WHERE a > 0)",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [
+              {
+                "kind": "index",
+                "name": "ix",
+                "where": {
+                  "kind": "binary",
+                  "op": ">",
+                  "left": {
+                    "kind": "name",
+                    "parts": [
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 37
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 38
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "raw": "0",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 41
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 42
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 37
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 42
+                    }
+                  }
+                },
+                "options": [],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 42
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 43
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TABLE t (a int INDEX ix NONCLUSTERED WHERE a > 0 WITH (FILLFACTOR = 80))",
+    "ast": [
+      {
+        "kind": "createTable",
+        "name": [
+          "t"
+        ],
+        "items": [
+          {
+            "kind": "column",
+            "name": "a",
+            "type": {
+              "kind": "dataType",
+              "name": [
+                "int"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "attributes": [
+              {
+                "kind": "index",
+                "name": "ix",
+                "clustered": "nonclustered",
+                "where": {
+                  "kind": "binary",
+                  "op": ">",
+                  "left": {
+                    "kind": "name",
+                    "parts": [
+                      "a"
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 50
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 51
+                      }
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "raw": "0",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 54
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 55
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 50
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 55
+                    }
+                  }
+                },
+                "options": [
+                  {
+                    "kind": "option",
+                    "name": "FILLFACTOR",
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 62
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 77
+                      }
+                    },
+                    "value": {
+                      "number": "80"
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 78
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 78
+              }
+            }
+          }
+        ],
+        "options": [],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 79
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "CREATE INDEX ix ON t (a)",
     "ast": [
       {
