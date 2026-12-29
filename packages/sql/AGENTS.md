@@ -353,8 +353,8 @@ internals and grammar-authoring gotchas.
     tightest postfix (once), and comparisons and predicates don't chain, even
     parenthesised. Each node is a scalar or a condition by kind
     (`isCondition`), and the parse refuses one where the other belongs, at
-    the operand (or at the operator that follows it) (the servers' 4145, a value where a condition belongs, is a
-    check the parser makes). A parenthesised group holds either. Comparison
+    the operand or at the operator that follows it. The servers' 4145 (a
+    value where a condition belongs) is a check the parser makes. A parenthesised group holds either. Comparison
     operators written in two pieces (`> =`, `! <`) are joined, as on the
     servers. A quoted one-part name is never a call (the servers read
     `[COUNT](*)` as no call), `*` stands only in a select list and in COUNT,
