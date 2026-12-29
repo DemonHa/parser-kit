@@ -50,7 +50,7 @@ grammar.parse("answer 42");    // → ParseError: Expected ":" but found "42"
 | Package | Description |
 |---|---|
 | [`@parser-kit/core`](packages/core) | The toolkit: lexer, combinators, Pratt engine, grammars |
-| [`@parser-kit/sql`](packages/sql) | A typed SQL parser built on the kit. Its first dialect is PostgreSQL 17 (`postgres.parse(sql)`, also importable from `@parser-kit/sql/postgres`): DDL, DML, queries and whole psql / pg_dump scripts. Benchmarked against [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser); its [README](packages/sql/README.md) has the PostgreSQL coverage survey and the benchmark results |
+| [`@parser-kit/sql`](packages/sql) | A typed SQL parser and printer built on the kit, one subpath per dialect: PostgreSQL 17 (`@parser-kit/sql/postgres`, also the package root) and MySQL 8.4 / 8.0 (`@parser-kit/sql/mysql`): DDL, DML, queries and whole psql, pg_dump, mysql client and mysqldump scripts. Benchmarked against [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser); its [README](packages/sql/README.md) has the PostgreSQL coverage survey and the benchmark results |
 | [`@parser-kit/dbml`](packages/dbml) | A typed [DBML](https://dbml.dbdiagram.io/docs/) parser built on the kit (`dbml.parse(text)`): `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial`, `records`, `Dep` (lineage), `DiagramView`, `Metadata`, `use` / `reuse` imports and front matter, with error recovery in `dbml.diagnose`, multi-file loading through a host you supply (`dbml.diagnoseWorkspace`), a semantic pass, `resolve` (`@parser-kit/dbml/resolve`), to `@dbml/core`'s model and validation errors, and a printer, `stringify` (`@parser-kit/dbml/print`), back to DBML text. Held to [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) by a differential test and benchmarked against it; its [README](packages/dbml/README.md) lists the differences and the results |
 
 ## Example grammars
@@ -58,7 +58,7 @@ grammar.parse("answer 42");    // → ParseError: Expected ":" but found "42"
 Two real grammars double as the kit's genericity and integration tests — and the fastest way to learn it. Read their `grammar.ts` top to bottom.
 
 - **[`examples/js-lite/`](examples/js-lite/)** — a JavaScript subset: `const`/`let`, functions, control flow, full expression precedence, arrow functions, template literals. Exercises root-rule dispatch, backtracking, and lexer modes. Not published.
-- **[`packages/sql/`](packages/sql/)** — the PostgreSQL grammar behind `@parser-kit/sql` (in `src/postgres/`): DDL, DML (`MERGE`, `COPY`, upserts), `SELECT` with CTEs and window functions, access control and utility statements, folded identifiers, dollar-quoted strings, keyword operators. The largest grammar in the repo, and the one to read for keyword tiers, Pratt operator tables, hand-written `custom` rules, backtracking and error recovery on a real language.
+- **[`packages/sql/`](packages/sql/)** — the PostgreSQL and MySQL grammars behind `@parser-kit/sql` (`src/postgres/`, `src/mysql/`). PostgreSQL's: DDL, DML (`MERGE`, `COPY`, upserts), `SELECT` with CTEs and window functions, access control and utility statements, folded identifiers, dollar-quoted strings, keyword operators. The largest grammar in the repo, and the one to read for keyword tiers, Pratt operator tables, hand-written `custom` rules, backtracking and error recovery on a real language.
 
 ## Using with AI coding agents
 
@@ -78,7 +78,7 @@ For an agent without skill support, paste this into your project's `AGENTS.md` (
 ```markdown
 ## parser-kit
 
-This project uses @parser-kit/sql (PostgreSQL parser, printer and formatter), @parser-kit/dbml (DBML parser and printer)
+This project uses @parser-kit/sql (PostgreSQL and MySQL parser, printer and formatter), @parser-kit/dbml (DBML parser and printer)
 and/or @parser-kit/core (parser toolkit). Before writing code against them, read
 node_modules/@parser-kit/<package>/README.md, which matches the installed version, and the installed type
 declarations. Don't guess AST shapes: check the README's AST section ("AST conventions" in sql,

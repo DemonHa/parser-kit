@@ -27,6 +27,14 @@ export default defineConfig({
         find: "@parser-kit/sql/postgres",
         replacement: resolve(import.meta.dirname, "packages/sql/src/postgres/index.ts"),
       },
+      {
+        find: "@parser-kit/sql/mysql/parser",
+        replacement: resolve(import.meta.dirname, "packages/sql/src/mysql/parser.ts"),
+      },
+      {
+        find: "@parser-kit/sql/mysql",
+        replacement: resolve(import.meta.dirname, "packages/sql/src/mysql/index.ts"),
+      },
       { find: "@parser-kit/sql", replacement: resolve(import.meta.dirname, "packages/sql/src/index.ts") },
       {
         find: "@parser-kit/dbml/print",

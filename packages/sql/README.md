@@ -2,8 +2,9 @@
 
 [![npm](https://img.shields.io/npm/v/@parser-kit/sql.svg)](https://www.npmjs.com/package/@parser-kit/sql)
 
-A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). Its first dialect is **PostgreSQL 17**; more dialects are planned. It turns SQL into a span-annotated AST with exported TypeScript types, reads whole psql and pg_dump scripts, and can recover from errors for editor tooling.
+A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). Its dialects are **PostgreSQL 17** (`@parser-kit/sql/postgres`) and **MySQL 8.4**, with what 8.0 accepts (`@parser-kit/sql/mysql`); more are planned. It turns SQL into a span-annotated AST with exported TypeScript types, reads whole psql, pg_dump, mysql client and mysqldump scripts, and can recover from errors for editor tooling.
 
+- **MySQL 8.4 and 8.0** as both servers' grammars read them, every sql_mode that changes parsing included. See [Usage (MySQL dialect)](#usage-mysql-dialect) and [MySQL coverage](#mysql-coverage).
 - **Nearly all of PostgreSQL 17.** It accepts all 610 statements in the [coverage battery](#compared-with-node-sql-parser) (node-sql-parser: 235), and every statement in the [pg_dump corpus](#pg_dump-corpus). See [PostgreSQL coverage](#postgresql-coverage) for what is still missing.
 - **Fast.** 2–8× faster than [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser) at parsing on most [benchmarks](#benchmarks) (1.1–1.3× on a bulk `INSERT`), measured only on input both parsers accept.
 - **Typed.** Every node is a discriminated union member (`Stmt`, `Query`, `Expr`, …), exported for `switch (node.kind)`.
@@ -38,7 +39,7 @@ Each dialect is one object. PostgreSQL's is `postgres`:
 
 `Diagnosis<T>` is `{ ast: T, errors: ParseError[] }`, the same for every dialect.
 
-Import it from the dialect's own subpath, which also exports the AST types unqualified and keeps a bundle to that one dialect once there are several, or from the package root:
+Import it from the dialect's own subpath, which also exports the AST types unqualified and keeps a bundle to that one dialect. Each dialect has one (`@parser-kit/sql/postgres`, `@parser-kit/sql/mysql`). The package root (`@parser-kit/sql`) carries PostgreSQL alone, as it did before there were other dialects; every other dialect is on its subpath only:
 
 ```ts
 import { postgres, type Stmt } from "@parser-kit/sql/postgres";
@@ -48,7 +49,7 @@ const ast = postgres.parse("SELECT id, count(DISTINCT tag) FROM posts WHERE crea
 // → Stmt[]: one node per statement, statements and expressions carrying a { start, end } span
 ```
 
-The root is a list of statements. `;` separates them, and the last one may leave it out. Empty statements (`;;`, a leading `;`, input that is only comments) produce no node, and `SELECT 1 SELECT 2` is still an error. Unquoted identifiers fold ASCII letters to lower case, as PostgreSQL does, and quoted ones keep their case. Keywords PostgreSQL treats as unreserved (`type`, `role`, `comment`, `data`, `rows`, …) stay usable as names. Comments (`--` and nested `/* */`) are allowed anywhere whitespace is, and they are not kept in the AST. The node types (`Stmt`, `Query`, `Expr`, `ScriptItem`, …) are exported unqualified from `@parser-kit/sql/postgres`, and from the root as the `Postgres` namespace (`Postgres.Stmt`), since every dialect will have its own `Stmt`. `PostgresDialect`, `PostgresParser` (the [parse-only](#bundles-that-only-parse) object's type), `PostgresTokenType` (the token type), `Diagnosis` and `NotPrintableError` come from both; the printer's option and input types from the subpath only. The methods don't use `this`, so `const { parse, stringify } = postgres` and `sources.map(postgres.parse)` work.
+The root is a list of statements. `;` separates them, and the last one may leave it out. Empty statements (`;;`, a leading `;`, input that is only comments) produce no node, and `SELECT 1 SELECT 2` is still an error. Unquoted identifiers fold ASCII letters to lower case, as PostgreSQL does, and quoted ones keep their case. Keywords PostgreSQL treats as unreserved (`type`, `role`, `comment`, `data`, `rows`, …) stay usable as names. Comments (`--` and nested `/* */`) are allowed anywhere whitespace is, and they are not kept in the AST. The node types (`Stmt`, `Query`, `Expr`, `ScriptItem`, …) are exported unqualified from `@parser-kit/sql/postgres`, and from the root as the `Postgres` namespace (`Postgres.Stmt`); the root carries PostgreSQL alone, and other dialects' types are on their own subpaths. `PostgresDialect`, `PostgresParser` (the [parse-only](#bundles-that-only-parse) object's type), `PostgresTokenType` (the token type), `Diagnosis` and `NotPrintableError` come from both; the printer's option and input types from the subpath only. The methods don't use `this`, so `const { parse, stringify } = postgres` and `sources.map(postgres.parse)` work.
 
 `parse` throws a `ParseError` (exported by `@parser-kit/core`) at the first problem:
 
@@ -222,6 +223,126 @@ The tests check all three over the test corpora, both pg_dump files and a list o
 - SQL that doesn't parse throws the first `ParseError`. Nothing is formatted.
 - psql reads a meta-command, a COPY's rows and the `--` comment after a COPY's `;` up to the LF, past any bare CR, so a bare CR inside one of those is kept as it is. A COPY with rows places the comments between its last word and its `;` by LF lines too: those on the LF line its last word is on trail the statement or move before it, and one on a later LF line moves before the statement, since psql reads every line after the `;` as rows.
 
+## Usage (MySQL dialect)
+
+MySQL's object is `mysql`, imported from `@parser-kit/sql/mysql` (it is not on the package root). It reads MySQL 8.4, and also what 8.0 accepts: a statement parses when either server's grammar takes it. It has the same methods as `postgres`, plus `withMode`:
+
+| Method | Reads | Returns |
+|---|---|---|
+| `mysql.parse(sql)` | SQL as the server receives it | `Stmt[]`, or throws a `ParseError` |
+| `mysql.diagnose(sql)` | the same, recovering at each `;` | `{ ast: Stmt[], errors: ParseError[] }` |
+| `mysql.parseScript(text)` | a script as the mysql client runs it, mysqldump output included | `ScriptItem[]` (`Stmt` or `ClientCommand`), or throws a `ParseError` |
+| `mysql.diagnoseScript(text)` | the same, recovering: each query stops at its first error, and the next goes on | `{ ast: ScriptItem[], errors: ParseError[] }` |
+| `mysql.lexer` / `mysql.scriptLexer` | tokens, comments and versioned-comment markers included; the script lexer adds `clientcmd` and `delimiter` tokens | a `Lexer<MysqlTokenType>` |
+| `mysql.stringify(node, options?)` | statements (a list or one) or an expression | SQL text |
+| `mysql.stringifyScript(items, options?)` | `parseScript`'s items | a script the mysql client runs the same way |
+| `mysql.format(text, options?)` | a whole script | the script reformatted, comments kept |
+| `mysql.withMode(modes)` | a list of sql_mode names | the dialect object for that sql_mode |
+
+```ts
+import { mysql, type Stmt } from "@parser-kit/sql/mysql";
+
+const ast: Stmt[] = mysql.parse("SELECT `id`, COUNT(*) FROM `orders` WHERE created_at > NOW() - INTERVAL 7 DAY GROUP BY `id`");
+mysql.parse("SELECT id FROM users WHERE;");
+// Parse Error: Expected an expression but found ";" (1:26)
+```
+
+The node types (`Stmt`, `Query`, `Expr`, `ScriptItem`, `ClientCommand`, …) are exported unqualified from `@parser-kit/sql/mysql`, with `MysqlDialect`, `MysqlParser`, `MysqlTokenType`, `MysqlSqlMode`, `Diagnosis`, `NotPrintableError` and the printer's types (`StringifyOptions`, `StringifyScriptOptions`, `FormatOptions`, `StringifyInput`, `StringifyScriptInput`, and `MysqlScriptPrintOptions`, the same type as `StringifyScriptOptions`). Their shapes are MySQL's own, not PostgreSQL's: where the two dialects mean the same thing, the node kinds share names. Names are kept as written, backticks removed and case kept (MySQL's table names can be case-sensitive), and a qualified name is one element per part. Comments are not in the AST. The methods don't use `this`, so they can be detached.
+
+### sql_mode
+
+`mysql` reads MySQL's default sql_mode. `mysql.withMode(modes)` gives the dialect for another one: a list of individual mode names, as `SET sql_mode = …` takes them. Five of them change how MySQL parses:
+
+- `ANSI_QUOTES`: `"x"` is a name, not a string.
+- `PIPES_AS_CONCAT`: `||` concatenates rather than meaning OR.
+- `NO_BACKSLASH_ESCAPES`: a backslash in a string is an ordinary character.
+- `HIGH_NOT_PRECEDENCE`: `NOT a BETWEEN b AND c` is `(NOT a) BETWEEN b AND c`.
+- `IGNORE_SPACE`: a space is allowed between a builtin function's name and its `(`. Without it, as on the server, a space-sensitive builtin (the aggregates but AVG, NOW, SUBSTRING, TRIM, CAST and the others both servers treat so) followed by a space and `(` is a call to a stored function of that name: `SELECT count (*)` is a syntax error, and `SELECT now ()` is a call to the stored function `now`, marked `quoted: true`.
+
+The other individual modes (`STRICT_TRANS_TABLES`, `ONLY_FULL_GROUP_BY`, `NO_ZERO_DATE`, …) are accepted and change nothing. Combined modes (`ANSI`, `TRADITIONAL`) and unknown names throw. `withMode` sets the mode, as `SET sql_mode` does, rather than adding to the object's, and it keeps one object per set of parsing modes: `mysql.withMode([])` and `mysql.withMode(["STRICT_TRANS_TABLES"])` are `mysql` itself.
+
+```ts
+mysql.parse("SELECT count (*)"); // throws: Expected an expression but found "*"
+mysql.withMode(["IGNORE_SPACE"]).parse("SELECT count (*)"); // the COUNT(*) aggregate
+
+const ansi = mysql.withMode(["ANSI_QUOTES"]);
+ansi.stringify(ansi.parse('select "col" from "t"'));
+// SELECT `col` FROM `t`;
+```
+
+A tree is the same whatever the mode it was read under, and each object prints for its own mode. Names are always backticked, which every mode reads. Strings use doubled quotes, and backslashes are doubled unless the mode has NO_BACKSLASH_ESCAPES. Concatenation prints as `||` under PIPES_AS_CONCAT and as `CONCAT(…)` otherwise, so `mysql.stringify(pipes.parse("select 'a' || 'b'"))` gives `SELECT CONCAT('a', 'b');`. Text printed by an object parses back to the same tree under that object's mode.
+
+### mysql client scripts
+
+`mysql.parse` reads SQL as the server receives it: statements separated by `;`. `mysql.parseScript` reads a file as the `mysql` command-line client runs it, mysqldump output included. It splits the text as the client does (a port of the 8.4 client's own reader, held to both servers' clients), so it follows `DELIMITER`, ends a statement at `\g` or `\G`, and reads the client's other commands (`use`, `source`, `\c`, …). Each command is a `clientCommand` item, and each query the client would send is parsed as the server reads it, with spans in the script's coordinates.
+
+```ts
+mysql.parseScript(`DELIMITER ;;
+CREATE TRIGGER t_bi BEFORE INSERT ON t FOR EACH ROW BEGIN
+  SET NEW.a = 1;
+END;;
+DELIMITER ;
+SELECT * FROM t\\G
+`); // `\\G` in a template literal is the text \G
+// clientCommand (delimiter ;;), createTrigger, clientCommand (delimiter ;), query, clientCommand (ego)
+```
+
+- A trigger with a `BEGIN … END` body needs `DELIMITER` in a script, as it does in the client. `mysql.parse` reads one without it.
+- One mode set reads the whole script. A `SET sql_mode` inside it changes nothing: pick the mode with `withMode`.
+- `stringifyScript` ends each statement with the current delimiter, or with `\g` or `\G` where a `go` or `ego` item follows it. A statement the delimiter would split is wrapped in `DELIMITER ;;` lines.
+
+### Printing and formatting
+
+`mysql.stringify` and `mysql.stringifyScript` take the options `postgres.stringify` does that apply to MySQL: `width` (default `Infinity`, one line per statement), `indent` and, for `stringify`, `semicolons`. The output is canonical: keyword case, quoting, spacing and spellings come from the tree, which keeps the spellings MySQL's digest keeps (`KEY` or `INDEX`, `AS`, …) and folds the ones MySQL's lexer reads as one (`SCHEMA` is `DATABASE`, `CHARSET` is `CHARACTER SET`).
+
+```ts
+mysql.stringify(mysql.parse("select o.id, o.total, c.name from orders o join customers c on c.id = o.customer_id where o.status in ('paid', 'shipped') order by o.total desc limit 10"), { width: 60 });
+```
+
+```sql
+SELECT `o`.`id`, `o`.`total`, `c`.`name`
+FROM
+  `orders` `o`
+    JOIN `customers` `c` ON `c`.`id` = `o`.`customer_id`
+WHERE `o`.`status` IN ('paid', 'shipped')
+ORDER BY `o`.`total` DESC
+LIMIT 10;
+```
+
+`NotPrintableError` (the same class `@parser-kit/sql/postgres` exports) is thrown in two cases where a tree can't be printed for the target mode, rather than printing something that reads differently. Its message says the statement is "not yet printable" and its `kind` names the node:
+
+- `kind: "rawBody"`: a trigger's body is kept as written until stored programs are supported, and its meaning depends on the mode it was read under, so it prints only for that mode.
+- `kind: "check"`: a `CHECK … NOT ENFORCED` can't be printed under HIGH_NOT_PRECEDENCE, which reads it differently.
+
+`mysql.format(text, options?)` reads a script as `parseScript` does, prints it as `stringifyScript` does and keeps its comments, placed at statement level as `postgres.format` places them (one inside a statement moves to just before it). **Versioned comments** (`/*!NNNNN … */`, whose content MySQL runs as SQL) are the one place it changes text beyond whitespace and comments:
+
+- a wrapper around a whole statement is kept;
+- wrappers around part of a statement are dropped when every version is a 5-digit one at most 80000, or has none: every server the dialect targets runs that content, so the plain statement means the same;
+- otherwise the statement is left as written (mysqldump's `/*!80023 INVISIBLE */` columns, 6-digit versions, and a trigger with a marker inside its body).
+
+```ts
+mysql.format(`/*!40101 SET NAMES utf8mb4 */;
+-- users
+create table t (a int /*!80023 INVISIBLE */, b int) /*!50100 ENGINE=InnoDB */;
+select /*!40001 SQL_NO_CACHE */ a from t; # done
+`);
+```
+
+```sql
+/*!40101 SET NAMES utf8mb4 */;
+-- users
+create table t (a int /*!80023 INVISIBLE */, b int) /*!50100 ENGINE=InnoDB */;
+SELECT SQL_NO_CACHE `a` FROM `t`; # done
+```
+
+### Bundles that only parse (MySQL)
+
+The printer and formatter add about 18 KB minified and gzipped to the parser's 55 KB. Code that only parses can import `@parser-kit/sql/mysql/parser`: the same `mysql` object without `stringify`, `stringifyScript` and `format` (a `MysqlParser`), whose `withMode` returns parse-only objects, with the same AST types. Nothing is built when either entry is imported: each mode set's grammar, lexers and printer are built on first use.
+
+```ts
+import { mysql, type Stmt } from "@parser-kit/sql/mysql/parser";
+```
+
 ## AST conventions
 
 - **Spans.** Statements, expressions, column definitions and constraints have a `span: { start, end }`. Structural parts such as select items, FROM items, CTE entries, `ORDER BY` items, locking clauses and assignments don't. Each end is a `{ row, col }`, with a 1-based `row` and a 0-based `col` (the `(1:26)` in error messages). A span starts and ends at real tokens, so a comment after a node is outside its span. `stripSpans` from `@parser-kit/core` removes them recursively, and the unit tests compare span-stripped trees.
@@ -266,10 +387,13 @@ The package lives at [`packages/sql`](https://github.com/DemonHa/parser-kit/tree
 | `src/postgres/parser.ts` | The parse-only `postgres` object and its public types: the `@parser-kit/sql/postgres/parser` entry |
 | `src/postgres/index.ts` | The `postgres` dialect object, the parse-only one plus the printer, and its public types: the `@parser-kit/sql/postgres` entry |
 | `src/dialect.ts` | Types every dialect shares (`Diagnosis`) |
-| `src/index.ts` | The package root, `@parser-kit/sql`: every dialect object, with each dialect's AST types as a namespace (`Postgres`) |
+| `src/index.ts` | The package root, `@parser-kit/sql`: the `postgres` object, with its AST types as the `Postgres` namespace. Other dialects are on their subpaths only |
+| `src/mysql/` | The MySQL dialect: the lexer, one rule file per statement family (`grammar.ts`, `select.ts`, `tables.ts`, `dml.ts`, `session.ts`, `ddl.ts`, `accounts.ts`), the client-script splitter and reader (`split.ts`, `script.ts`), the sql_mode names (`modes.ts`) and the printer and formatter (`print/`) |
+| `src/mysql/ast.ts`, `parser.ts`, `index.ts` | The public AST types (an explicit list), the parse-only `mysql` object (`@parser-kit/sql/mysql/parser`) and the full one (`@parser-kit/sql/mysql`); `dialect.ts` builds the parse-only objects, one per mode set, lazily |
+| `src/shared/` | Dialect-neutral pieces the dialects build on: comment collection, grammar helpers, the printer's family registry and `NotPrintableError` |
 | `src/postgres/print/` | The printer, AST back to SQL, one module per statement family, and the formatter (`format.ts`). Public only through `postgres.stringify`, `postgres.stringifyScript` and `postgres.format` |
 | `test/postgres.test.ts` | Unit tests, one `describe` per feature |
-| `test/entry.test.ts` | Pins the three entries' exports and the `postgres` objects' shapes |
+| `test/entry.test.ts` | Pins the five entries' exports (the root, `/postgres`, `/postgres/parser`, `/mysql`, `/mysql/parser`) and the `postgres` and `mysql` objects' shapes |
 | `test/psql-split.ts` | A test helper that splits a dump file into statements the way psql does |
 | `test/corpus.ts` | The statements the benchmark measures and the parity golden pins |
 | `test/harness/` + `test/harness.test.ts` + `test/postgres-adapter.ts` | The test runners every dialect uses (round trips, `format`'s check, property runs, parity, coverage), each taking a dialect adapter and returning its result (failures, a golden's text, or a coverage report); PostgreSQL's adapter; and a test that breaks one behaviour per runner to prove it reports it |
@@ -637,6 +761,28 @@ Breaks since the first npm release are listed first, under the version that make
 
 **Entry points.** The example's `sqlLite` and `sqlLiteScript` grammars are now the `postgres` dialect object: `sqlLite.parse` / `.diagnose` are `postgres.parse` / `.diagnose`, and `sqlLiteScript.parse` / `.diagnose` are `postgres.parseScript` / `.diagnoseScript`. The grammars' `parseValue` is not exposed. `sqlLexer` and `sqlScriptLexer` are `postgres.lexer` and `postgres.scriptLexer`, and `SqlTokenType` is `PostgresTokenType`. The AST types come unqualified from `@parser-kit/sql/postgres`, or as `Postgres.*` from the root. `sqlParseLexer`, `sqlScriptParseLexer`, `copyDataError` and `routineDepth` are no longer exported.
 
+## MySQL coverage
+
+### MySQL: what's supported
+
+MySQL 8.4, and what 8.0 accepts, in every sql_mode that changes parsing: queries (WITH, set operations, window functions, JSON_TABLE, LATERAL, locking, INTO, index hints, partitions), INSERT / REPLACE (VALUES, SET, a query, ON DUPLICATE KEY UPDATE, the row alias), UPDATE and DELETE (multi-table too), LOAD DATA / XML, CALL, DO; CREATE TABLE (every column attribute, generated columns, keys with prefix lengths, foreign keys, CHECK, table options, partitioning, LIKE, AS query) and CREATE INDEX; ALTER TABLE in full, DROP, TRUNCATE, RENAME; databases, views, triggers (their bodies kept as written); users, roles, GRANT and REVOKE; and the session statements (SET in all its forms, USE, LOCK / UNLOCK, transactions, XA, PREPARE / EXECUTE, SHOW, EXPLAIN / DESCRIBE).
+
+It is held to the servers themselves: every statement in its corpus (about 23,000 rows, keyword sweeps included) is sent to MySQL 8.4 and 8.0 (`pnpm oracle:mysql`), and the parser accepts a text exactly when either server's grammar does. The printer is held to them too: printed expressions evaluate alike, printed statements digest alike, and printed DDL, queries and DML create, return and change the same things.
+
+### MySQL compared with node-sql-parser
+
+`test/mysql-coverage.ts` is a battery of 195 statements in the forms schema import meets: ORM queries and migrations, mysqldump output, reporting and hand-written SQL. @parser-kit/sql accepts all 195; node-sql-parser 5.1.0 in its MySQL mode accepts 124. Every statement node-sql-parser accepts, @parser-kit/sql accepts too. "Accepts" only means "parses without throwing".
+
+### mysqldump corpus
+
+`test/mysql/dumps/` holds dumps of three scripted schemas (tables, triggers, routines and events), each made by MySQL 8.4's and 8.0's own mysqldump with `--routines --triggers --events`. Every statement but the stored procedures, functions and events (see below) parses, prints and parses back to the same tree; the dumps without routines or events parse whole through `parseScript` and keep their text through `format`.
+
+### MySQL: not yet supported
+
+- **Stored programs:** CREATE PROCEDURE, CREATE FUNCTION (a stored function), CREATE EVENT and compound statements. A trigger's `BEGIN … END` body is read, but kept as written (`{ kind: "rawBody", text }`), not as a tree. A dump made with `--routines` or `--events` that holds any of these throws in `parseScript` and `format`; `diagnoseScript` reports each one and reads the rest of the dump.
+- **Long-tail DDL:** CREATE / ALTER TABLESPACE, LOGFILE GROUP, SERVER, ALTER INSTANCE, CREATE / ALTER RESOURCE GROUP and CREATE SPATIAL REFERENCE SYSTEM (their DROP forms parse).
+- The parser checks syntax only: what MySQL refuses while building its tree (a default its type doesn't allow, an unknown collation, a name that doesn't exist) parses.
+
 ## Benchmarks
 
 Three bench files compare @parser-kit/sql's parsing with node-sql-parser 5.1.0 in PostgreSQL mode, and a fourth (`stringify.bench.ts`) its printing with `sqlify`. **Every head-to-head group uses only input both parsers accept,** except the malformed-input group, whose inputs both parsers reject. `postgres.workloads.bench.ts` checks this at load time and refuses to run if either parser rejects a workload. PostgreSQL syntax that node-sql-parser rejects (`DELETE … RETURNING`, `FOR UPDATE SKIP LOCKED`, `ALTER TABLE … RENAME COLUMN`, …) is left out of the comparisons. A real application's SQL would include some of it.
@@ -672,9 +818,27 @@ The bulk `INSERT` is the closest workload. Nearly all of that input is literals 
 
 "Relative" is @parser-kit/sql's speed-up over node-sql-parser. `postgres.large.bench.ts` also has a group for @parser-kit/sql alone that parses the pagila schema dump statement by statement. node-sql-parser rejects most pg_dump DDL, so there is no comparison.
 
+### MySQL (`mysql.bench.ts`)
+
+`mysql.parse` against node-sql-parser 5.1.0 in MySQL mode, on the coverage battery's statements both accept (by area) and the statements of 8.4's mysqldump of the tables schema both accept; and `mysql.stringify` against `sqlify`, each printing its own parser's AST. Two runs on the machine below (the mysqldump group, one); the committed baseline is the second:
+
+| Group | @parser-kit/sql ops/s | node-sql-parser ops/s | Relative |
+|---|---:|---:|---|
+| queries | 620–867 | 238–305 | 2.6–2.8× faster |
+| dml | 1,203–1,229 | 403–441 | 2.7–3.1× faster |
+| tables and indexes | 631–747 | 300–347 | 2.1–2.2× faster |
+| session | 4,645–5,914 | 1,905–2,345 | 2.4–2.5× faster |
+| ddl | 888–1,100 | 454–561 | 1.6–2.4× faster |
+| accounts | 5,923–10,387 | 3,249–4,988 | 1.8–2.1× faster |
+| mysqldump statements | 232 | 156 | 1.5× faster |
+| stringify (compact) vs sqlify | 1,201–1,464 | 1,091–1,858 | 1.3× slower to 1.1× faster |
+| stringify (width 80) vs sqlify | 810–1,293 | 1,091–1,858 | 1.3–1.4× slower |
+
+Printing is about level with `sqlify`, which writes one line from its own AST, while `stringify` lays out a document for the width and backticks and checks every name.
+
 ### Methodology
 
-- These are [vitest bench](https://vitest.dev/guide/features.html#benchmarking) (tinybench) results: ops/s is iterations of the whole group body per second, and mean is the time per iteration. Each range covers three runs.
+- These are [vitest bench](https://vitest.dev/guide/features.html#benchmarking) (tinybench) results: ops/s is iterations of the whole group body per second, and mean is the time per iteration. Each PostgreSQL range covers three runs; the MySQL ranges, two.
 - Each workload is built once at module load. Generated inputs are deterministic (no `Math.random`), so every run parses identical text.
 - Both parsers are called the way an application would call them: `postgres.parse(sql)` against `new Parser().astify(sql, { database: "PostgreSQL" })`, with one `Parser` instance reused.
 - **Recorded on:** 2026-12-25, with Node 22.24.0, vitest 3.2.7 and node-sql-parser 5.1.0. The machine was a shared Linux cloud container with 4 vCPUs (Intel Xeon @ 2.10 GHz) and 15 GB RAM, with nothing else running.
@@ -689,9 +853,10 @@ pnpm bench                                                               # every
 pnpm vitest bench --run packages/sql/bench/postgres.workloads.bench.ts   # just the workloads
 pnpm bench:compare                                                       # diff against bench-baseline.json
 pnpm bench:save                                                          # re-record bench-baseline.json
+pnpm bench:merge packages/sql/bench/mysql.bench.ts                       # re-record one file's entries only
 ```
 
-The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), as well as the dbml benches and core's renderer. It is the second of the three runs behind the tables above, so `bench:compare` shows a delta for every group. Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
+The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), MySQL (`mysql.bench.ts`, merged in on its own with `pnpm bench:merge`, so the other files' numbers stayed as recorded), as well as the dbml benches and core's renderer. Its PostgreSQL, dbml and core entries are the second of the three runs behind the PostgreSQL tables above, and its MySQL entry is the second of the two runs behind the MySQL table (the only one for the mysqldump group), so `bench:compare` shows a delta for every group. Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
 
 ## Using with AI coding agents
 

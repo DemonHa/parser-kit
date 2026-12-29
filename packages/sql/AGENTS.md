@@ -3,20 +3,24 @@
 Workspace rules, commands and the plan and PR review loops are in the root
 `AGENTS.md`; this file adds what is specific to this package.
 
-A typed SQL parser built on `@parser-kit/core`. Its only dialect so far is
-PostgreSQL 17 (`gram.y` is the target), exposed as the `postgres` dialect
-object: `parse` / `diagnose` (SQL as the server receives it), `parseScript` /
-`diagnoseScript` (whole psql / pg_dump scripts) and the `lexer` /
-`scriptLexer` tokenizers. More dialects (MySQL next) will sit beside it as
-objects of the same shape, each in its own `src/<dialect>/` directory with its
-own subpath export. See `README.md` here for the user-facing guide, the coverage
+A typed SQL parser built on `@parser-kit/core`. Its shipped dialects are
+PostgreSQL 17 (`gram.y` is the target) and MySQL 8.4 / 8.0, each a dialect
+object of the same shape (`postgres`, `mysql`): `parse` / `diagnose` (SQL as
+the server receives it), `parseScript` / `diagnoseScript` (whole scripts, as
+psql or the mysql client runs them), the `lexer` / `scriptLexer` tokenizers,
+and `stringify` / `stringifyScript` / `format`. Each lives in its own
+`src/<dialect>/` directory with its own subpath exports
+(`@parser-kit/sql/<dialect>` and the parse-only `/<dialect>/parser`). SQLite
+and SQL Server are being built beside them, unshipped. See `README.md` here for the user-facing guide, the coverage
 survey and the contributor checklist, and `../core/AGENTS.md` for the kit's
 internals and grammar-authoring gotchas.
 
 ## Layout
 
 - `src/` — the published code. `index.ts` is the package root
-  (`@parser-kit/sql`) and re-exports every dialect.
+  (`@parser-kit/sql`), which carries PostgreSQL alone (`postgres`, its types
+  as the `Postgres` namespace, and `NotPrintableError`), as it did before
+  there were other dialects; every other dialect is on its subpaths only.
 - `src/shared/` — dialect-neutral pieces the dialects build on. None of it is
   exported from here; `NotPrintableError` is defined here but public only
   through each dialect's `index.ts`. `lexer/comments.ts` sets parse-lexer
@@ -40,11 +44,24 @@ internals and grammar-authoring gotchas.
   `dispatchFirst`), each generic over the dialect's token type.
   `test/shared-lexer.test.ts`, `test/shared-print.test.ts` and
   `test/shared-grammar.test.ts` pin their contracts.
-- `src/mysql/` — the MySQL dialect, unexported until it ships: the lexer, the
-  expression grammar and printer, queries, CREATE TABLE and CREATE INDEX, DML,
-  session statements, ALTER and the other DDL (M7a), and triggers, users, roles,
-  GRANT, REVOKE and SET's account forms (M7b), and scripts and `format` (M8)
-  so far.
+- `src/mysql/` — the MySQL dialect, shipped (M9) as `@parser-kit/sql/mysql`
+  and `@parser-kit/sql/mysql/parser`: the lexer, the expression grammar and
+  printer, queries, CREATE TABLE and CREATE INDEX, DML, session statements,
+  ALTER and the other DDL (M7a), triggers, users, roles, GRANT, REVOKE and
+  SET's account forms (M7b), and scripts and `format` (M8).
+  - The entries (M9): `ast.ts` lists the public AST types explicitly
+    (`entry.test.ts` holds each rule file's exported types to it, less a
+    named internal list per file); `dialect.ts` builds the parse-only object
+    for a mode set (`parserFor`, memoised by `modeKey`; every method builds its
+    grammar, script reader or lexer on first use, so nothing is built at
+    import, as `test/mysql/lazy-entry.test.ts` checks); `parser.ts` exports the
+    default parse-only `mysql`; `index.ts` builds the full objects over those
+    (one cache per entry: the parse-only `withMode` returns parse-only
+    objects), with the printer built on first use, and the printer's option
+    and input types under `/postgres`'s names. `mysql.stringify` forwards to
+    `MysqlPrinter.stringify`, which tells statements from expressions by the
+    printer families' kinds. `withMode` takes `MysqlSqlMode` names
+    (`modes.ts`, one `as const` list with `MODE_NAMES`).
   - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
     (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
     lex their content as SQL through a lexer mode. The parse stream folds
@@ -82,8 +99,7 @@ internals and grammar-authoring gotchas.
   - `grammar.ts`: `createMysqlGrammar(modes)` builds the grammar for one mode
     set (memoised): the expression rules, with the `Expr` types, and the
     `statement` (one statement, as the server's digest takes it) and
-    `statements` (`;`-separated, recovering at each `;`) roots (`ast.ts`, the
-    export list, comes with the exports), which dispatch on a statement's
+    `statements` (`;`-separated, recovering at each `;`) roots, which dispatch on a statement's
     first word (a statement's WITH is read once, then UPDATE, DELETE or the
     query takes it; `STATEMENT_WORDS` lists the words). `FUNCTION_SYMBOLS`
     lists the function words MySQL's lexer reads as a function token, never
@@ -1580,8 +1596,8 @@ internals and grammar-authoring gotchas.
   explicit type-only list of public AST types; `entry.test.ts` keeps it in step
   with `grammar.ts`) and `index.ts` (the `postgres` object and its public
   types; the `@parser-kit/sql/postgres` subpath export). The root `index.ts`
-  exposes each dialect's AST types as a namespace (`Postgres.Stmt`) so that
-  dialects' same-named types don't collide.
+  exposes PostgreSQL's AST types as a namespace (`Postgres.Stmt`), for
+  compatibility; other dialects' types are on their subpaths only.
 - `src/postgres/print/` — the printer, AST back to SQL, public only as the
   `postgres` object's `stringify` / `stringifyScript` / `format`. `context.ts` holds the options and the
   lexical rules (keywords, name quoting, strings) and re-exports the shared
@@ -1660,22 +1676,29 @@ internals and grammar-authoring gotchas.
 Only `build/`, `src/` and the changelog are published (`files` in `package.json`), plus the files npm always adds; CI's Package
 job (`../../scripts/verify-packages.sh`) fails if tests, benches, goldens or
 fixtures reach the tarball. Each unshipped dialect's `src/<dialect>` and
-`build/*/<dialect>` (MySQL's, SQLite's and SQL Server's so far) are left out
-of `files` until that dialect ships, and the same job fails if any of them
-reaches the tarball (one list of unshipped dialects there).
+`build/*/<dialect>` (SQLite's and SQL Server's so far) are left out of
+`files` until that dialect ships, and the same job fails if any of them
+reaches the tarball: every dialect without a `ship` line in the script.
+The build's `package.json` stubs (`scripts/write-dist-pkgjson.mjs`) declare
+`sideEffects: false`, so a bare import of any entry bundles to nothing (a
+check in the same job).
 
 ## Rules
 
-- **The public API is `src/index.ts` and `src/postgres/index.ts`.** Removing
-  or renaming an export or a dialect method, or changing an AST node's shape, is
+- **The public API is `src/index.ts` and each shipped dialect's
+  `src/<dialect>/index.ts` and `parser.ts` (PostgreSQL, MySQL).** Removing or
+  renaming an export or a dialect method, or changing an AST node's shape, is
   a breaking change for npm consumers and needs a changeset that says so.
-  `test/entry.test.ts` pins the exported values and the dialect object's keys.
+  `test/entry.test.ts` pins the exported values and the dialect objects' keys.
   Lexer and grammar plumbing (`sqlParseLexer`, `copyDataError`, `routineDepth`,
-  the root grammars) stays internal: export it from the dialect's `index.ts`
-  only on purpose. A new dialect gets its own directory, a subpath in
-  `package.json` `exports` and `typesVersions`, and a check in
-  `scripts/verify-packages.sh`. MySQL's and SQL Server's directories exist
-  before their subpaths, which are added when each dialect ships.
+  the root grammars, MySQL's factories) stays internal: export it from the
+  dialect's `index.ts` only on purpose. The root stays PostgreSQL's: a new
+  dialect is subpath only. It gets its own directory, and ships with two
+  subpaths in `package.json` `exports` and `typesVersions` (and its two `files`
+  negations removed), one `ship` line in `scripts/verify-packages.sh`, two
+  aliases in the root `vitest.config.ts` and `test/skills/tsconfig.json`, and
+  its entries in `test/skills/coverage.test.ts`. SQLite's and SQL Server's
+  directories exist before their subpaths, which are added when each ships.
 - **New AST fields are optional and left out when absent**, so trees for input
   that doesn't use the construct stay byte-identical (see the README's AST
   conventions).

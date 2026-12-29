@@ -7,7 +7,7 @@ The guide for coding agents (Claude Code, Codex, Cursor, Copilot and others) wor
 | Path | What it is |
 |---|---|
 | `packages/core` | `@parser-kit/core`, the published toolkit (lexer, combinators, Pratt engine, grammars, `./print`) |
-| `packages/sql` | `@parser-kit/sql`, the published PostgreSQL parser and printer |
+| `packages/sql` | `@parser-kit/sql`, the published PostgreSQL and MySQL parsers and printers (one subpath per shipped dialect; SQLite and SQL Server are built but not yet shipped) |
 | `packages/dbml` | `@parser-kit/dbml`, the published DBML parser and printer, held to `@dbml/core` by a differential test |
 | `examples/js-lite` | A JavaScript subset; not published; a genericity guard for core |
 | `scripts/verify-packages.sh` | Packs and checks every tarball (contents, manifests, ESM/CJS/TS imports, size budgets) |
@@ -43,7 +43,8 @@ pnpm oracle:sqlserver             # the SQL Server oracle; needs docker and SQLS
 - **`packages/sql/test/mysql/acceptance.golden.json` and `server-lists.golden.json`** hold MySQL servers' answers, so they are regenerated only through `pnpm oracle:mysql` (or from the artifact of the `sql-oracles` workflow's `mysql` job), never by `pnpm test -- -u`; after `server-lists.golden.json` moves, run `node scripts/mysql-keywords.mjs`.
 - **`packages/sql/test/sqlite/acceptance.golden.json` and `engine-lists.golden.json`** hold the SQLite engines' answers, so they are regenerated only through `pnpm oracle:sqlite --update` (or from the artifact of the `sql-oracles` workflow's `sqlite` job), never by `pnpm test -- -u`; after `engine-lists.golden.json` moves, run `node scripts/sqlite-keywords.mjs`.
 - **`packages/sql/test/sqlserver/acceptance.golden.json` and `server-lists.golden.json`** hold SQL Server's answers, so they are regenerated only through `pnpm oracle:sqlserver` (or from the artifact of the `sql-oracles` workflow's `sqlserver` job), then `node scripts/sqlserver-keywords.mjs` if `server-lists.golden.json` moved.
-- **Public API** is each package's `src/index.ts` (plus `packages/sql/src/postgres/index.ts`, `packages/dbml/src/resolve/index.ts`, `packages/dbml/src/print/index.ts` and core's `./print` entries). Changing it is a breaking change for npm consumers.
+- **`packages/sql/test/mysql/dumps/*-84.sql` and `*-80.sql`** are made by the oracle's real servers' own mysqldump, so they are regenerated only through `pnpm oracle:mysql` (or from the artifact of the `sql-oracles` workflow's `mysql` job), never by `pnpm test -- -u`; after they move, rewrite `dump-corpus.ts` with `MYSQLDUMP_CORPUS_WRITE=1 pnpm exec vitest run packages/sql/test/mysql/dump-corpus.test.ts`.
+- **Public API** is each package's `src/index.ts`, plus each shipped SQL dialect's `packages/sql/src/<dialect>/index.ts` and `parser.ts` (postgres, mysql), `packages/dbml/src/resolve/index.ts`, `packages/dbml/src/print/index.ts` and core's `./print` entries. Changing it is a breaking change for npm consumers.
 - **Changesets.** Run `pnpm changeset` for every user-visible change to a published package; skip it for CI, tests, internal docs and agent tooling. The packages are pre-1.0: breaking changes and features are `minor`, fixes and docs `patch`.
 - **Size budgets** live in `scripts/verify-packages.sh`. Raising one is a decision to call out in the PR, with the before and after sizes.
 - Biome formats and lints everything not gitignored (2 spaces, 120 columns, double quotes); `*.golden.json` is excluded on purpose.
