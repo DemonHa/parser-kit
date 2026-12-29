@@ -372,6 +372,13 @@ internals and grammar-authoring gotchas.
     RESPECT NULLS, JSON_OBJECT / JSON_ARRAY, ODBC escapes, CONTAINS and
     FREETEXT, `::` calls and member access after a non-name value (T3b), and
     subqueries (T5).
+  - For T3b (the expression forms T3a leaves): each croak above marks where
+    its form starts. Rows for those forms enter `expression-rows.ts` with
+    T3b (the union rule holds every parsed row to the parser), and a form
+    only 2022 reads joins `only2022` in `oracle.test.ts`. Member access after
+    a value must keep `(1).x` and `($1).x` parenthesised (the lexer reads `1.`
+    and `$1.` as numbers), and decide `TRIM(leading.x FROM y)`, which T3a
+    reads as the side LEADING with `.x` as its characters.
   - `print/`: `createSqlserverPrinter()`, one printer for every mode (`expr`,
     `stmt` and `statements`, which ends every statement with `;` unless
     `semicolons: "between"`). It brackets a name part only where the bare
