@@ -1,4 +1,5 @@
-// R1 for SQLite expressions: generated text (arbitraries.ts) parses, prints
+// R1 for SQLite expressions and DDL statements: generated text
+// (arbitraries.ts, table-arbitraries.ts) parses, prints
 // back to the same tree and prints the same again, at every width. Seeded and
 // capped as the PostgreSQL property tests are (harness/property.ts).
 
@@ -6,8 +7,9 @@ import fc from "fast-check";
 import { describe, it } from "vitest";
 import { roundTrips, run, TIMEOUT } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
-import { sqliteExpressions } from "../sqlite-adapter";
+import { sqliteExpressions, sqliteStatements } from "../sqlite-adapter";
 import { expression } from "./arbitraries";
+import { ddlStatement } from "./table-arbitraries";
 
 const OPTION_SETS = WIDTHS.map((width) => ({ width }));
 
@@ -28,4 +30,21 @@ describe("SQLite expressions, generated", () => {
       TIMEOUT,
     );
   }
+});
+
+describe("SQLite DDL statements, generated", () => {
+  const d = sqliteStatements();
+  it(
+    "R1: print back to the same tree",
+    () => {
+      fc.assert(
+        fc.property(ddlStatement(), (text) => {
+          const failures = roundTrips(d, text, OPTION_SETS);
+          if (failures.length > 0) throw new Error(failures.join("\n"));
+        }),
+        run(200),
+      );
+    },
+    TIMEOUT,
+  );
 });

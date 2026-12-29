@@ -1,0 +1,149 @@
+// A SQLite coverage battery: realistic DDL in the forms schema import meets
+// (the sqlite3 CLI's `.dump`, ORM migrations, hand-written schemas), each
+// recorded with which of the two parsers accepts it. `sqlite-coverage.test.ts`
+// re-runs every row through this package's SQLite statement grammar and
+// node-sql-parser's Sqlite mode, and fails when an outcome moves, as
+// pg-coverage.ts does for PostgreSQL. Areas mirror pg-coverage's; each SQLite
+// slice adds the areas it parses (L4: tables and indexes, virtual tables,
+// ALTER/DROP; later: queries, views and triggers, DML, upserts, pragmas and
+// session, dumps).
+//
+// "Accepts" only means "parses without throwing". The bucket `"sql-lite"`
+// (harness/coverage.ts) means "this package only", not "SQLite": the name is
+// shared with the PostgreSQL and MySQL batteries.
+
+import type { Bucket } from "./harness/coverage";
+
+export type BatteryRow = {
+  /** Coarse area, as pg-coverage.ts groups them. */
+  area: string;
+  /** Where the statement's style comes from. */
+  tag: string;
+  expect: Bucket;
+  sql: string;
+};
+
+type Row = [tag: string, expect: Bucket, sql: string];
+
+const section = (area: string, rows: Row[]): BatteryRow[] =>
+  rows.map(([tag, expect, sql]) => ({ area, tag, expect, sql }));
+
+export const SQLITE_BATTERY: BatteryRow[] = [
+  ...section("tables and indexes", [
+    // The sqlite3 CLI's .dump output keeps the statements as written.
+    ["sqlite3-dump", "both", "CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE);"],
+    [
+      "sqlite3-dump",
+      "both",
+      'CREATE TABLE IF NOT EXISTS "migrations"("id" integer not null primary key autoincrement, "name" varchar not null);',
+    ],
+    ["sqlite3-dump", "sql-lite", "CREATE INDEX idx_users_email ON users(email);"],
+    ["sqlite3-dump", "both", "CREATE TABLE sqlite_sequence(name,seq);"],
+    // Prisma migrations.
+    [
+      "prisma",
+      "both",
+      'CREATE TABLE "User" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "email" TEXT NOT NULL, "name" TEXT);',
+    ],
+    ["prisma", "sql-lite", 'CREATE UNIQUE INDEX "User_email_key" ON "User"("email");'],
+    [
+      "prisma",
+      "both",
+      'CREATE TABLE "Post" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "title" TEXT NOT NULL, "published" BOOLEAN NOT NULL DEFAULT false, "authorId" INTEGER NOT NULL, CONSTRAINT "Post_authorId_fkey" FOREIGN KEY ("authorId") REFERENCES "User" ("id") ON DELETE RESTRICT ON UPDATE CASCADE);',
+    ],
+    [
+      "prisma",
+      "both",
+      'CREATE TABLE "Tag" ("id" TEXT NOT NULL PRIMARY KEY, "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);',
+    ],
+    // Drizzle.
+    [
+      "drizzle",
+      "both",
+      "CREATE TABLE `users` (`id` integer PRIMARY KEY NOT NULL, `name` text NOT NULL, `age` integer);",
+    ],
+    ["drizzle", "sql-lite", "CREATE UNIQUE INDEX `users_name_unique` ON `users` (`name`);"],
+    [
+      "drizzle",
+      "both",
+      "CREATE TABLE `posts` (`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL, `author_id` integer, FOREIGN KEY (`author_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade);",
+    ],
+    ["drizzle", "sql-lite", "CREATE TABLE `kv` (`k` text PRIMARY KEY NOT NULL, `v` blob) WITHOUT ROWID;"],
+    // Django.
+    [
+      "django",
+      "both",
+      'CREATE TABLE "polls_question" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "question_text" varchar(200) NOT NULL, "pub_date" datetime NOT NULL);',
+    ],
+    [
+      "django",
+      "sql-lite",
+      'CREATE TABLE "polls_choice" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "votes" integer NOT NULL, "question_id" bigint NOT NULL REFERENCES "polls_question" ("id") DEFERRABLE INITIALLY DEFERRED);',
+    ],
+    ["django", "sql-lite", 'CREATE INDEX "polls_choice_question_id_c5b4b260" ON "polls_choice" ("question_id");'],
+    [
+      "django",
+      "sql-lite",
+      'CREATE TABLE "auth_user" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "is_active" bool NOT NULL CHECK ("is_active" IN (0, 1)));',
+    ],
+    // Rails.
+    [
+      "rails",
+      "both",
+      'CREATE TABLE "articles" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "title" varchar DEFAULT NULL, "created_at" datetime(6) NOT NULL);',
+    ],
+    ["rails", "sql-lite", 'CREATE UNIQUE INDEX "index_users_on_email" ON "users" ("email");'],
+    ["rails", "sql-lite", 'CREATE INDEX "index_events_on_lower_name" ON "events" (lower(name));'],
+    // knex and sequelize.
+    [
+      "knex",
+      "both",
+      "create table `accounts` (`id` integer not null primary key autoincrement, `name` varchar(255), `balance` float default '0')",
+    ],
+    [
+      "sequelize",
+      "both",
+      "CREATE TABLE IF NOT EXISTS `Users` (`id` INTEGER PRIMARY KEY AUTOINCREMENT, `firstName` VARCHAR(255), `createdAt` DATETIME NOT NULL);",
+    ],
+    // Hand-written: SQLite's own forms.
+    ["hand", "sql-lite", "CREATE TABLE t1(a INTEGER PRIMARY KEY ASC, b TEXT COLLATE NOCASE, c REAL CHECK (c > 0));"],
+    ["hand", "sql-lite", "CREATE TABLE [order]([key] INTEGER, [value] TEXT);"],
+    ["hand", "sql-lite", "CREATE TABLE t2(a INT, b TEXT) STRICT;"],
+    ["hand", "sql-lite", "CREATE TABLE kv(k TEXT PRIMARY KEY, v ANY) STRICT, WITHOUT ROWID;"],
+    ["hand", "sql-lite", "CREATE TABLE t3(a INT, b INT GENERATED ALWAYS AS (a * 2) STORED, c AS (a + 1) VIRTUAL);"],
+    ["hand", "sql-lite", "CREATE TABLE t4(a TEXT DEFAULT (lower('X')), b INT UNIQUE ON CONFLICT REPLACE);"],
+    ["hand", "sql-lite", "CREATE INDEX t1_partial ON t1(b) WHERE c IS NOT NULL;"],
+    ["hand", "sql-lite", "CREATE INDEX t1_expr ON t1(lower(b) COLLATE NOCASE DESC);"],
+    ["hand", "sql-lite", "CREATE TEMP TABLE scratch(x);"],
+    ["hand", "sql-lite", "CREATE TABLE t5(a, b, PRIMARY KEY (a, b) ON CONFLICT IGNORE, UNIQUE (b));"],
+  ]),
+  ...section("virtual tables", [
+    ["hand", "sql-lite", "CREATE VIRTUAL TABLE docs USING fts5(title, body, tokenize = 'porter unicode61');"],
+    [
+      "hand",
+      "sql-lite",
+      "CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(content, content='docs', content_rowid='id');",
+    ],
+    ["hand", "sql-lite", "CREATE VIRTUAL TABLE places USING rtree(id, minX, maxX, minY, maxY);"],
+    [
+      "hand",
+      "sql-lite",
+      'CREATE VIRTUAL TABLE email USING fts4(subject, body, tokenize=unicode61 "remove_diacritics=2");',
+    ],
+    ["sqlite3-dump", "sql-lite", "CREATE VIRTUAL TABLE t USING json_each;"],
+  ]),
+  ...section("ALTER/DROP", [
+    ["hand", "both", "ALTER TABLE users RENAME TO customers;"],
+    ["hand", "sql-lite", "ALTER TABLE users RENAME COLUMN name TO full_name;"],
+    ["hand", "both", "ALTER TABLE users ADD COLUMN age INTEGER NOT NULL DEFAULT 0;"],
+    ["hand", "both", "ALTER TABLE users ADD age INTEGER;"],
+    ["hand", "both", "ALTER TABLE users DROP COLUMN age;"],
+    ["hand", "sql-lite", "ALTER TABLE users ALTER COLUMN name SET NOT NULL;"],
+    ["hand", "sql-lite", "ALTER TABLE users ADD CONSTRAINT age_positive CHECK (age >= 0);"],
+    ["hand", "sql-lite", "ALTER TABLE users DROP CONSTRAINT age_positive;"],
+    ["hand", "sql-lite", "DROP TABLE IF EXISTS users;"],
+    ["hand", "sql-lite", "DROP INDEX IF EXISTS idx_users_email;"],
+    ["prisma", "both", 'ALTER TABLE "User" ADD COLUMN "role" TEXT NOT NULL DEFAULT \'USER\';'],
+    ["rails", "both", 'DROP TABLE "articles";'],
+  ]),
+];

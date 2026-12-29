@@ -229,7 +229,9 @@ internals and grammar-authoring gotchas.
   them; §5.1 has a card per PR). What a later slice needs from it is repeated
   here or in the code. SQLite 3.55 is the target, and what 3.39 accepts parses
   too (the union rule: a form either engine accepts parses). So far: the
-  lexer, the engine oracle, and the expression grammar and printer.
+  lexer, the engine oracle, the expression grammar and printer, and the DDL
+  (L4: CREATE TABLE, CREATE INDEX, CREATE VIRTUAL TABLE, ALTER TABLE, DROP
+  TABLE / INDEX).
   - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
     `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
     `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators
@@ -251,14 +253,19 @@ internals and grammar-authoring gotchas.
     reads as a parameter and refuses too) (those oracle rows are `only: "3.39"`); NUL
     is refused anywhere (the C API ends a statement there; a JS string has
     none). The parse stream folds unquoted names' ASCII letters;
-    `rawName(token)` gives them back (`mapped`/`fold`/`rawName` copy MySQL's
+    `rawName(token)` gives them back, and `sourceBetween(first, last)` the
+    source text between two of its tokens, comments and spacing included
+    (SQLite quotes a STRICT column's declared type, and keeps virtual-table
+    arguments, as written) (`mapped`/`fold`/`rawName` copy MySQL's
     while `src/shared/` is locked). `quoted.ts`'s reader isn't used: SQLite
     stops at a NUL, and `[…]` has no doubling.
   - `grammar.ts`: `createSqliteGrammar()` (no modes; built once) gives the
-    `expression` root (one expression, the whole input) and the `expr` rule.
-    The statement roots (`statement`, `statements`) come with L4's first
-    statements, as MySQL's did. One precedence-climbing loop over `BP`, the
-    binding powers of `parse.y`'s `%left`/`%right` table (OR, AND, NOT,
+    `expression` root (one expression, the whole input), the `expr` rule, and
+    the statement roots: `statement` (one statement, an optional `;`, the
+    end) and `statements` (`;`-separated, empty ones skipped). Each statement
+    is read inside its own pending checks, which are raised before the next
+    statement is read (SQLite prepares one at a time). One
+    precedence-climbing loop over `BP`, the binding powers of `parse.y`'s `%left`/`%right` table (OR, AND, NOT,
     equality incl. IS/LIKE/BETWEEN/IN/ISNULL, comparison, bit, additive,
     multiplicative, `||`/`->`, COLLATE, prefix `- + ~`), hand-written so
     nesting costs few frames (1,000 levels of `(`, `-`, NOT and calls, and
@@ -283,13 +290,62 @@ internals and grammar-authoring gotchas.
     refused after a dot too (`t.order`); a string is a name part where
     `parse.y`'s `nm` takes one (`'t'.a`, `IN 't'`) and a type or collation
     word (`ids`). Subqueries, EXISTS and OVER are L5's.
+  - `tables.ts`: the DDL rules (`buildStatements`, given the expression rules
+    and the pending-check hook by `grammar.ts`) and their AST (`Stmt`). Names
+    are `parse.y`'s `nm` (the `column` list), types and collations `ids`, a
+    DEFAULT word `id`; IF right after CREATE TABLE / INDEX / VIRTUAL TABLE or
+    DROP TABLE / INDEX, and COLUMN right after ALTER TABLE … ADD / DROP /
+    RENAME / ALTER, start their clause. ALTER TABLE has eight forms, four of
+    them 3.55 only (DROP CONSTRAINT, ALTER [COLUMN] DROP NOT NULL and SET NOT
+    NULL, ADD [CONSTRAINT nm] CHECK). Column constraints come in any order
+    and repeat; `CONSTRAINT nm` is a constraint of its own; table constraints
+    may go without commas (kept as `noComma`), and a comma may come before
+    the first table option (`(a), STRICT`, kept as `optionsComma`). A
+    trailing bare GENERATED ALWAYS of the type before AS is the generated column's (`always`), else
+    it stays a type word, as `sqlite3AddColumn` trims it. Module arguments
+    are kept as written, split at top-level commas. CREATE TABLE … AS waits
+    for L5.
+
+    **Checks mirrored**, in SQLite's order and timing: as a constraint or list
+    item is reduced (pending checks): COLLATE or a direction in a column-name
+    list (`syntax error after column name "a"`), NULLS in a PRIMARY KEY or
+    UNIQUE list, a DEFAULT that isn't constant
+    (`sqlite3ExprIsConstantOrFunction`: no column, parameter or table, any
+    function call without FILTER, after SQLite's parse-time folds of `x IN
+    ()` and of an AND with an integer 0; RAISE parses, 3.39 takes it; the
+    boundary, agreed in review: L4 mirrors those two folds and no more of
+    SQLite's constant folder, so any further fold found later is accepted
+    as a `lax` row with a note and a follow-up, while what doesn't depend on
+    folding, columns, parameters, tables and FILTER, stays mirrored), DEFAULT and generated columns together, a bad storage word, a
+    second generated clause on one column, a column
+    REFERENCES of several columns, a FOREIGN KEY's column counts, an unknown
+    table option before a comma. **L4 mirrors the end-of-statement shape
+    rules** its statements raise, which L2 had left `invalid`: they depend on
+    the tokens alone and nothing defers them (they fire even when SQLite reads
+    its own schema). CREATE TABLE raises at most one, the first in
+    `sqlite3EndTable`'s order (STRICT column by column: `missing datatype` /
+    `unknown datatype for z.a: "<type as SQLite keeps it>"`; WITHOUT ROWID's
+    AUTOINCREMENT, then its PRIMARY KEY; generated columns only), and it
+    replaces an unknown last table option, whose check fired in the same
+    reduction (SQLite keeps the last message). ADD COLUMN's `Cannot add a
+    PRIMARY KEY / UNIQUE column` yields to the column's own checks
+    (`sqlite3AlterFinishAddColumn` returns once one is set). CREATE INDEX
+    refuses NULLS (before its table is looked up). Rules that come from name
+    resolution stay `invalid`. Precedent for L5 (`parameters are not allowed
+    in views`) and L6 (`trigger cannot use variables`): the same kind of rule,
+    for those slices to decide on the same test.
   - **Quotes are kept** (the `Expr` names' `quotes`, a call's or collation's
     `quote`): with DQS on (the default build, and 3.39 here) an unknown
     `"x"` falls back to the string `'x'` while `x`, `[x]` and `` `x` `` are
     errors, and a bare `true` is the constant where `"true"` is a column, so
     a parsed name prints in its own quote. A built name with none prints
     bare where its position takes the word, else double-quoted.
-  - `print/`: `createSqlitePrinter()` prints an expression (`expr`), keywords
+  - `print/`: `createSqlitePrinter()` prints an expression (`expr`), a
+    statement (`stmt`) and statements (`statements`, with `semicolons`:
+    `print/tables.ts` for the DDL: a table's elements one per line when it
+    doesn't fit, spellings kept: TEMP or TEMPORARY, COLUMN, a missing comma,
+    module arguments as written; a built DEFAULT that isn't a literal, a signed
+    literal or a word is parenthesised), keywords
     upper case, spellings as written (`==`/`=`, `!=`/`<>`, ISNULL/NOTNULL/NOT
     NULL, DISTINCT/ALL, ASC/DESC, number and parameter text). `levels.ts`
     holds each node's head (its top operator's binding power) and tail (how
@@ -320,9 +376,14 @@ internals and grammar-authoring gotchas.
     `NOT_BARE_ALIASES`, 70: those, the `JOIN_KW` words, INDEXED and
     LIKE/GLOB/REGEXP/MATCH, which after an expression are operators), so
     printed SQL reads back on 3.39 too. `JOIN_KW` (seven words) is a grammar
-    class, written by hand. Later slices add positions (table alias, function
-    name, pragma, collation, …) to `POSITIONS` in `oracle.test.ts`; a position
-    not yet recorded quotes on the strictest recorded list.
+    class, written by hand. L4 added the DDL positions: `head` (right after
+    CREATE TABLE and the like: the column list and IF), `altered` (right after
+    ALTER TABLE … ADD and the like: and COLUMN) and `default` (a DEFAULT
+    word: the column list and JOIN_KW, not NULL; the printer's set adds NULL
+    and CURRENT_* by hand, which the probe prepares as literals). Every other
+    DDL slot reads `column`, `type`, `collation` or `expr`. Later slices add
+    positions (table alias, pragma, …) to `POSITIONS` in `oracle.test.ts`; a
+    position not yet recorded quotes on the strictest recorded list.
 
   `test/sqlite/` holds its tests: `lexer.test.ts` (each case marked `//
   probed` was prepared on both engines), `lexer-cases.ts` (whole statements,
@@ -335,7 +396,14 @@ internals and grammar-authoring gotchas.
   `expression-corpus.ts`), `property.test.ts` (R1 over `arbitraries.ts`,
   which builds text from the binding powers by its own rules),
   `precedence-matrix.test.ts` (the matrix and span wrapper below, without an
-  engine); and the engine oracle:
+  engine); `tables.test.ts` (DDL trees, every check with its timing),
+  `tables-print.test.ts` (P1–P4 over `tables-corpus.ts`, the family golden
+  `test/stringify.sqlite.tables.golden.sql`; the statements' parity entries
+  are appended by `expression-print.test.ts`, the one writer of each parity
+  golden), `quoting.test.ts` (built names in every DDL position),
+  `schema-normalise.test.ts`, `property.test.ts`'s DDL R1 over
+  `table-arbitraries.ts`; the coverage battery `test/sqlite-coverage.ts`
+  (tables and indexes, virtual tables, ALTER/DROP); and the engine oracle:
   - **Engines.** SQLite 3.55.0 (`@sqlite.org/sqlite-wasm` 3.55.0-build1, DQS=0
     compiled in, `ENABLE_UNKNOWN_SQL_FUNCTION`, which acts only under
     `EXPLAIN`) and 3.39.3 (`sql.js` 1.8.0: DQS on, no FTS5, no error offset;
@@ -347,7 +415,8 @@ internals and grammar-authoring gotchas.
   - **`oracle.test.ts`** (`pnpm oracle:sqlite`; `--update` regenerates)
     prepares every row of `oracle-corpus.ts` on both engines against
     `fixtures/schema.sql` (`schema-floor.sql` for 3.39), statement by
-    statement, never stepping, and pins each engine's answer (class, message,
+    statement, never stepping (only the checks below run statements), and
+    pins each engine's answer (class, message,
     3.55's `sqlite3_error_offset` in UTF-8 bytes, which statement failed, how
     many were read) in `acceptance.golden.json`, and the keyword probes in
     `engine-lists.golden.json`. `expr` rows (`expression-rows.ts`) are sent
@@ -364,7 +433,25 @@ internals and grammar-authoring gotchas.
     engine can explain it (the others are counted), compiles as its text with
     every operand wrapped in parentheses by the parser's spans, and as its
     printed form; and generated constants (`arbitraries.ts`) evaluate as their
-    printed form. These are the only steps that run statements. It also
+    printed form. Check 3 (L4) runs every accepted `stmt` row
+    (`table-rows.ts`: the DDL, each check with its timing, a table of name
+    probes in every DDL slot) and its printed form (widths 80 and 1) in fresh
+    databases on the fixture schema and compares their schemas: every schema's
+    `sqlite_schema` rows, `pragma_table_list`, and per table and index
+    `pragma_table_xinfo` / `index_list` / `index_xinfo` / `foreign_key_list`,
+    types and defaults normalised (`schema-normalise.ts`), plus the bytecode of
+    probe queries over what no pragma shows (CHECK and generated expressions,
+    index expressions and WHEREs, each column's collation), and every stored
+    table and index statement must parse. A run-time error (an unknown module,
+    a STORED column added) must be the same for both forms. Conflict clauses,
+    constraint names and deferrability no pragma shows are held by P2. These
+    are the only steps that run statements. A row with `unprinted` (why) is
+    left out of the round trips and check 3: two STRICT types only 3.39
+    passes, by its text trim of a trailing `always` / `generated`, which reads
+    the spacing printing changes. A `stmt` row's `expect` follows
+    the union rule over the engines that didn't stop (`stopped`), and
+    `acceptance.test.ts` holds the parser's error to 3.55's message and
+    offset. It also
     prepares each `invalid` SELECT as a `CREATE TEMP VIEW` body, where
     neither engine resolves names, and fails if the message still fires.
     `acceptance.test.ts` holds the rows, their notes
@@ -387,9 +474,14 @@ internals and grammar-authoring gotchas.
     nothing, so the answer constrains nothing (`stopped:` note, and a DDL row
     may collide with a fixture name only then); `invalid`, raised by the final
     action or later (resolution, codegen), so the parser accepts, including
-    end-of-statement shape rules (`PRIMARY KEY missing`, `missing datatype`,
-    `parameters are not allowed in views`, marked `shape` there: mirroring one
-    would be a deliberate strictness, for the slice that parses it to decide);
+    end-of-statement shape rules not mirrored yet (`parameters are not allowed
+    in views`, `trigger cannot use variables`, marked `shape` there: for the
+    slice that parses each to decide, with L4's as precedent); L4 widened
+    `check` to the end-of-statement rules the tokens alone decide and nothing
+    defers, in their own statement kind only (`create_table`: STRICT types,
+    WITHOUT ROWID's key and AUTOINCREMENT, generated columns only;
+    `alter_add_column`: a PRIMARY KEY or UNIQUE column; `create_index`:
+    NULLS);
     and `limit`, a size limit, runtime or fixed (`lax: limit` note: the parser
     doesn't mirror it). A message can change class by statement kind (`no
     such table` is `stopped` in CREATE TRIGGER, `invalid` elsewhere), by

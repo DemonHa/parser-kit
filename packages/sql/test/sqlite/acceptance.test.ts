@@ -40,6 +40,7 @@ import {
   REGENERATE,
   rowKey,
   type SqlRow,
+  type StmtRow,
   textOf,
 } from "./oracle-corpus";
 
@@ -52,6 +53,7 @@ const label = (row: OracleRow) => `${row.note} (${JSON.stringify(textOf(row))})`
 const sqlRows = ORACLE_ROWS.filter((row): row is SqlRow => "sql" in row);
 const lexRows = ORACLE_ROWS.filter((row): row is LexRow => "lex" in row);
 const exprRows = ORACLE_ROWS.filter((row): row is ExprRow => "expr" in row);
+const stmtRows = ORACLE_ROWS.filter((row): row is StmtRow => "stmt" in row);
 
 /** A core position (1-based rows split on \n, 0-based UTF-16 columns) as a UTF-8 byte offset into `text`. */
 const byteOffset = (text: string, position: { row: number; col: number }): number => {
@@ -69,6 +71,18 @@ const parserVerdict = (expr: string): { message: string; offset: number } | null
     expect(e).toBeInstanceOf(ParseError);
     const { msg, start } = e as ParseError;
     return { message: msg, offset: byteOffset(expr, start) };
+  }
+};
+
+/** What the statements parser says of `text`: null when it parses, else its error. */
+const statementVerdict = (text: string): { message: string; offset: number } | null => {
+  try {
+    createSqliteGrammar().statements.parse(text);
+    return null;
+  } catch (e) {
+    expect(e).toBeInstanceOf(ParseError);
+    const { msg, start } = e as ParseError;
+    return { message: msg, offset: byteOffset(text, start) };
   }
 };
 
@@ -228,10 +242,13 @@ describe("the SQLite oracle corpus", () => {
     }
   });
 
-  it("creates no fixture name, except on purpose (`stopped:`)", () => {
+  it("creates no fixture name, except on purpose (`stopped:`, or refused before the name counts)", () => {
     expect([...FIXTURE_NAMES].sort()).toEqual(["at", "aux", "ft", "log", "t", "ti", "tr", "u", "v"]);
     for (const row of ORACLE_ROWS) {
       if (row.note.startsWith("stopped: ")) continue;
+      // A row both engines refuse in the grammar or a check creates nothing: it shows a check fires first.
+      const entry = entryOf(row, golden);
+      if (ENGINES.every((e) => entry[e].status === "rejected" || entry[e].status === "check")) continue;
       const created =
         /^\s*create\s+(?:temp\w*\s+|unique\s+|virtual\s+)*(?:table|index|view|trigger)\s+(?:if\s+not\s+exists\s+)?(?:\w+\.)?["`[]?(\w+)/i.exec(
           textOf(row),
@@ -378,5 +395,66 @@ describe("the SQLite engine lists", () => {
   it("are what scripts/sqlite-keywords.mjs writes from the golden", () => {
     const committed = readFileSync(new URL("../../src/sqlite/engine-lists.ts", import.meta.url), "utf8");
     expect(committed, "stale: run `node scripts/sqlite-keywords.mjs`").toBe(render(LISTS));
+  });
+});
+
+describe("the SQLite DDL grammar against the engines", () => {
+  // An engine that stopped partway (a name check) read too little to say: the union rule counts only the
+  // others, and a row both stopped on keeps its hand-written `expect`.
+  const said = (answer: Answer) => answer.status !== "stopped";
+  const took = (answer: Answer) => parsed(answer.status);
+
+  it("parses what either engine's grammar took, and only that, with `only` naming the one engine", () => {
+    const differences: string[] = [];
+    for (const row of stmtRows) {
+      const entry = entryOf(row, golden);
+      const speaking = ENGINES.filter((e) => said(entry[e]));
+      if (speaking.length < 2 && !row.note.startsWith("stopped: ")) {
+        differences.push(`an engine stopped, so the row needs a "stopped: " note: ${label(row)}`);
+      }
+      if (speaking.length > 0) {
+        const union = speaking.some((e) => took(entry[e])) ? "accepted" : "rejected";
+        if (union !== row.expect) differences.push(`the engines say ${union}: ${label(row)}`);
+        const only =
+          speaking.length < 2 || took(entry["3.55"]) === took(entry["3.39"])
+            ? undefined
+            : took(entry["3.55"])
+              ? "3.55"
+              : "3.39";
+        if (only !== row.only) differences.push(`only should be ${only ?? "absent"}: ${label(row)}`);
+      }
+      const verdict = statementVerdict(row.stmt);
+      const status = verdict === null ? "accepted" : "rejected";
+      if (status !== row.expect)
+        differences.push(`the parser says ${JSON.stringify(verdict ?? status)}: ${label(row)}`);
+    }
+    expect(differences).toEqual([]);
+    expect(stmtRows.length).toBeGreaterThan(300);
+  });
+
+  it("fails as 3.55 does: its message where it isn't a plain syntax error, and at its offset", () => {
+    const differences: string[] = [];
+    for (const row of stmtRows) {
+      const answer = entryOf(row, golden)["3.55"];
+      const verdict = statementVerdict(row.stmt);
+      if (verdict === null || parsed(answer.status) || answer.status === "limit" || answer.status === "stopped") {
+        continue;
+      }
+      const message = answer.message!;
+      const syntax = /^near ".*": syntax error$/s.test(message) || message === "incomplete input";
+      if (
+        syntax ? !(verdict.message === message || verdict.message.startsWith("Expected ")) : verdict.message !== message
+      ) {
+        differences.push(
+          `the engine says ${JSON.stringify(message)}, the parser ${JSON.stringify(verdict)}: ${label(row)}`,
+        );
+        continue;
+      }
+      if (row.offset !== undefined || answer.offset === -1) continue;
+      if (verdict.offset !== answer.offset) {
+        differences.push(`the engine fails at byte ${answer.offset}, the parser at ${verdict.offset}: ${label(row)}`);
+      }
+    }
+    expect(differences).toEqual([]);
   });
 });
