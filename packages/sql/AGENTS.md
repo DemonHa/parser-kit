@@ -123,6 +123,60 @@ internals and grammar-authoring gotchas.
   until its row is added. The MySQL parity and family goldens sit with
   PostgreSQL's (`test/parity.mysql.*.golden.json`,
   `test/stringify.mysql.*.golden.sql`).
+- `src/sqlite/` — the SQLite dialect, unexported until it ships, built slice
+  by slice from the signed-off "SQLite dialect plan", the maintainers'
+  published page (https://claude.ai/artifact/GzCSTy3ZQA7gLYn7waPpZn, shared by
+  them; §5.1 has a card per PR). What a later slice needs from it is repeated
+  here or in the code. SQLite 3.55 is the target, and what 3.39 accepts parses
+  too (the union rule: a form either engine accepts parses). So far: the
+  lexer.
+  - `lexer.ts` follows `tokenize.c`, checked against the engine: `"…"`,
+    `` `…` `` and `[…]` names (`qident`; `[…]` ends at the first `]`),
+    `'…'` strings with `''` only, `x'…'` blobs, numbers with `_` separators
+    (each between two digits), `?`/`?NNN` and `:` `@` `#` `$` parameters
+    with TCL suffixes (`$a::b(c)`), `--` and non-nesting `/* */` comments
+    (an unterminated one runs to the end; `/*` as the last two characters is
+    `/` and `*`). It has no context. Every error is SQLite's
+    `unrecognized token: "<text>"`, spanning the bad token, which starts
+    where `sqlite3_error_offset` points, and quoting the engine's text. A
+    misplaced digit separator (`1_`, `1._5`) is no lexing error: SQLite
+    reports it from the grammar, with offset -1, so the lexer hands the
+    number out and `separatorError(text)` gives SQLite's
+    message (quoting its half-dequoted copy: `1_2_` is `122_`). Things the
+    engine showed that the plan's §2 didn't say: `#a` is a parameter (a lone
+    `#` is the error); `\v` is whitespace only inside a run another whitespace
+    character starts (`spaceReader`); a hex number running into name
+    characters (`0x1g`, `0x1_`) is one error on 3.55 but a number and an alias
+    on 3.39, so the lexer takes 3.39's split (not before a `$`, which 3.39
+    reads as a parameter and refuses too) (rows for L2: `only: "3.39"`); NUL
+    is refused anywhere (the C API ends a statement there; a JS string has
+    none). The parse stream folds unquoted names' ASCII letters;
+    `rawName(token)` gives them back (`mapped`/`fold`/`rawName` copy MySQL's
+    while `src/shared/` is locked). `quoted.ts`'s reader isn't used: SQLite
+    stops at a NUL, and `[…]` has no doubling.
+  - For the grammar (L3 on): call `separatorError` when a number term is
+    reduced, which SQLite does after reading one more token (so `select 1_ !`
+    reports the `!`, and `select 1_ + 'a` the `1_`). `#1` lexes as a
+    parameter, which `parse.y` refuses outside nested parses as `near "#1":
+    syntax error`; `?NNN` lexes whatever its digits, and `?0` and `?32767` up
+    are the grammar's `variable number must be between ?1 and ?32766`; a
+    reserved word is refused after a dot too (`t.order` is a syntax error,
+    unlike MySQL); a `.` before a digit is a number's even after a name (`t.1`
+    is `t` and `.1`). `tokens.ts` holds the token predicates and `nameText`;
+    the parse-context helpers come with the grammar.
+  - `keywords.ts`: the 147 keywords, the 58 refused as a column name and the
+    seven `JOIN_KW` words, hand-checked on both engines until L2 generates
+    them (`engine-lists.golden.json`).
+
+  `test/sqlite/` holds its tests: `lexer.test.ts` (each case marked `//
+  probed` was prepared on both engines), `lexer-cases.ts` (whole statements,
+  each valid up to its bad token), `lexer-reference.test.ts` (the lexer on the
+  published core 0.3.1), `keywords.test.ts`, `tokens.test.ts`, and
+  `lexer-engine.test.ts`, which holds the lexer to SQLite 3.55
+  (`@sqlite.org/sqlite-wasm`, a devDependency loaded lazily) when
+  `SQLITE_ENGINE=1`: the engine refuses a case's token exactly when the lexer
+  does, with the same message and offset (UTF-8 bytes). It is temporary: L2's
+  oracle replaces it and deletes it.
 - `src/sqlserver/` — the SQL Server dialect (2022, plus what 2019 accepts),
   unexported until it ships: only the lexer so far.
   - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
@@ -239,9 +293,9 @@ internals and grammar-authoring gotchas.
 
 Only `build/`, `src/` and the changelog are published (`files` in `package.json`), plus the files npm always adds; CI's Package
 job (`../../scripts/verify-packages.sh`) fails if tests, benches, goldens or
-fixtures reach the tarball. `src/mysql` and `build/*/mysql` are left out of
-`files` until the MySQL dialect ships, and so are `src/sqlserver` and
-`build/*/sqlserver` until SQL Server ships; the same job fails if any of them
+fixtures reach the tarball. Each unshipped dialect's `src/<dialect>` and
+`build/*/<dialect>` (MySQL's, SQLite's and SQL Server's so far) are left out
+of `files` until that dialect ships, and the same job fails if any of them
 reaches the tarball (one list of unshipped dialects there).
 
 ## Rules

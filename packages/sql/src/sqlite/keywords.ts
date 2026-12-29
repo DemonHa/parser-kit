@@ -1,0 +1,42 @@
+// SQLite's keywords, hand-checked until L2 generates them from the engines
+// (`engine-lists.golden.json` and `scripts/sqlite-keywords.mjs` replace this
+// file's lists then). Probed on 2026-12-29 against SQLite 3.55.0 (the official
+// WASM build) and 3.39.3 (sql.js 1.8.0): the two agree on every list here.
+// Nothing reads these yet but tests; the grammar (L3 on) will.
+
+const words = (text: string): readonly string[] => text.trim().split(/\s+/);
+
+/** The 147 words `sqlite3_keyword_name` lists on SQLite 3.55.0, upper case. */
+export const KEYWORDS: readonly string[] = words(`
+  ABORT ACTION ADD AFTER ALL ALTER ALWAYS ANALYZE AND AS ASC ATTACH AUTOINCREMENT BEFORE BEGIN BETWEEN BY
+  CASCADE CASE CAST CHECK COLLATE COLUMN COMMIT CONFLICT CONSTRAINT CREATE CROSS CURRENT CURRENT_DATE
+  CURRENT_TIME CURRENT_TIMESTAMP DATABASE DEFAULT DEFERRABLE DEFERRED DELETE DESC DETACH DISTINCT DO DROP
+  EACH ELSE END ESCAPE EXCEPT EXCLUDE EXCLUSIVE EXISTS EXPLAIN FAIL FILTER FIRST FOLLOWING FOR FOREIGN FROM
+  FULL GENERATED GLOB GROUP GROUPS HAVING IF IGNORE IMMEDIATE IN INDEX INDEXED INITIALLY INNER INSERT
+  INSTEAD INTERSECT INTO IS ISNULL JOIN KEY LAST LEFT LIKE LIMIT MATCH MATERIALIZED NATURAL NO NOT NOTHING
+  NOTNULL NULL NULLS OF OFFSET ON OR ORDER OTHERS OUTER OVER PARTITION PLAN PRAGMA PRECEDING PRIMARY QUERY
+  RAISE RANGE RECURSIVE REFERENCES REGEXP REINDEX RELEASE RENAME REPLACE RESTRICT RETURNING RIGHT ROLLBACK
+  ROW ROWS SAVEPOINT SELECT SET TABLE TEMP TEMPORARY THEN TIES TO TRANSACTION TRIGGER UNBOUNDED UNION
+  UNIQUE UPDATE USING VACUUM VALUES VIEW VIRTUAL WHEN WHERE WINDOW WITH WITHOUT
+`);
+
+/**
+ * The 58 keywords both engines refuse as a column name (`create table z(<word> int)`
+ * is a syntax error). The other 89 fall back to a name through `parse.y`'s
+ * `%fallback ID`, though not in every position (see `JOIN_KW`).
+ */
+export const NOT_COLUMN_NAMES: ReadonlySet<string> = new Set(
+  words(`
+    ADD ALL ALTER AND AS AUTOINCREMENT BETWEEN CASE CHECK COLLATE COMMIT CONSTRAINT CREATE DEFAULT DEFERRABLE
+    DELETE DISTINCT DROP ELSE ESCAPE EXCEPT EXISTS FOREIGN FROM GROUP HAVING IN INDEX INSERT INTERSECT INTO IS
+    ISNULL JOIN LIMIT NOT NOTHING NOTNULL NULL ON OR ORDER PRIMARY REFERENCES RETURNING SELECT SET TABLE THEN TO
+    TRANSACTION UNION UNIQUE UPDATE USING VALUES WHEN WHERE
+  `),
+);
+
+/**
+ * `parse.y`'s JOIN_KW words: names as a column (probed), but a bare alias after
+ * a table is read as a join (`from t left` is incomplete), so they alias only
+ * with AS.
+ */
+export const JOIN_KW: ReadonlySet<string> = new Set(words("CROSS FULL INNER LEFT NATURAL OUTER RIGHT"));
