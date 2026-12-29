@@ -470,7 +470,8 @@ internals and grammar-authoring gotchas.
     nesting levels (3.55: `Recursion limit` at 2,500), and raises the trigger
     qualified-name check and ADD COLUMN's table lookup earlier.
 - `src/sqlserver/` — the SQL Server dialect (2022, plus what 2019 accepts),
-  unexported until it ships: only the lexer so far.
+  unexported until it ships: the lexer, and the expression grammar and
+  printer under a list-only SELECT so far.
   - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
     (ON: `"x"` is a name; OFF: a string), following what SQL Server 2019 and
     2022 answer (the oracle below, and the dialect plan's spike for what
@@ -496,7 +497,93 @@ internals and grammar-authoring gotchas.
     treats `comment` as trivia: the `GO` reader checks that no token, comment
     included, ends on its row before it) with only spaces or tabs and a `--` comment after it. sqlcmd's own
     rules (its client errors, and its non-nesting comment scan for `GO`) are
-    the script splitter's, not the lexer's.
+    the script splitter's, not the lexer's. A lone `!` is an operator token
+    (the grammar joins it to a following `=`, `<` or `>`: the servers accept
+    `1 ! = 2`, blanks or comments between).
+  - `grammar.ts`: `createSqlserverGrammar(modes)` builds the grammar for one
+    QUOTED_IDENTIFIER setting (memoised): the `expression` (a scalar) and
+    `condition` (a search condition) roots, the `statement` (one statement,
+    an optional `;`) and `statements` roots, and the `Expr`, `DataType`,
+    `SelectItem` and `Stmt` types. T-SQL has no boolean values, so scalars
+    and conditions are two grammars over one ladder, measured on both servers
+    by evaluation (the file's header lists it; `print/levels.ts` repeats it):
+    a prefix `+` or `-` reads its operand at the `*` level wherever it
+    stands, `AT TIME ZONE` is an infix on the additive level, `COLLATE` the
+    tightest postfix (once), and comparisons and predicates don't chain, even
+    parenthesised. Each node is a scalar or a condition by kind
+    (`isCondition`), and the parse refuses one where the other belongs, at
+    the operand or at the operator that follows it. The servers' 4145 (a
+    value where a condition belongs) is a check the parser makes. A
+    parenthesised group holds either. Comparison
+    operators written in two pieces (`> =`, `! <`) are joined, as on the
+    servers. A quoted one-part name is never a call (the servers read
+    `[COUNT](*)` as no call), `*` stands only in a select list and in COUNT,
+    COUNT_BIG, CHECKSUM and BINARY_CHECKSUM, and of the reserved words only
+    COALESCE, NULLIF, LEFT and RIGHT (and CAST and CONVERT, forms of their
+    own) are called. The statements need no `;` between them: a statement
+    ends where the next one's first word stands (`STATEMENT_START`, `SELECT`
+    so far; a slice that adds a statement adds its word), so no alias may be
+    such a word, and `diagnose` recovers at `;` and at that word (the roots'
+    own loop, since core's `repeat` would skip a sync point it stops on). T3
+    reads SELECT with its select list only; T5 adds the other clauses as
+    optional fields of the same node. Subqueries croak "subqueries are not
+    supported yet" where they start (T5).
+  - The rest of the expressions (T3b), each as both servers read it:
+    - **Windows:** OVER follows a one-part call that isn't reserved (star
+      calls too), a qualified call (a user-defined aggregate: no ORDER BY,
+      so no frame) and NEXT VALUE FOR; `OVER w` and `OVER (w …)` name a
+      window (2022), and in parentheses `partition` before BY and `rows` /
+      `range` before a bound start clauses, not names. A frame needs ORDER
+      BY or a window name (the servers' 10756 after PARTITION BY alone is a
+      check the parser makes); its offset is an unsigned integer token up to
+      2147483647. WITHIN GROUP follows a one-part call without `*`,
+      DISTINCT or ALL; IGNORE / RESPECT NULLS (2022) follow a one-part call
+      or its WITHIN GROUP and need OVER after them. `within`, `ignore` and
+      `respect` stay aliases where their clause doesn't follow.
+    - **JSON_OBJECT / JSON_ARRAY** (2022): `key: value` pairs, `NULL | ABSENT
+      ON NULL` after the last item with no comma. A key of more than one
+      token whose last token is a bare word touching its `:` is refused (the
+      servers lex `word:` as a label); the printer spaces every key that
+      isn't a literal (`key : value`).
+    - **ODBC escapes:** `{d | t | ts | guid 'value'}` and `{fn call}`, the
+      call one bare word: any non-reserved name with scalar arguments
+      (EXTRACT with its unit list), or one of the reserved words the servers
+      take there (`ODBC_RESERVED`, and CONVERT with an ODBC type word).
+      Another escape word is refused (155 on the servers); `{oj}` is FROM's.
+    - **CONTAINS / FREETEXT:** a condition-kind primary: columns (a name, a
+      `$` pseudocolumn, `*`, `t.*`, a parenthesised list, or PROPERTY), the
+      search a string or a lone variable, and `LANGUAGE` an integer, a
+      string, a binary or a lone variable. An undeclared variable's 137 hides
+      syntax errors after it, so oracle rows declare their variables.
+    - **Members, methods and statics:** every primary but a bare name (whose
+      dots `dottedParts` reads) and a bare `$` pseudocolumn takes `.member`
+      and `.method(args)`, parenthesised ones included (`(a).x`); `::` follows
+      only a name of one or two parts (empty parts count), once. The printer
+      parenthesises a member's object that is a name, a number, money, a `$`
+      pseudocolumn, NEXT VALUE FOR, or below the primary level (`(1).x`,
+      `($1).x`: the lexer reads `1.` and `$1.` as numbers).
+    - **TRIM's side word** is the side only where a FROM follows at TRIM's
+      depth and no `::`, dotted call or dotted `$` word follows it
+      (`TRIM(leading.x FROM y)` is the side with `.x`, as 2022 reads it;
+      `TRIM(leading.x)`, `TRIM(leading.f(1) FROM y)`, `TRIM(leading::x FROM
+      y)` and `TRIM(leading.$IDENTITY FROM y)` are 2019's column, call,
+      static and qualified `$` pseudocolumn). The printer brackets the first
+      part of a leading name, qualified call, static type, `$` pseudocolumn
+      qualifier or `$PARTITION` database spelled as a side word, parenthesises
+      a one-part call so spelled, and parenthesises a side's characters that
+      start with an empty-qualified `$` word (`TRIM(LEADING (.x.$IDENTITY)
+      FROM y)`).
+  - `print/`: `createSqlserverPrinter()`, one printer for every mode (`expr`,
+    `stmt` and `statements`, which ends every statement with `;` unless
+    `semicolons: "between"`). It brackets a name part only where the bare
+    spelling would read otherwise (a reserved word, not a regular
+    identifier, `next`), never writes `"…"` (a string under QUOTED_IDENTIFIER
+    OFF), prints an empty name part as nothing between dots, and writes a
+    line continuation after a backslash that comes before a line break, so
+    the value keeps both. `levels.ts` holds the ladder the printer
+    parenthesises by, and `endsInSignPrefix`: a left operand of `*`, `/` or
+    `%` whose rightmost path ends in a prefix `+` or `-` is parenthesised,
+    since that prefix would read the operator after it.
   - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
     that changes parsing) to the lexer flags; `tokens.ts` holds the currency
     symbols, operators and `$` words; `server-lists.ts` the reserved words
@@ -506,13 +593,36 @@ internals and grammar-authoring gotchas.
 
   `test/sqlserver/` holds its tests: `lexer.test.ts`, `lexer-cases.ts` and
   `lexer-reference.test.ts` (the lexer on the published core 0.3.1, for each
-  setting, with and without `GO` lines); and the server oracle.
-  `oracle-corpus.ts` lists whole batches the parser doesn't read yet (`sql`
-  rows: the sentinels, and `lexer-rows.ts`'s lexer rows), each with what this
-  package's reading of T-SQL says SQL Server 2022 answers (`v2019` where 2019
-  differs; one status, or one per mode), the error numbers where they tell
-  readings apart, and the lexer's reading under each mode the row runs in
-  (`DEFAULT`, `QUOTED_IDENTIFIER_OFF`, asked in the listed order).
+  setting, with and without `GO` lines); `expression.test.ts` (trees, spans,
+  messages, the roots and recovery); `expression-print.test.ts` (P1, P2 and
+  P4 through `harness/`, each corpus list through its root, and P3, the
+  family golden `../stringify.sqlserver.expr.golden.sql`, which pins at
+  least one case per kind) with `expression-corpus.ts`; `parity.test.ts`
+  with `parity-corpus.ts`, an aggregator later slices add their corpora to
+  (`../parity.sqlserver.{ast,diagnostics}.golden.json`; regenerate with that
+  file alone); `property.test.ts` (R1, with `arbitraries.ts`); and
+  `cross-mode.test.ts` (a tree printed once reads the same under both
+  QUOTED_IDENTIFIER settings). `../sqlserver-adapter.ts` gives the runners
+  an expression, a condition and a statements adapter per mode. And the
+  server oracle.
+  `oracle-corpus.ts` lists the rows. `sql` rows are whole batches the parser
+  doesn't read yet (the sentinels, and `lexer-rows.ts`'s lexer rows), each
+  with what this package's reading of T-SQL says SQL Server 2022 answers
+  (`v2019` where 2019 differs; one status, or one per mode), the error
+  numbers where they tell readings apart, and the lexer's reading under each
+  mode the row runs in (`DEFAULT`, `QUOTED_IDENTIFIER_OFF`, asked in the
+  listed order). `expression-rows.ts` holds parsed rows: `expr` (sent as
+  `SELECT <expr> AS v`), `cond` (sent as `SELECT CASE WHEN <cond> THEN 1 ELSE
+  0 END AS v`) and `stmt` (sent as written), with `declare` for the
+  variables PARSEONLY needs declared. Their `expect` is what the parser does,
+  held to the servers by the union rule (`acceptance.test.ts`'s
+  `unionProblems`): it parses when either server accepted, refuses when both
+  rejected, and otherwise (an `invalid` answer, none accepted) parses unless
+  `parserCheck` says it makes the check; `only` names the one server whose
+  grammar takes the text, `errors` / `errors2019` pin the numbers of a
+  server that didn't accept, and `strict` / `lax` are the escapes, one per
+  direction (`lax` never on `stmt` rows). A row with an `invalid` answer
+  names the check in its note (`check: …`, after an optional `<area>: `).
   `oracle.test.ts` sends each to SQL Server 2022 and 2019 as one batch under
   `SET PARSEONLY ON` (`pnpm oracle:sqlserver`; the client is `tedious`, in
   `oracle-session.ts`, which fails a request that ends without a server error) and
@@ -525,11 +635,30 @@ internals and grammar-authoring gotchas.
   `acceptance.test.ts` holds the rows to them without a server (a row with
   no golden entry fails, naming `pnpm oracle:sqlserver`), and
   `oracle-runner.test.ts` holds `scripts/sqlserver-oracle.mjs`'s regenerate
-  check and its licence gate (`SQLSERVER_ORACLE_ACCEPT_EULA=1`). A test
-  marked `// oracle: <note>` is confirmed by the row with that note; `// T0b:
-  <fact>` marks what the plan's spike answered where no row can confirm it
-  yet (a value PARSEONLY can't show, sqlcmd's GO rules); `// server-check`
-  marks a form stated without a server answer.
+  check and its licence gate (`SQLSERVER_ORACLE_ACCEPT_EULA=1`). The
+  oracle's evaluation test checks the printer against the servers on two
+  more sessions per server, with PARSEONLY off (one runs and describes, one
+  is under SET SHOWPLAN_XML ON): every accepted `expr`, `cond` and `stmt` row
+  that binds only `a`, `b`, `c`, `s`, `d` (a derived table binds them) and
+  calls nothing volatile (ODBC's NOW, CURDATE, CURTIME and CURRENT_* calls and `{t …}`
+  included; full-text predicates and named windows aren't evaluated), the
+  round-trip sources and generated expressions
+  give the same value as their printed form (serialised on the server with
+  FOR JSON, which keeps decimals, offsets and binary exactly; the client
+  would not), the same type (`sys.dm_exec_describe_first_result_set`) and the
+  same QueryHash, under each mode; a `stmt` row compares its columns' names
+  and each column's value. A row's `value` (or `{ error }`) and `columns` pin
+  the source's own answer on both servers: those rows are the precedence
+  probe, and settle the values PARSEONLY can't show (line continuations,
+  signed money, `0x` padding). Forms only 2022 reads are evaluated on 2022
+  alone. Every round-trip source and its printed form also get the same
+  PARSEONLY answer. A source is asked, and evaluated, only of the servers
+  that read it as its tree does: 2022-only forms (`only2022`) of 2022, and
+  2019's readings of a bare TRIM side word as a column, a call or a static
+  type (`only2019`) of 2019. A test marked `// oracle: <note>`
+  is confirmed by the row with that note; `// T0b: <fact>` marks what the plan's spike answered where no row
+  can confirm it yet (sqlcmd's GO rules); `// server-check` marks a form
+  stated without a server answer.
 - `src/postgres/` — the PostgreSQL dialect: `lexer.ts` (tokens, folding,
   strings, psql script lexers), `grammar.ts` (AST types, reserved words, the
   Pratt table, one rule per statement, the two root grammars), `ast.ts` (the

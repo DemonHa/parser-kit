@@ -257,14 +257,18 @@ describe("strings", () => {
 
 describe("line continuations", () => {
   it("drop a backslash and LF or CRLF inside '…', N'…' and […]", () => {
-    // T0b: a line continuation is removed inside '…', N'…' and […] (the value, which PARSEONLY can't show)
+    // oracle: literals: a line continuation inside a string is removed
+    // oracle: literals: a CRLF line continuation inside a string is removed
+    // oracle: literals: a line continuation inside an N string is removed
+    // oracle: literals: a line continuation inside a bracketed name is removed
     expect(lex("'ab\\\ncd' N'ab\\\r\ncd' [ab\\\ncd]")).toEqual(["string abcd", "nstring abcd", "qident abcd"]);
     // A backslash elsewhere stays, and so does one before another backslash.
     expect(lex("'a\\b' 'a\\\\\nb' 'a\\\rb'")).toEqual(["string a\\b", "string a\\b", "string a\\\rb"]);
   });
 
   it('drop them inside "…" too, in both modes', () => {
-    // server-check: the value, which PARSEONLY can't show (T3's evaluation can)
+    // oracle: literals: a line continuation inside a double-quoted name (ON) is removed
+    // oracle: literals: a line continuation inside a double-quoted string (QUOTED_IDENTIFIER OFF) is removed
     expect(lex('"ab\\\ncd"')).toEqual(["qident abcd"]);
     expect(lex('"ab\\\ncd"', OFF)).toEqual(["string abcd"]);
   });
@@ -312,6 +316,7 @@ describe("numbers", () => {
     // oracle: numbers: a `--` after the sign is a comment
     expect(lex("1e+--)")).toEqual(["number 1e+", "comment )"]);
     // oracle: numbers: a letter after `e` doesn't end the float early
+    // oracle: literals: 1ex is the float 1e and the alias x
     expect(lex("1else 1ex")).toEqual(["number 1e", "ident lse", "number 1e", "ident x"]);
   });
 
@@ -329,6 +334,7 @@ describe("numbers", () => {
 describe("binary literals", () => {
   it("read `0x` and any hex digits, none included", () => {
     // oracle: binary: `0x` alone and odd digit counts
+    // oracle: literals: an odd hex digit count pads a leading 0
     expect(lex("0x 0x1 0x1F 0xabc")).toEqual(["binary ", "binary 1", "binary 1F", "binary abc"]);
     // oracle: binary: an uppercase X
     expect(lex("0X1F")).toEqual(["binary 1F"]);
@@ -344,7 +350,9 @@ describe("binary literals", () => {
 describe("money", () => {
   it("reads a currency symbol, spaces, a sign and digits", () => {
     // oracle: money: a space between the symbol and the digits
-    // T0b: `$-5`, `$ -5` and `$+5` are signed (the value, which PARSEONLY can't show)
+    // oracle: literals: money with a sign after the symbol
+    // oracle: literals: money with a blank before its sign
+    // oracle: literals: money with a plus sign
     expect(lex("$1.50 $ 5 $-5 $ -5 $+5 $.5 $5.")).toEqual([
       "money $1.50",
       "money $5",
@@ -488,9 +496,15 @@ describe("operators and punctuation", () => {
     expect(lex("geography::Point")).toEqual(["ident geography", "op ::", "ident Point"]);
   });
 
-  it("don't read `?` or a lone `!`", () => {
+  it("don't read `?`", () => {
     croaks("?", 'Unexpected character "?"');
-    croaks("!a", 'Unexpected character "!"');
+  });
+
+  it("read a lone `!`, which the grammar joins to a following `=`, `<` or `>`", () => {
+    // oracle: operators: `! =` with a blank between is a comparison
+    expect(lex("1 ! = 2")).toEqual(["number 1", "op !", "op =", "number 2"]);
+    expect(lex("!/**/<")).toEqual(["op !", "comment ", "op <"]);
+    expect(lex("!a")).toEqual(["op !", "ident a"]);
   });
 
   it("read punctuation", () => {

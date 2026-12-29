@@ -1,0 +1,2043 @@
+[
+  {
+    "source": "1 = 1",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:2)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1 = 1)",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:1)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "NOT 1",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"not\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "a IN (1)",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:2)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 +",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:3)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "'a' COLLATE x COLLATE y",
+    "errors": [
+      {
+        "message": "COLLATE doesn't follow COLLATE (parenthesise the first) (1:14)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "'a' COLLATE [x]",
+    "errors": [
+      {
+        "message": "Expected a collation name but found \"x\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "'a' COLLATE 'x'",
+    "errors": [
+      {
+        "message": "Expected a collation name but found \"x\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "ABS(*)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"*\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "COUNT(t.*)",
+    "errors": [
+      {
+        "message": "`qualifier.*` stands only in a select list or COUNT(*) (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "COUNT(DISTINCT *)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"*\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "[f](1)",
+    "errors": [
+      {
+        "message": "A quoted one-part name can't be called (only a bare one or a qualified one) (1:3)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "\"f\"(1)",
+    "errors": [
+      {
+        "message": "A quoted one-part name can't be called (only a bare one or a qualified one) (1:3)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "a..f(1)",
+    "errors": [
+      {
+        "message": "A called name has no empty parts (1:4)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "COALESCE(1)",
+    "errors": [
+      {
+        "message": "COALESCE takes at least 2 arguments (1:0)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "NULLIF(1, 2, 3)",
+    "errors": [
+      {
+        "message": "NULLIF takes 2 arguments (1:0)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CURRENT_TIMESTAMP()",
+    "errors": [
+      {
+        "message": "CURRENT_TIMESTAMP takes no parentheses (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CURRENT_DATE",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"current_date\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "USER(1)",
+    "errors": [
+      {
+        "message": "USER takes no parentheses (1:4)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "$foo",
+    "errors": [
+      {
+        "message": "Unknown $ word $foo (1:0)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "$PARTITION.pf",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "a.b.$PARTITION.pf(1)",
+    "errors": [
+      {
+        "message": "$PARTITION takes at most a database name before it (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS int(1, 2, 3))",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \",\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS varchar(-1))",
+    "errors": [
+      {
+        "message": "Expected a whole number but found \"-\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS varchar(1.5))",
+    "errors": [
+      {
+        "message": "Expected a whole number but found \"1.5\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS a.b.c)",
+    "errors": [
+      {
+        "message": "A type name has at most 2 parts (1:10)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS char(max))",
+    "errors": [
+      {
+        "message": "CHAR takes no MAX length (1:15)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS xml(content))",
+    "errors": [
+      {
+        "message": "Expected an xml schema collection name but found \")\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS double)",
+    "errors": [
+      {
+        "message": "Expected a type name but found \"double\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CAST(1 AS table)",
+    "errors": [
+      {
+        "message": "Expected a type name but found \"table\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CONVERT(int)",
+    "errors": [
+      {
+        "message": "Expected \",\" but found \")\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CONVERT(int, 1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \",\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CASE END",
+    "errors": [
+      {
+        "message": "Expected WHEN but found \"end\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CASE 1 ELSE 2 END",
+    "errors": [
+      {
+        "message": "Expected WHEN but found \"else\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CASE 1 WHEN 1 = 1 THEN 1 END",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CASE WHEN 1 THEN 1 END",
+    "errors": [
+      {
+        "message": "a value isn't a condition here (SQL Server has no boolean values) (1:10)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "IIF(1, 1, 0)",
+    "errors": [
+      {
+        "message": "a value isn't a condition here (SQL Server has no boolean values) (1:4)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "NEXT VALUE FOR a.b.c.d",
+    "errors": [
+      {
+        "message": "A sequence name has at most 3 parts (1:15)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "TRIM(FROM 'a')",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"from\" (1:5)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 ! 2",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:2)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "FIRST_VALUE(a) IGNORE NULLS",
+    "errors": [
+      {
+        "message": "Expected OVER but found end of input (1:27)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "SUM(a) OVER (ROWS UNBOUNDED PRECEDING)",
+    "errors": [
+      {
+        "message": "A window frame needs ORDER BY (1:13)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "SUM(a) OVER (PARTITION BY a ROWS UNBOUNDED PRECEDING)",
+    "errors": [
+      {
+        "message": "A window frame needs ORDER BY (1:28)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "SUM(a) OVER (ORDER BY a ROWS 2147483648 PRECEDING)",
+    "errors": [
+      {
+        "message": "Expected UNBOUNDED, CURRENT ROW or an unsigned integer but found \"2147483648\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "SUM(a) OVER (ORDER BY a ROWS UNBOUNDED FOLLOWING)",
+    "errors": [
+      {
+        "message": "A frame can't start UNBOUNDED FOLLOWING (1:48)",
+        "end": {
+          "row": 1,
+          "col": 49
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "SUM(a) OVER (ORDER BY a ROWS BETWEEN CURRENT ROW AND UNBOUNDED PRECEDING)",
+    "errors": [
+      {
+        "message": "A frame can't end UNBOUNDED PRECEDING (1:72)",
+        "end": {
+          "row": 1,
+          "col": 73
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "SUM(a) OVER (w)",
+    "errors": [
+      {
+        "message": "Expected PARTITION BY, ORDER BY, ROWS or RANGE but found \")\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "dbo.f(a) OVER (ORDER BY a)",
+    "errors": [
+      {
+        "message": "A qualified call's window takes no ORDER BY (1:15)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "LEFT('a', 1) OVER ()",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"over\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "TRIM(s) OVER ()",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"over\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "COUNT(*) WITHIN GROUP (ORDER BY a)",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"within\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "STRING_AGG(DISTINCT s, ',') WITHIN GROUP (ORDER BY s)",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"within\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "JSON_OBJECT('a', 1)",
+    "errors": [
+      {
+        "message": "Expected \":\" but found \",\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "JSON_OBJECT(a.b:1)",
+    "errors": [
+      {
+        "message": "A key that ends in a bare word needs a blank before `:` (SQL Server reads `word:` as a label) (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "JSON_OBJECT('a': 1, NULL ON NULL)",
+    "errors": [
+      {
+        "message": "Expected \":\" but found \"on\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "JSON_ARRAY(1) OVER ()",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \"over\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "{fn CURRENT_DATE}",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found \"}\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "{fn TRUNCATE(1)}",
+    "errors": [
+      {
+        "message": "{fn TRUNCATE} takes 2 arguments (1:4)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "{fn CURRENT_TIMESTAMP(1, 2)}",
+    "errors": [
+      {
+        "message": "{fn CURRENT_TIMESTAMP} takes at most 1 argument (1:4)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "{fn EXTRACT(WEEK FROM d)}",
+    "errors": [
+      {
+        "message": "Expected YEAR, MONTH, DAY, HOUR, MINUTE or SECOND but found \"week\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "{fn UCASE('a') + 'b'}",
+    "errors": [
+      {
+        "message": "Expected \"}\" but found \"+\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "{x '1'}",
+    "errors": [
+      {
+        "message": "Unknown ODBC escape x (1:1)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "{oj 1}",
+    "errors": [
+      {
+        "message": "Unknown ODBC escape oj (1:1)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "{d 1}",
+    "errors": [
+      {
+        "message": "Expected a string but found \"1\" (1:3)",
+        "end": {
+          "row": 1,
+          "col": 4
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "a.b.c::z(1)",
+    "errors": [
+      {
+        "message": "A type name before `::` has at most 2 parts (1:0)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "x::y::z",
+    "errors": [
+      {
+        "message": "`::` follows only a type name of one or two parts (1:4)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1)::x",
+    "errors": [
+      {
+        "message": "`::` follows only a type name of one or two parts (1:3)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "$IDENTITY.x",
+    "errors": [
+      {
+        "message": "Expected the end of the expression but found \".\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1 = 1).x",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:1)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1).select",
+    "errors": [
+      {
+        "message": "Expected a member name but found \"select\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CONTAINS(a, 'x')",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:0)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(SELECT 1)",
+    "errors": [
+      {
+        "message": "subqueries are not supported yet (1:1)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "EXISTS (SELECT 1)",
+    "errors": [
+      {
+        "message": "subqueries are not supported yet (1:0)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1",
+    "errors": [
+      {
+        "message": "a value isn't a condition here (SQL Server has no boolean values) (1:0)",
+        "end": {
+          "row": 1,
+          "col": 1
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1)",
+    "errors": [
+      {
+        "message": "a value isn't a condition here (SQL Server has no boolean values) (1:1)",
+        "end": {
+          "row": 1,
+          "col": 2
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 < 2 = 1",
+    "errors": [
+      {
+        "message": "comparisons and predicates don't chain (parenthesise one and compare its value) (1:6)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1 < 2) = 1",
+    "errors": [
+      {
+        "message": "comparisons and predicates don't chain (parenthesise one and compare its value) (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "(1 BETWEEN 0 AND 2) = 1",
+    "errors": [
+      {
+        "message": "comparisons and predicates don't chain (parenthesise one and compare its value) (1:20)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IS NULL IS NULL",
+    "errors": [
+      {
+        "message": "comparisons and predicates don't chain (parenthesise one and compare its value) (1:10)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IN (1) IN (1)",
+    "errors": [
+      {
+        "message": "comparisons and predicates don't chain (parenthesise one and compare its value) (1:9)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 LIKE 1 LIKE 1",
+    "errors": [
+      {
+        "message": "comparisons and predicates don't chain (parenthesise one and compare its value) (1:9)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 BETWEEN 0 AND 2 BETWEEN 0 AND 1",
+    "errors": [
+      {
+        "message": "comparisons and predicates don't chain (parenthesise one and compare its value) (1:18)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 = NOT 1",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"not\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 NOT = 1",
+    "errors": [
+      {
+        "message": "a value isn't a condition here (SQL Server has no boolean values) (1:0)",
+        "end": {
+          "row": 1,
+          "col": 1
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 < < 2",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"<\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 > > 2",
+    "errors": [
+      {
+        "message": "Expected an expression but found \">\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 > < 2",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"<\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 = = 2",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"=\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 <>= 2",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"=\" (1:4)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IN ()",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:6)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 IN (1,)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "1 AND 1 = 1",
+    "errors": [
+      {
+        "message": "a value isn't a condition here (SQL Server has no boolean values) (1:0)",
+        "end": {
+          "row": 1,
+          "col": 1
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "a IN (SELECT 1)",
+    "errors": [
+      {
+        "message": "subqueries are not supported yet (1:6)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "a = ANY (SELECT 1)",
+    "errors": [
+      {
+        "message": "subqueries are not supported yet (1:4)",
+        "end": {
+          "row": 1,
+          "col": 7
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CONTAINS(a, 'x' + 'y')",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"+\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CONTAINS(a, @s + 'x')",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"+\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CONTAINS((a, *), 'x')",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"*\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CONTAINS(PROPERTY(a), 'x')",
+    "errors": [
+      {
+        "message": "Expected \",\" but found \")\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CONTAINS(a, 'x') = 1",
+    "errors": [
+      {
+        "message": "comparisons and predicates don't chain (parenthesise one and compare its value) (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "CONTAINS(a, 'x') + 1 = 2",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "SELECT 1 < 2",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT NOT 1",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"not\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a IN (1)",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:9)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT x = 1 = 1",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT x.y = 1",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT x = y = 1",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 1",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"1\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 AS select",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"select\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      },
+      {
+        "message": "Expected an expression but found end of input (1:18)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 AS",
+    "errors": [
+      {
+        "message": "Expected an alias but found end of input (1:11)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 x y",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"y\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 AS @x",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"@x\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 @x",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"@x\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT x += 1",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"+=\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 AS x = 2",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"=\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a.b.c.d.*",
+    "errors": [
+      {
+        "message": "A star's qualifier has at most 3 parts (1:7)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT SELECT 1",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"select\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 7
+          },
+          "end": {
+            "row": 1,
+            "col": 15
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1, SELECT 2",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"select\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 17
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 10
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 + SELECT 2; SELECT 3",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"select\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 18
+                },
+                "end": {
+                  "row": 1,
+                  "col": 19
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 11
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "3",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 29
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 28
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 21
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT (1 SELECT 2",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"select\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 17
+              },
+              "end": {
+                "row": 1,
+                "col": 18
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 10
+          },
+          "end": {
+            "row": 1,
+            "col": 18
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 = 1 SELECT 2",
+    "errors": [
+      {
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 20
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 20
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 13
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1; garbage; SELECT 2",
+    "errors": [
+      {
+        "message": "Expected a statement but found \"garbage\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 26
+                },
+                "end": {
+                  "row": 1,
+                  "col": 27
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 26
+              },
+              "end": {
+                "row": 1,
+                "col": 27
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 19
+          },
+          "end": {
+            "row": 1,
+            "col": 27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 x y SELECT 2",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"y\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 20
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 20
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 13
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT (SELECT 1) SELECT 2",
+    "errors": [
+      {
+        "message": "subqueries are not supported yet (1:8)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      },
+      {
+        "message": "Expected \";\" or the next statement but found \")\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 25
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 25
+              },
+              "end": {
+                "row": 1,
+                "col": 26
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 18
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  }
+]
