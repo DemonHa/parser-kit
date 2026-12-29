@@ -60,6 +60,7 @@ const KINDS: Record<Exclude<ExprKind, SubqueryExpr["kind"]>, true> = {
   odbcLiteral: true,
   odbcCall: true,
   fulltext: true,
+  updated: true,
 };
 /** The other node kinds the trees hold: data types, select items, statements. */
 const OTHER_KINDS = ["dataType", "window", "expr", "star", "select"];

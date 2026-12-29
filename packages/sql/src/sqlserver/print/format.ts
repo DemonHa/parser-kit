@@ -12,8 +12,12 @@
 //   a line of its own, in source order;
 // - a `--` comment on a GO line stays on it (`GO -- c`);
 // - comments after the last GO line (no batch) end the output;
-// - a comment inside a module's body (T6b) is part of the body's text, which is
-//   printed as written: it isn't placed again.
+// - a procedure's or trigger's body (T9) is a list of statements like a
+//   batch's: the header (CREATE through AS) is one unit, its inner comments
+//   before CREATE, and each body statement another, placed by the rules above
+//   (so a comment on AS's row trails it, and one between AS and the first
+//   body statement leads that statement). A function's comments, like any other
+//   statement's, move before CREATE.
 //
 // Comments are copied verbatim (each line break in a block comment written as
 // an LF, a line comment without a trailing CR). One blank line is kept where
@@ -23,6 +27,7 @@
 import type { Span } from "@parser-kit/core";
 import { collectComments } from "../../shared/lexer/comments";
 import { createSqlserverGrammar, type Stmt } from "../grammar";
+import type { ModuleStmt } from "../modules";
 import { LineTable } from "../script";
 import { createSqlserverPrinter, type SqlserverPrintOptions } from "./index";
 
@@ -67,12 +72,17 @@ export const format = (text: string, options?: SqlserverPrintOptions, modes: rea
       text: raw.startsWith("--") ? raw.replace(/\r+$/, "") : raw.replace(/\r\n?/g, "\n"),
     });
   }
-  // Comments inside a module body are in its text already.
-  const bodies = batches.flatMap((b) =>
-    b.statements.flatMap((s) => ("body" in s && s.body.kind === "opaqueBody" ? [offset(s.body.span)] : [])),
-  );
-  const inBody = (c: Comment) => bodies.some(([from, to]) => c.start >= from && c.end <= to);
-  const comments = [...byStart.values()].filter((c) => !inBody(c)).sort((a, b) => a.start - b.start);
+  const comments = [...byStart.values()].sort((a, b) => a.start - b.start);
+  /** Where a header ends: the last character before `body` that is neither a blank nor in a comment. */
+  const headerEnd = (body: number): number => {
+    let at = body;
+    for (;;) {
+      while (at > 0 && /\s/.test(text[at - 1]!)) at--;
+      const inside = comments.find((c) => c.start < at && c.end >= at);
+      if (inside === undefined) return at;
+      at = inside.start;
+    }
+  };
   let next = 0;
   const take = (before: number): Comment[] => {
     const taken: Comment[] = [];
@@ -96,19 +106,34 @@ export const format = (text: string, options?: SqlserverPrintOptions, modes: rea
       unit.text += trailing.map((c) => ` ${c.text}`).join("");
       for (const c of trailing) unit.endRow = Math.max(unit.endRow, c.endRow);
     };
-    for (const stmt of batch.statements) {
-      const [start, end] = offset(stmt.span);
+    /** One unit for `stmt` (printed as `print` says, its text from `start` to `end`), its inner comments first. */
+    const place = (stmt: Stmt, printed: string, end: number, endRow: number) => {
+      const [start] = offset(stmt.span);
       placeBetween(start);
       finish();
       const inner = take(end);
-      const body = printer.statements([stmt as Stmt], { ...options, semicolons: "always" });
       const unit: Unit = {
-        text: [...inner.map((c) => c.text), body].join("\n"),
+        text: [...inner.map((c) => c.text), printed].join("\n"),
         row: Math.min(stmt.span.start.row, ...inner.map((c) => c.row)),
-        endRow: stmt.span.end.row,
+        endRow,
       };
       units.push(unit);
-      previous = { unit, trailing: [], endRow: stmt.span.end.row };
+      previous = { unit, trailing: [], endRow };
+    };
+    const always = { ...options, semicolons: "always" as const };
+    for (const stmt of batch.statements) {
+      const body = "body" in stmt && Array.isArray(stmt.body) ? (stmt.body as Stmt[]) : [];
+      if (body.length === 0) {
+        place(stmt, printer.statements([stmt], always), offset(stmt.span)[1], stmt.span.end.row);
+        continue;
+      }
+      // A procedure or trigger with statements: its header, then each body statement, as a batch's.
+      const end = headerEnd(offset(body[0]!.span)[0]);
+      const header = printer.statements([{ ...(stmt as ModuleStmt), body: [] } as Stmt], always);
+      place(stmt, header, end, lines.position(end).row);
+      for (const inner of body) {
+        place(inner, printer.statements([inner], always), offset(inner.span)[1], inner.span.end.row);
+      }
     }
     if (batch.go === null) {
       placeBetween(lines.offset(batch.span.end) + 1);

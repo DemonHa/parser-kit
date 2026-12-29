@@ -190,6 +190,9 @@ a IS NOT NULL
 -- a IS NOT DISTINCT FROM b + 1
 a IS NOT DISTINCT FROM b + 1
 
+-- NOT UPDATE([select]) AND UPDATE(b)
+NOT UPDATE([select]) AND UPDATE(b)
+
 -- CONTAINS((a, b.c), 'x')
 CONTAINS((a, b.c), 'x')
 

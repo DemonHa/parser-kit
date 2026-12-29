@@ -6,6 +6,7 @@
 // the executed check in oracle.test.ts, in the scratch database after their
 // `setup:` (ALL SERVER rows never: a server trigger sits outside it).
 
+import { CONTROL_ROWS } from "./control-rows";
 import type { StmtRow } from "./oracle-corpus";
 
 type More = Partial<StmtRow>;
@@ -134,19 +135,15 @@ export const PROCEDURAL_ROWS: readonly StmtRow[] = [
   no("DECLARE @a int = DEFAULT", "declare: DEFAULT", { errors: [156] }),
   refused("DECLARE a int", "declare: a variable needs @ (155)", [155]),
   no("DECLARE @a int,", "declare: a trailing comma", { errors: [102] }),
+  ok("DECLARE @t TABLE (a int, c AS 1 PERSISTED NOT NULL)", "declare: PERSISTED in a table variable"),
+  ok("DECLARE @t TABLE (a int, b AS a PERSISTED)", "declare: PERSISTED over a column"),
+  no("DECLARE @t TABLE (c AS 1 PERSISTED)", "declare: a table variable of only computed columns", { errors: [102] }),
+  no("DECLARE @t TABLE (c AS 1)", "declare: a table variable of one computed column", { errors: [102] }),
   no("DECLARE @t TABLE (a int) , @b int", "declare: a table variable in a list", { errors: [102] }),
   no("DECLARE @t TABLE (a int) = 1", "declare: a table variable's value", { errors: [102] }),
   no("DECLARE @t TABLE (a int, CONSTRAINT pk PRIMARY KEY (a))", "declare: a named constraint", { errors: [156] }),
   no("DECLARE @t TABLE (a int REFERENCES t(a))", "declare: REFERENCES", { errors: [156] }),
   no("DECLARE @t TABLE (a int) ON [PRIMARY]", "declare: ON a filegroup", { errors: [156] }),
-  ok("DECLARE @c CURSOR", "declare: a cursor variable (pending T9)", {
-    expect: "rejected",
-    strict: "cursors come with T9's procedural statements",
-  }),
-  ok("DECLARE c CURSOR FOR SELECT 1", "declare: a cursor (pending T9)", {
-    expect: "rejected",
-    strict: "cursors come with T9's procedural statements",
-  }),
   // --- EXEC ---
   ok("EXEC p", "exec: a procedure"),
   ok("EXECUTE dbo.p 1, 'a', N'b', $1, 0x1, NULL, -1, DEFAULT", "exec: EXECUTE and every literal kind"),
@@ -224,22 +221,6 @@ export const PROCEDURAL_ROWS: readonly StmtRow[] = [
   no("EXEC (1)", "exec string: a number", { errors: [102] }),
   no("EXEC p\nTHROW 51000, 'x', 1", "exec: a statement word on the next line is an argument", { errors: [102] }),
   no("EXEC p\nENABLE TRIGGER tr ON t", "exec: ENABLE on the next line is an argument", { errors: [156] }),
-  ok("EXEC ('SELECT 1') AT srv", "exec string: AT (pending T9)", {
-    expect: "rejected",
-    strict: "EXECUTE … AT comes with T9's EXEC forms",
-  }),
-  ok("EXEC ('SELECT 1') AS USER = 'dbo'", "exec string: AS USER (pending T9)", {
-    expect: "rejected",
-    strict: "EXECUTE … AS USER comes with T9's EXEC forms",
-  }),
-  ok("EXEC p WITH RECOMPILE", "exec: WITH RECOMPILE (pending T9)", {
-    expect: "rejected",
-    strict: "EXECUTE … WITH comes with T9's EXEC forms",
-  }),
-  ok("EXECUTE AS USER = 'dbo'", "exec: EXECUTE AS (pending T9)", {
-    expect: "rejected",
-    strict: "EXECUTE AS comes with T9's procedural statements",
-  }),
   // --- PRINT ---
   ok("PRINT 'a'", "print: a string"),
   ok("PRINT N'a' + 'b'", "print: an expression"),
@@ -306,4 +287,6 @@ export const PROCEDURAL_ROWS: readonly StmtRow[] = [
   no("PRINT 1\nENABLE TRIGGER tr ON t", "enable trigger: after PRINT with no `;`", { errors: [102] }),
   no("IF 1=1 SELECT 1\nENABLE TRIGGER tr ON t", "enable trigger: after IF with no `;`", { errors: [156] }),
   no("EXEC ('x')\nENABLE TRIGGER tr ON t", "enable trigger: after EXEC (…) with no `;`", { errors: [156] }),
+  // T9: the control-flow statements (control-rows.ts).
+  ...CONTROL_ROWS,
 ];

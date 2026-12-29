@@ -54,13 +54,15 @@ describe("the SSMS-style fixtures", () => {
           expect(outsideScratch(batches)).toBeUndefined();
         });
 
-        if (ends === "CRLF") {
-          it("keeps the CRLFs of its module bodies", () => {
-            const bodies = batches.flatMap((b) => b.statements.flatMap((s) => ("body" in s ? [s.body.text] : [])));
-            expect(bodies.length).toBeGreaterThan(0);
-            for (const body of bodies) if (body.includes("\n")) expect(body).toMatch(/\r\n/);
-          });
-        }
+        it("reads its module bodies as statements (T9)", () => {
+          const modules = batches.flatMap((b) =>
+            b.statements.filter((s) => s.kind.startsWith("create") && "body" in s),
+          );
+          for (const m of modules) {
+            const body = (m as { body: unknown }).body;
+            expect(Array.isArray(body) ? body.length : (body as { kind: string }).kind).toBeTruthy();
+          }
+        });
       });
     }
   }

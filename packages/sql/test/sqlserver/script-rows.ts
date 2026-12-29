@@ -240,11 +240,7 @@ export const SCRIPT_ROWS: readonly ScriptRow[] = [
   script("SELECT 1 AS a\r\nGO\r\nSELECT 2 AS b\r\n", [accepted, accepted], "go: CRLF line ends"),
   script("SELECT 1 AS a\rGO\rSELECT 2 AS b", [syntax(102)], "go: a lone CR doesn't end a line"),
   script("SELECT 1 AS a\nGO;\nSELECT 2 AS b", [syntax(102)], "go: GO; is SQL"),
-  script(
-    "SELECT 1 AS a\nGO:\nSELECT 2 AS b",
-    [{ expect: "rejected", strict: "GO: is a label, which comes with T9's procedural statements" }],
-    "go: GO: is SQL (a label)",
-  ),
+  script("SELECT 1 AS a\nGO:\nSELECT 2 AS b", [accepted], "go: GO: is SQL (a label)"),
   script("SELECT 1 AS a\nGO2\nSELECT 2 AS b", [syntax(102)], "go: GO2 is SQL"),
   script("SELECT 1 AS a\nGO.\nSELECT 2 AS b", [syntax(102)], "go: GO. is SQL"),
   script("SELECT 1 GO", [accepted], "go: GO after a statement on its line is an alias"),

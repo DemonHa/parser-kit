@@ -182,8 +182,15 @@ export const SQLSERVER_BATTERY: BatteryRow[] = [
     ["hand", "sql-lite", "UPDATE dbo.Users WITH (ROWLOCK) SET Name = DEFAULT, Visits += 1 WHERE Id = 1"],
   ]),
   ...section("transactions and session", [
-    ["hand", "node", "BEGIN TRANSACTION"],
-    ["hand", "neither", "COMMIT"],
+    ["hand", "both", "BEGIN TRANSACTION"],
+    ["hand", "sql-lite", "COMMIT"],
+    ["hand", "sql-lite", "SAVE TRANSACTION sp1"],
+    ["hand", "sql-lite", "ROLLBACK TRANSACTION sp1"],
+    [
+      "hand",
+      "sql-lite",
+      "BEGIN TRY BEGIN TRAN; UPDATE dbo.Users SET Visits = 0; COMMIT; END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; THROW; END CATCH",
+    ],
     ["hand", "both", "SET NOCOUNT ON"],
     ["hand", "both", "USE master"],
     ["hand", "sql-lite", "SET NOCOUNT, XACT_ABORT ON"],
@@ -203,7 +210,17 @@ export const SQLSERVER_BATTERY: BatteryRow[] = [
     ["hand", "both", "IF @x > 0 SELECT 1 ELSE SELECT 2"],
     ["hand", "sql-lite", "IF @x > 0 BEGIN SELECT 1; SELECT 2 END ELSE BEGIN SELECT 3 END"],
     ["hand", "sql-lite", "DISABLE TRIGGER trg_Users_Audit ON dbo.Users"],
-    ["hand", "neither", "THROW 50000, 'boom', 1"],
+    ["hand", "sql-lite", "THROW 50000, 'boom', 1"],
+    ["hand", "sql-lite", "WHILE @i < 10 BEGIN SET @i += 1 END"],
+    ["hand", "sql-lite", "RAISERROR ('x', 16, 1)"],
+    ["hand", "sql-lite", "WAITFOR DELAY '00:00:01'"],
+    [
+      "hand",
+      "both",
+      "DECLARE c CURSOR LOCAL FAST_FORWARD FOR SELECT Id FROM dbo.Users OPEN c FETCH NEXT FROM c INTO @id CLOSE c DEALLOCATE c",
+    ],
+    ["hand", "sql-lite", "EXEC dbo.usp_DoThing WITH RESULT SETS ((Id int))"],
+    ["hand", "sql-lite", "EXECUTE AS USER = 'app' REVERT"],
   ]),
   ...section("scripts and batches", [
     [
@@ -254,6 +271,16 @@ export const SQLSERVER_BATTERY: BatteryRow[] = [
     ["hand", "sql-lite", "CREATE FUNCTION dbo.f () RETURNS @t TABLE (a int) AS BEGIN INSERT @t VALUES (1) RETURN END"],
     ["hand", "sql-lite", "CREATE TRIGGER dbo.trg ON dbo.Users AFTER INSERT, UPDATE AS SET NOCOUNT ON"],
     ["hand", "both", "CREATE TRIGGER trg ON DATABASE FOR CREATE_TABLE AS PRINT 'created'"],
+    [
+      "hand",
+      "sql-lite",
+      "CREATE PROCEDURE dbo.usp_Get @id int AS BEGIN SET NOCOUNT ON; BEGIN TRY SELECT * FROM dbo.Users WHERE Id = @id; END TRY BEGIN CATCH THROW; END CATCH END",
+    ],
+    [
+      "hand",
+      "sql-lite",
+      "CREATE TRIGGER dbo.trg_Name ON dbo.Users AFTER UPDATE AS IF UPDATE(Name) RAISERROR ('renamed', 10, 1)",
+    ],
     ["hand", "sql-lite", "CREATE SCHEMA app AUTHORIZATION dbo"],
     ["hand", "sql-lite", "CREATE SEQUENCE dbo.s START WITH 1 INCREMENT BY 1"],
     ["hand", "sql-lite", "CREATE TYPE dbo.IdList AS TABLE (Id int NOT NULL PRIMARY KEY)"],

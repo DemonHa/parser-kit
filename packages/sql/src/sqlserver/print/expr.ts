@@ -437,6 +437,8 @@ export const print = (e: Expr): Doc => {
       return parens(query(e.query));
     case "exists":
       return ["EXISTS ", parens(query(e.query))];
+    case "updated":
+      return `UPDATE(${namePart(e.column)})`;
     case "inSubquery":
       return group([operand(e.operand, LEVEL.additive, false), e.not ? " NOT IN " : " IN ", parens(query(e.query))]);
     case "quantified":

@@ -23,17 +23,6 @@ const readsUnder = (modes: string[], text: string): boolean => {
   }
 };
 
-/** Whether a module's body (the text after its header) holds a `"`, by its tree. */
-export const bodyHoldsQuote = (text: string): boolean => {
-  try {
-    return createSqlserverGrammar()
-      .statements.parse(text)
-      .some((s) => "body" in s && (s.body as { text: string }).text.includes('"'));
-  } catch {
-    return false;
-  }
-};
-
 const accepted = (rows: readonly StmtRow[]) =>
   rows.flatMap((row) =>
     row.expect === "accepted" && (row.modes ?? ["DEFAULT"]).includes("DEFAULT") ? [row.stmt] : [],
@@ -69,6 +58,16 @@ export const MODULE_PRINTER_CASES: readonly string[] = [
   "ENABLE TRIGGER [all] ON [database]",
   "ENABLE TRIGGER a_trigger_with_a_long_name, another_trigger_with_a_long_name ON dbo.a_table_with_a_long_name",
   "IF 1=1 ENABLE TRIGGER tr ON t ELSE DISABLE TRIGGER tr ON t",
+  // T9: bodies as statements.
+  "CREATE PROC dbo.add_order @customer_id int, @total decimal(12, 2), @id int = NULL OUTPUT AS BEGIN SET NOCOUNT ON; INSERT INTO dbo.orders (customer_id, total) VALUES (@customer_id, @total); SET @id = SCOPE_IDENTITY(); END",
+  "CREATE PROC p AS SET NOCOUNT ON BEGIN TRY BEGIN TRAN UPDATE t SET a = 1 COMMIT END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; THROW; END CATCH",
+  "CREATE PROC p AS MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE; RETURN",
+  "CREATE PROC p AS done: RETURN",
+  "CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(a) AND NOT UPDATE([select]) RAISERROR ('a changed', 10, 1)",
+  "CREATE FUNCTION f(@n int) RETURNS int AS BEGIN DECLARE @r int = 1; WHILE @n > 1 BEGIN SET @r *= @n; SET @n -= 1; END; RETURN @r; END;",
+  "CREATE FUNCTION f() RETURNS TABLE AS RETURN WITH c AS (SELECT 1 a) SELECT a FROM c",
+  "CREATE FUNCTION f() RETURNS TABLE AS RETURN (WITH c AS (SELECT 1 a) SELECT a FROM c)",
+  "CREATE FUNCTION f() RETURNS TABLE AS RETURN SELECT a_column_with_a_long_name, another_column_with_a_long_name FROM dbo.a_table_with_a_long_name",
 ];
 
 /** Malformed modules for the diagnostics golden. */
@@ -85,19 +84,23 @@ export const MALFORMED_MODULES: readonly string[] = [
   "ENABLE TRIGGER tr",
   "ENABLE TRIGGER dbo.tr ON DATABASE",
   "CREATE PROC p AS SELECT 'a",
+  // T9: bodies. A procedure's or trigger's body recovers inside itself; a function's drains its batch.
+  "CREATE PROC p AS SELECT 1 END",
+  "CREATE PROC p AS SELEC 1 SELECT 2 SELEC 3",
+  "CREATE PROC p AS SELECT 1 CREATE VIEW v AS SELECT 1",
+  "CREATE TRIGGER tr ON t AFTER INSERT AS PRINT 1 END",
+  "CREATE FUNCTION f() RETURNS int AS BEGIN SELEC 1 RETURN 1 END",
+  "CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END SELECT 1",
+  "CREATE FUNCTION f() RETURNS int AS BEGIN TRY RETURN 1 END TRY BEGIN CATCH END CATCH",
 ];
 
 const both = (cases: readonly string[], rows: readonly StmtRow[]) => [
-  ...new Set(
-    [...cases, ...accepted(rows)].filter(
-      (text) => readsUnder(["QUOTED_IDENTIFIER_OFF"], text) && !bodyHoldsQuote(text),
-    ),
-  ),
+  ...new Set([...cases, ...accepted(rows)].filter((text) => readsUnder(["QUOTED_IDENTIFIER_OFF"], text))),
 ];
 const onOnly = (cases: readonly string[], rows: readonly StmtRow[]) => [
   ...new Set(
     [...cases, ...accepted(rows)].filter(
-      (text) => readsUnder([], text) && (!readsUnder(["QUOTED_IDENTIFIER_OFF"], text) || bodyHoldsQuote(text)),
+      (text) => readsUnder([], text) && !readsUnder(["QUOTED_IDENTIFIER_OFF"], text),
     ),
   ),
 ];

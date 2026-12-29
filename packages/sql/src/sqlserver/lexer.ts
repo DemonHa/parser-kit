@@ -37,6 +37,10 @@ export type SqlserverTokenType =
   | "op"
   | "punc"
   | "comment"
+  // `word:`, a bare name touching a `:` that isn't `::` (T9): a GOTO label, as
+  // both servers lex it, wherever it stands. The value keeps its `:`, so a
+  // message shows `"lbl:"`; `labelName` gives the name.
+  | "label"
   // Script lexers only: a `GO [count]` line.
   | "go";
 
@@ -275,6 +279,10 @@ const nameReader = readers.custom<SqlserverTokenType>("ident", {
     }
     const value = readWhile(stream, isNamePart);
     checkLength(stream, value, start);
+    // A name touching a single `:` is a label (`lbl:`; `a::b` is a static call).
+    if (stream.peek() === ":" && lookAhead(stream, () => true, 2) !== "::") {
+      return { value: value + stream.next(), type: "label" };
+    }
     return value;
   },
 });
@@ -376,9 +384,13 @@ const rawNames = new WeakMap<Token<SqlserverTokenType>, string>();
  */
 export const rawName = (token: Token<SqlserverTokenType>): string => rawNames.get(token) ?? token.value;
 
+/** A label token's name, without its `:`; `raw` for the spelling as written. */
+export const labelName = (token: Token<SqlserverTokenType>, raw = false): string =>
+  (raw ? rawName(token) : token.value).slice(0, -1);
+
 const ASCII_UPPER = /[A-Z]/g;
 const fold = (token: Token<SqlserverTokenType>): Token<SqlserverTokenType> => {
-  if (token.type !== "ident" && token.type !== "dollar") return token;
+  if (token.type !== "ident" && token.type !== "dollar" && token.type !== "label") return token;
   const folded = token.value.replace(ASCII_UPPER, (letter) => letter.toLowerCase());
   if (folded === token.value) return token;
   const copy = { ...token, value: folded };

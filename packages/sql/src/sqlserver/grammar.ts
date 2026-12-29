@@ -51,11 +51,11 @@ import {
   type Token,
 } from "@parser-kit/core";
 import { type DmlStmt, dmlRules } from "./dml";
-import { createSqlserverLexer, rawName, type SqlserverTokenType } from "./lexer";
+import { createSqlserverLexer, labelName, rawName, type SqlserverTokenType } from "./lexer";
 import { lexFlags, modeKey, parsingModes, type SqlserverMode } from "./modes";
 import { drain, type EnableTrigger, type ModuleStmt, moduleAhead, moduleRules } from "./modules";
 import { type ObjectStmt, objectRules } from "./objects";
-import { type ProceduralStmt, proceduralRules } from "./procedural";
+import { inBody, type ProceduralStmt, proceduralRules } from "./procedural";
 import { activeStream, type Batch, scriptLexer, withScript } from "./script";
 import {
   afterMatch,
@@ -227,6 +227,12 @@ export type Expr =
    * after it is the characters (a column), as 2019 reads `TRIM(BOTH FROM x)`.
    */
   | { kind: "trim"; side?: "leading" | "trailing" | "both"; chars?: Expr; from: Expr; span: Span }
+  /**
+   * `UPDATE(column)` (T9): a condition, true when a trigger's statement set the
+   * column. The column is one name part; outside a trigger it is the servers'
+   * 140, left to them.
+   */
+  | { kind: "updated"; column: string; span: Span }
   /** `(query)`, `EXISTS (query)`, `x [NOT] IN (query)`, `x op ALL | ANY | SOME (query)` (select.ts). */
   | SubqueryExpr;
 
@@ -306,6 +312,22 @@ export const STATEMENT_START: ReadonlySet<string> = new Set([
   "delete",
   "merge",
   "truncate",
+  // T9's, all reserved (THROW isn't: it follows ENABLE's rule; a label is a token of its own).
+  "while",
+  "break",
+  "continue",
+  "goto",
+  "return",
+  "waitfor",
+  "raiserror",
+  "commit",
+  "rollback",
+  "save",
+  "open",
+  "close",
+  "deallocate",
+  "fetch",
+  "revert",
 ]);
 
 /**
@@ -454,6 +476,7 @@ export const isCondition = (e: Expr): boolean => {
     case "isNull":
     case "distinctFrom":
     case "fulltext":
+    case "updated":
     case "exists":
     case "inSubquery":
     case "quantified":
@@ -1196,6 +1219,22 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       case "next":
         if (isWord(next, "value") && isWord(ctx.peekAhead(2), "for")) return nextValue(ctx, start);
         break;
+      case "update":
+        if (opens) {
+          // UPDATE(column), a trigger's condition: one name part, bare or quoted (102 otherwise).
+          ctx.next();
+          ctx.next();
+          const column = ctx.peek();
+          if (!isNameToken(column)) return expected(ctx, "a column name");
+          ctx.next();
+          expectPunc(ctx, ")");
+          return {
+            kind: "updated",
+            column: column!.type === "ident" ? rawName(column!) : column!.value,
+            span: ctx.spanFrom(start),
+          };
+        }
+        break;
       case "exists":
         if (opens) {
           ctx.next();
@@ -1443,39 +1482,28 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
   };
 
   /**
-   * A JSON_OBJECT key: any scalar. A key of more than one token whose last
-   * token is a bare word touching the `:` is refused: the servers read
-   * `word:` as a label (`a.b:1` is 102, `a.b :1` and `a:1` parse).
+   * A JSON_OBJECT key: any scalar. A bare word touching its `:` lexes as a
+   * label (T9), which 2022 takes as a one-word key here, read as the
+   * expression reader reads the word (NULL, a niladic word, or a name); a key
+   * of more tokens can't end in one (`a.b:1` is 102 on both servers: the label
+   * stands where a name part belongs).
    */
-  const jsonKey = (ctx: Ctx): Expr => {
-    let last: Tok | null = null;
-    let count = 0;
-    const tracked = new Proxy(ctx, {
-      get(target, property) {
-        if (property === "next")
-          return () => {
-            last = target.next();
-            count++;
-            return last;
-          };
-        const value = Reflect.get(target, property);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const key = expression(tracked);
-    const colon = ctx.peek();
-    const end = (last as Tok | null)?.position.end;
-    if (
-      count > 1 &&
-      (last as Tok | null)?.type === "ident" &&
-      isPunc(colon, ":") &&
-      end !== undefined &&
-      end.row === colon.position.start.row &&
-      end.col === colon.position.start.col
-    ) {
-      ctx.croak("A key that ends in a bare word needs a blank before `:` (SQL Server reads `word:` as a label)");
+  const jsonKey = (ctx: Ctx): { key: Expr; colon: boolean } => {
+    const tok = ctx.peek();
+    if (tok?.type !== "label") return { key: expression(ctx), colon: false };
+    const word = labelName(tok);
+    const span = { start: tok.position.start, end: { ...tok.position.end, col: tok.position.end.col - 1 } };
+    if (word === "null") {
+      ctx.next();
+      return { key: { kind: "null", span }, colon: true };
     }
-    return key;
+    if (NILADIC.has(word)) {
+      ctx.next();
+      return { key: { kind: "niladic", name: labelName(tok, true), span }, colon: true };
+    }
+    if (RESERVED.has(word.toUpperCase())) return expected(ctx, "an expression");
+    ctx.next();
+    return { key: { kind: "name", parts: [labelName(tok, true)], span }, colon: true };
   };
 
   /** JSON_OBJECT or JSON_ARRAY, the cursor on its name. */
@@ -1487,8 +1515,8 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     if (!isPunc(ctx.peek(), ")") && !onNullAhead(ctx)) {
       do {
         if (object) {
-          const key = jsonKey(ctx);
-          expectPunc(ctx, ":");
+          const { key, colon } = jsonKey(ctx);
+          if (!colon) expectPunc(ctx, ":");
           pairs.push({ key, value: expression(ctx) });
         } else items.push(expression(ctx));
       } while (eatPunc(ctx, ","));
@@ -1810,7 +1838,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     condition,
     scalar: (ctx) => scalarOnly(scalar(ctx)),
     outputItem: (ctx) => selectItem(ctx, false, true),
-    exec: (ctx) => procedural.exec(ctx),
+    exec: (ctx) => procedural.exec(ctx, true),
     queries,
   });
 
@@ -1824,14 +1852,18 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     dataType,
     tableName: (ctx) => tables.tableName(ctx),
     tableTypeItems: (ctx) => tables.tableTypeItems(ctx),
+    bodyList: (ctx) => bodyList(ctx),
+    nestedList: (ctx) => nestedList(ctx),
+    viewQuery: (ctx) => queries.viewQuery(ctx),
   });
   const procedural = proceduralRules({
     expression,
     condition,
     dataType,
     tableTypeItems: (ctx) => tables.tableTypeItems(ctx),
-    nestedStatement: (ctx) => statementAt(ctx, true),
-    nestedList: (ctx) => nestedList(ctx),
+    nestedStatement: (ctx) => statementAt(ctx, inBody(ctx) ? "body" : "nested"),
+    nestedList: (ctx, empty) => nestedList(ctx, empty),
+    query: (ctx) => queries.statementQuery(ctx),
   });
 
   // --- rules and roots ---
@@ -1851,8 +1883,11 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
    * where a view or module is 156 on the servers, a syntax error after which
    * they read what follows as statements (a SET in the would-be body switches,
    * probed on both): so `diagnose` recovers here as after any syntax error.
+   * `body`: in a module's body (T9), where they are 156 too.
    */
-  const statementAt = (ctx: Ctx, nested: boolean): Stmt => {
+  const statementAt = (ctx: Ctx, where: "top" | "nested" | "body"): Stmt => {
+    const nested = where !== "top";
+    const inside = where === "body" ? "a module's body" : "IF or BEGIN…END";
     const tok = ctx.peek();
     if (isWord(tok, "with")) {
       // A WITH before a query or a DML statement: read once, then handed to whichever follows.
@@ -1870,7 +1905,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     if (nested && schemaAhead(ctx)) {
       // 156 on the servers: CREATE SCHEMA is a batch's only statement, never inside IF or BEGIN…END.
       const at = tok!.position;
-      return ctx.croak("CREATE SCHEMA can't stand inside IF or BEGIN…END", at.start, at.end);
+      return ctx.croak(`CREATE SCHEMA can't stand inside ${inside}`, at.start, at.end);
     }
     if (nested && (module !== undefined || viewAhead(ctx))) {
       // Its head words are read first, so recovery resumes after them, where the servers read on.
@@ -1878,7 +1913,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       const words = isWord(ctx.peekAhead(1), "or") ? 4 : 2;
       for (let i = 0; i < words; i++) ctx.next();
       return ctx.croak(
-        `CREATE ${module === undefined ? "VIEW" : module.toUpperCase()} can't stand inside IF or BEGIN…END`,
+        `CREATE ${module === undefined ? "VIEW" : module.toUpperCase()} can't stand inside ${inside}`,
         at.start,
         at.end,
       );
@@ -1895,8 +1930,16 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     if (isWord(tok, "if")) return procedural.if(ctx);
     if (isWord(tok, "begin")) return procedural.block(ctx);
     if (isWord(tok, "declare")) return procedural.declare(ctx);
+    if (isWord(tok, "exec", "execute") && isWord(ctx.peekAhead(1), "as")) return procedural.context(ctx);
+    if (isWord(tok, "revert")) return procedural.context(ctx);
     if (isWord(tok, "exec", "execute")) return procedural.exec(ctx);
+    if (isWord(tok, "open", "close", "deallocate", "fetch")) return procedural.cursor(ctx);
     if (isWord(tok, "print")) return procedural.print(ctx);
+    if (isWord(tok, "while")) return procedural.while(ctx);
+    if (tok?.type === "label" || isWord(tok, "break", "continue", "goto", "return", "waitfor", "raiserror", "throw")) {
+      return procedural.simple(ctx);
+    }
+    if (isWord(tok, "commit", "rollback", "save")) return procedural.transaction(ctx);
     if (isWord(tok, "enable", "disable") && isWord(ctx.peekAhead(1), "trigger")) return modules.enableTrigger(ctx);
     if (isWord(tok, "insert")) return dml.insert(ctx);
     if (isWord(tok, "update")) return dml.update(ctx);
@@ -1906,7 +1949,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     return expected(ctx, "a statement");
   };
   const statementRule = makeRule<Stmt, SqlserverTokenType>({
-    parse: (ctx) => statementAt(ctx, false),
+    parse: (ctx) => statementAt(ctx, "top"),
     first: () => [
       ...[...STATEMENT_START].map((value) => ({ type: "ident" as const, value })),
       { type: "punc" as const, value: "(" },
@@ -1958,7 +2001,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     const tok = ctx.peek();
     if (tok === null) return false;
     if (isWord(tok, "with")) return isNameToken(ctx.peekAhead(1));
-    return (tok.type === "ident" && STATEMENT_START.has(tok.value)) || isPunc(tok, "(");
+    return (tok.type === "ident" && STATEMENT_START.has(tok.value)) || tok.type === "label" || isPunc(tok, "(");
   };
   /**
    * Where the list stands: how many statements it has read, whether the last
@@ -1969,6 +2012,8 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     count: number;
     semicolon: boolean;
     nested?: boolean;
+    /** A module's body (T9): views, modules and schemas are 156 there, END and ELSE are as in a batch. */
+    body?: boolean;
     recovered?: boolean;
   }
   /** END and ELSE end a statement inside BEGIN…END (END) or after IF's branch (ELSE), and after a recovered error. */
@@ -1984,7 +2029,12 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       ctx.next();
       return null;
     }
-    if (state.count > 0) {
+    // In a block or a body, a view, schema or module is statementAt's 156, not 111.
+    if (state.count > 0 && (state.nested || state.body)) {
+      if (isWord(ctx.peek(), "with") && isNameToken(ctx.peekAhead(1)) && !state.semicolon) {
+        ctx.croak("The statement before WITH needs a `;`");
+      }
+    } else if (state.count > 0) {
       // Error 319 on the servers (a check, made here): a statement before WITH ends with `;`.
       if (isWord(ctx.peek(), "with") && isNameToken(ctx.peekAhead(1)) && !state.semicolon) {
         ctx.croak("The statement before WITH needs a `;`");
@@ -1995,13 +2045,13 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       if (schemaAhead(ctx)) ctx.croak("CREATE SCHEMA must be the first statement in its batch");
       // The same for a procedure, function or trigger; its body isn't read as statements.
       const module = moduleAhead(ctx);
-      if (module !== undefined && !state.nested) {
+      if (module !== undefined) {
         const at = ctx.peek()!.position;
         drain(ctx);
         ctx.croak(`CREATE ${module.toUpperCase()} must be the first statement in its batch`, at.start, at.end);
       }
     }
-    const value = statementAt(ctx, state.nested === true);
+    const value = statementAt(ctx, state.body ? "body" : state.nested ? "nested" : "top");
     state.count++;
     state.semicolon = false;
     if (value.kind === "createView" || value.kind === "alterView" || value.kind === "createSchema") {
@@ -2017,16 +2067,18 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       return value;
     }
     if (eatPunc(ctx, ";")) state.semicolon = true;
+    // THROW stands right after a label, as after a `;` (both servers).
+    else if (value.kind === "label" && isWord(ctx.peek(), "throw")) state.semicolon = true;
     else if (!ctx.eof() && !startsStatement(ctx) && !endsHere(ctx, state)) expected(ctx, '";" or the next statement');
     return value;
   };
-  /** BEGIN…END's statements, the cursor after BEGIN: at least one, up to END (consumed). */
-  const nestedList = (ctx: Ctx): Stmt[] => {
+  /** BEGIN…END's statements, the cursor after BEGIN: at least one (none if `empty`: a CATCH), up to END (consumed). */
+  const nestedList = (ctx: Ctx, empty = false): Stmt[] => {
     const out: Stmt[] = [];
     const state: ListState = { count: 0, semicolon: false, nested: true };
     for (;;) {
       if (isWord(ctx.peek(), "end")) {
-        if (out.length === 0) return expected(ctx, "a statement");
+        if (out.length === 0 && !empty) return expected(ctx, "a statement");
         ctx.next();
         return out;
       }
@@ -2038,27 +2090,29 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
   // core's `repeat` measures progress from the error, so a sync point it stops
   // on without consuming (a statement's first word) would be skipped; this
   // loop measures it from where the statement began.
-  const list = custom<Stmt[], SqlserverTokenType>(
-    (ctx) => {
-      const out: Stmt[] = [];
-      const state: ListState = { count: 0, semicolon: false };
-      for (;;) {
-        const before = ctx.consumed();
-        try {
-          // Inside the `try`: peeking can meet a lexer error, which `diagnose` records too.
-          if (ctx.eof()) break;
-          const stmt = oneOrEmpty(ctx, state);
-          if (stmt !== null) out.push(stmt);
-        } catch (error) {
-          if (!(error instanceof ParseError) || !ctx.recover(error)) throw error;
-          state.recovered = true;
-          if (ctx.consumed() === before && !ctx.eof()) ctx.next();
-        }
+  const readList = (ctx: Ctx, state: ListState): Stmt[] => {
+    const out: Stmt[] = [];
+    for (;;) {
+      const before = ctx.consumed();
+      try {
+        // Inside the `try`: peeking can meet a lexer error, which `diagnose` records too.
+        if (ctx.eof()) break;
+        const stmt = oneOrEmpty(ctx, state);
+        if (stmt !== null) out.push(stmt);
+      } catch (error) {
+        if (!(error instanceof ParseError) || !ctx.recover(error)) throw error;
+        state.recovered = true;
+        if (ctx.consumed() === before && !ctx.eof()) ctx.next();
       }
-      return out;
-    },
-    { expected: "a statement", first: [...statementRule.first(), { type: "punc", value: ";" }] },
-  );
+    }
+    return out;
+  };
+  /** A procedure's or trigger's body (T9): the batch's list from AS to its end, in body mode (modules.ts). */
+  const bodyList = (ctx: Ctx): Stmt[] => readList(ctx, { count: 0, semicolon: false, body: true });
+  const list = custom<Stmt[], SqlserverTokenType>((ctx) => readList(ctx, { count: 0, semicolon: false }), {
+    expected: "a statement",
+    first: [...statementRule.first(), { type: "punc", value: ";" }],
+  });
   const sync = [
     { type: "punc" as const, value: ";", consume: true },
     ...[...RECOVERY_START].map((value) => ({ type: "ident" as const, value })),

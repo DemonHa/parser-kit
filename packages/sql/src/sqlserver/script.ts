@@ -364,11 +364,6 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
     return line;
   }
 
-  /** The script's text between two positions of its tokens (script coordinates), as written. */
-  textBetween(start: Position, end: Position): string {
-    return this.text.slice(this.lines.offset(start), this.lines.offset(end));
-  }
-
   /** The span of the current batch, its GO line included. */
   spanOf(slice: Slice): Span {
     return {
@@ -403,38 +398,6 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
  */
 export const switchQuotedIdentifier = (token: Tok, on: boolean): void => {
   ORIGIN.get(token)?.stream.switchAfter(token, on);
-};
-
-/**
- * The source text from `first`'s start to `last`'s end, as written (a module
- * body, T6b): both tokens must come from the same script stream.
- */
-export const sourceBetween = (first: Tok, last: Tok): string => {
-  const origin = ORIGIN.get(first);
-  if (origin === undefined || ORIGIN.get(last)?.stream !== origin.stream) {
-    throw new Error("A module body's tokens come from no script stream");
-  }
-  return origin.stream.textBetween(first.position.start, last.position.end);
-};
-
-/**
- * The 1-based row, within `text`, of the first line sqlcmd would read as a GO
- * line or one of its own commands, scanning from a clean state (outside any
- * string, name or comment), or undefined for none. The printer checks module
- * bodies with it.
- */
-export const sqlcmdLineIn = (text: string): number | undefined => {
-  const lines = new LineTable(text);
-  const split = splitter(text, lines);
-  try {
-    for (let slice = split.next(); slice !== null; slice = split.next()) {
-      if (slice.go !== null) return lines.position(slice.go.start).row;
-    }
-  } catch (error) {
-    if (!(error instanceof ParseError)) throw error;
-    return error.start.row;
-  }
-  return undefined;
 };
 
 /** Reads an input stream's whole text. */

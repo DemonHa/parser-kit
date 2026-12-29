@@ -364,7 +364,7 @@ describe("modules in scripts (T6b)", () => {
   it("ends a body at its GO line", () => {
     // oracle: modules: a body ends at its GO line
     const [first] = parse("CREATE PROC p AS\nSELECT 1\nSELECT 2\nGO\nSELECT 3");
-    expect((first!.statements[0] as { body: { text: string } }).body.text).toBe("SELECT 1\nSELECT 2");
+    expect((first!.statements[0] as { body: Stmt[] }).body.map((s) => s.kind)).toEqual(["select", "select"]);
   });
 
   it("switches QUOTED_IDENTIFIER through IF's SET, never inside a body", () => {
