@@ -107,7 +107,7 @@ const check = (print: Print, width: number, indent: number | string): void => {
 };
 
 /**
- * Every printable reading of `texts`, at widths 40, 60 80 and 120 (indent 2),
+ * Every printable reading of `texts`, at widths 40, 60, 80 and 120 (indent 2),
  * and random ones at random widths and indents: `layoutFor`'s output equals
  * `render`'s. `min` is a floor on the readings found, so a corpus that stops
  * parsing doesn't pass empty.

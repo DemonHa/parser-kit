@@ -30,9 +30,12 @@ internals and grammar-authoring gotchas.
   keeps its own comment reader around it, with its token type and unterminated
   message, because a shared reader or a module of its own grew PostgreSQL's
   parse-only entry); `lexer/quoted.ts` reads a quoted body (doubled quotes, an
-  optional continuation, croaking on a missing close). `print/flat.ts` is the one-line layout fast path (at a finite width too: given the width, it gives up past it and wherever `render` could print something else, so what it returns is `render`'s text), `print/docs.ts` the
-  doc helpers (`commaList`, `parens`, `parenList`, `clause`, `words`,
-  `firstText`, `lastText`, `firstChar`, `mayOpenWithParen`),
+  optional continuation, croaking on a missing close). `print/flat.ts` is the
+  one-line layout fast path (at a finite width too: given the width, it gives
+  up past it and wherever `render` could print something else, so what it
+  returns is `render`'s text), `print/docs.ts` the doc helpers (`commaList`,
+  `parens`, `parenList`, `clause`, `words`, `firstText`, `lastText`,
+  `firstChar`, `mayOpenWithParen`),
   `print/errors.ts` `NotPrintableError`, `print/registry.ts` the statement
   family machinery (`defineFamily` typed per dialect through `DefineFamily`,
   `handlersOf`, the `KindsOf` / `Shared` exclusivity types) and
