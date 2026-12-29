@@ -294,9 +294,10 @@ internals and grammar-authoring gotchas.
     to the engines' bytecode (`EXPLAIN`, all columns but `addr`): every text
     of the operator-pair matrix (`precedence-matrix.ts`, generated from
     `BINARY_BP` and the forms, so a precedence change can't regenerate into
-    agreement) and every parsed `expr` row compiles as its text with every
-    operand wrapped in parentheses by the parser's spans, and as its printed
-    form; and generated constants (`arbitraries.ts`) evaluate as their
+    agreement) and every parsed `expr` row but the depth rows, where the
+    engine can explain it (the others are counted), compiles as its text with
+    every operand wrapped in parentheses by the parser's spans, and as its
+    printed form; and generated constants (`arbitraries.ts`) evaluate as their
     printed form. These are the only steps that run statements. It also
     prepares each `invalid` SELECT as a `CREATE TEMP VIEW` body, where
     neither engine resolves names, and fails if the message still fires.
