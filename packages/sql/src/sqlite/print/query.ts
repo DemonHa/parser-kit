@@ -79,7 +79,7 @@ export const buildQueryPrinter = (docs: QueryDocs): QueryPrinter => {
    * a name-like token (`nextNameLike`) is double-quoted: SQLite's tokenizer
    * would read it as OVER.
    */
-  const alias = (a: Alias, bare: NamePosition, ending: Ending, nextNameLike: boolean): Doc => {
+  const alias = (a: Alias, bare: NamePosition, ending: Ending, nextNameLike: boolean): string => {
     if (a.as) return ` AS ${nameIn(a.name, a.quote, "column")}`;
     if (a.quote === undefined && ending === "paren" && nextNameLike && a.name.toLowerCase() === "over") {
       return ` ${nameIn(a.name, '"', bare)}`;
@@ -106,7 +106,9 @@ export const buildQueryPrinter = (docs: QueryDocs): QueryPrinter => {
       case "table": {
         const i = r.indexed as { by?: Name; not?: true } | undefined;
         const indexed = i === undefined ? "" : i.not ? " NOT INDEXED" : ` INDEXED BY ${name(i.by!)}`;
-        return [tableName(r.name), r.alias === undefined ? "" : alias(r.alias, "tableAlias", "other", false), indexed];
+        return (
+          tableName(r.name) + (r.alias === undefined ? "" : alias(r.alias, "tableAlias", "other", false)) + indexed
+        );
       }
       case "function":
         return [

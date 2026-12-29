@@ -498,8 +498,16 @@ internals and grammar-authoring gotchas.
     `rawName(token)` gives them back, and `sourceBetween(first, last)` the
     source text between two of its tokens, comments and spacing included
     (SQLite quotes a STRICT column's declared type, and keeps virtual-table
-    arguments, as written) (`mapped`/`fold`/`rawName` copy MySQL's
-    while `src/shared/` is locked). `quoted.ts`'s reader isn't used: SQLite
+    arguments, as written). The parse streams read their text whole first
+    (so core's lexer keeps its `createInputStream` scan fast path) and hand
+    out tokens of their own (`ParseToken`) that carry this as fields: the raw
+    name, the quote, the token before (`previousToken`) and the text read
+    (`offsetOf`, `sourceBetween`, `scriptScanOf`). A parse token's side data
+    is never kept in module-level WeakMaps keyed by token: one entry per token
+    ever parsed made garbage collection most of `parse`'s cost (L10). Only a
+    quoted name's quote still goes through one (`tokenQuotes`, which the tool
+    lexers need too), and quoted names are rare. `mapped` caches one token: the
+    streams are read strictly in order. `quoted.ts`'s reader isn't used: SQLite
     stops at a NUL, and `[…]` has no doubling.
   - `grammar.ts`: `createSqliteGrammar()` (no modes; built once) gives the
     `expression` root (one expression, the whole input), the `expr` rule, and
