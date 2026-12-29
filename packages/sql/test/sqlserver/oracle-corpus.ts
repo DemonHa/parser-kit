@@ -13,6 +13,7 @@ import type { Token } from "@parser-kit/core";
 import { createInputStream } from "@parser-kit/core";
 import { createSqlserverLexer, type SqlserverTokenType } from "../../src/sqlserver/lexer";
 import { lexFlags } from "../../src/sqlserver/modes";
+import { EXPRESSION_ROWS } from "./expression-rows";
 import { LEXER_ROWS } from "./lexer-rows";
 
 /**
@@ -58,14 +59,74 @@ export interface SqlRow {
   note: string;
 }
 
-export type OracleRow = SqlRow;
-export type RowKind = "sql";
+/**
+ * A row the parser reads (T3 on): `expect` is what the parser does, held to
+ * the two servers by the union rule in acceptance.test.ts. Its lexer reading
+ * is the parser's own.
+ */
+interface ParsedRow {
+  /** The modes to run it under (as `SqlRow.modes`). Left out: ["DEFAULT"]. */
+  modes?: OracleMode[];
+  /** What the parser does: parses (`accepted`) or refuses (`rejected`), under every listed mode. */
+  expect: "accepted" | "rejected";
+  /** The one server whose grammar takes the text (it accepted, or answered `invalid` while the other rejected). */
+  only?: "2022" | "2019";
+  /** The parser refuses an `invalid`-only answer, for the reason the `check:` note gives. */
+  parserCheck?: true;
+  /** Why the parser refuses what a server accepts. */
+  strict?: string;
+  /** Why the parser accepts what both servers reject (never on `stmt` rows). */
+  lax?: string;
+  /** The error numbers SQL Server 2022 reports (and 2019, unless `errors2019`), where they tell readings apart. */
+  errors?: number[];
+  /** SQL Server 2019's error numbers, where they differ from `errors`. */
+  errors2019?: number[];
+  /**
+   * The value both servers give (the text of `v` in `FOR JSON PATH`'s output:
+   * `2`, `"ab"`, `null`), or the run-time error they report. Checked by the
+   * evaluation test; for a `stmt` row, the value of each column in turn.
+   */
+  value?: string | string[] | { error: number };
+  /** For a `stmt` row: the result columns' names, as `describe_first_result_set` gives them. */
+  columns?: string[];
+  /** Variables the text uses, declared first (`@x int, @s varchar(10)`): PARSEONLY needs them declared. */
+  declare?: string;
+  /** What the row confirms (unique; tests point at it with `// oracle: <note>`). */
+  note: string;
+}
+/** A scalar expression, sent as `SELECT <expr> AS v`. */
+export interface ExprRow extends ParsedRow {
+  expr: string;
+}
+/** A search condition, sent as `SELECT CASE WHEN <cond> THEN 1 ELSE 0 END AS v`. */
+export interface CondRow extends ParsedRow {
+  cond: string;
+}
+/** Statements, sent as written. */
+export interface StmtRow extends ParsedRow {
+  stmt: string;
+}
+
+export type OracleRow = SqlRow | ExprRow | CondRow | StmtRow;
+export type RowKind = "sql" | "expr" | "cond" | "stmt";
 
 export const modesOf = (row: OracleRow): OracleMode[] => row.modes ?? ["DEFAULT"];
-export const kindOf = (_row: OracleRow): RowKind => "sql";
+export const kindOf = (row: OracleRow): RowKind =>
+  "sql" in row ? "sql" : "expr" in row ? "expr" : "cond" in row ? "cond" : "stmt";
+/** The text a parsed row's parser reads (without its declarations). */
+export const parsedText = (row: ExprRow | CondRow | StmtRow): string =>
+  "expr" in row ? row.expr : "cond" in row ? row.cond : row.stmt;
+/** The SELECT an expression or a condition is sent in. */
+export const wrap = (kind: "expr" | "cond", text: string): string =>
+  kind === "expr" ? `SELECT ${text} AS v` : `SELECT CASE WHEN ${text} THEN 1 ELSE 0 END AS v`;
 /** The text sent to the servers. */
-export const sentText = (row: OracleRow): string => row.sql;
-/** The status a row expects from SQL Server 2022 under `mode`. */
+export const sentText = (row: OracleRow): string => {
+  if ("sql" in row) return row.sql;
+  const declare = row.declare !== undefined ? `DECLARE ${row.declare};\n` : "";
+  if ("stmt" in row) return `${declare}${row.stmt}`;
+  return `${declare}${wrap("expr" in row ? "expr" : "cond", parsedText(row))}`;
+};
+/** The status a row expects from SQL Server 2022 under `mode` (a `sql` row), or what the parser does. */
 export const expectOf = (row: OracleRow, mode: OracleMode): ServerStatus | undefined =>
   typeof row.expect === "string" ? row.expect : row.expect[mode];
 /** The note without its `sentinel: ` prefix, where a `check:` note is looked for. */
@@ -129,4 +190,4 @@ const SENTINELS: SqlRow[] = [
   },
 ];
 
-export const ORACLE_ROWS: OracleRow[] = [...SENTINELS, ...LEXER_ROWS];
+export const ORACLE_ROWS: OracleRow[] = [...SENTINELS, ...LEXER_ROWS, ...EXPRESSION_ROWS];

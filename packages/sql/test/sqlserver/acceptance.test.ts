@@ -9,9 +9,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { render } from "../../../../scripts/sqlserver-keywords.mjs";
+import { createSqlserverGrammar } from "../../src/sqlserver/grammar";
 import { RESERVED } from "../../src/sqlserver/server-lists";
 import { CANDIDATES } from "./keyword-candidates";
-import type { GoldenEntry, ServerLists } from "./oracle.test";
+import type { Answer, GoldenEntry, ServerLists } from "./oracle.test";
 import {
   expectOf,
   kindOf,
@@ -20,10 +21,74 @@ import {
   noteBody,
   ORACLE_MODES,
   ORACLE_ROWS,
+  type OracleMode,
   type OracleRow,
+  parsedText,
   rowKey,
+  type SqlRow,
   sentText,
 } from "./oracle-corpus";
+
+type ParsedRow = Exclude<OracleRow, SqlRow>;
+const isSql = (row: OracleRow): row is SqlRow => "sql" in row;
+/** A row's note names the check SQL Server makes: `check: …`, after an optional `<area>: ` or `sentinel: `. */
+const namesCheck = (row: OracleRow) => /^(?:[^:]+: )?check:/.test(noteBody(row));
+
+/**
+ * What the union rule says about a parsed row under one mode, or the reasons
+ * it breaks: the parser accepts when either server accepted, refuses when both
+ * rejected, and otherwise (an `invalid` answer, none accepted) does what
+ * `parserCheck` says; `strict` and `lax` are the escapes, one per direction.
+ * `only` names the one server whose grammar takes the text, and `errors` /
+ * `errors2019` the numbers each server that didn't accept reports.
+ */
+export const unionProblems = (row: ParsedRow, v2022: Answer | undefined, v2019: Answer | undefined): string[] => {
+  const problems: string[] = [];
+  if (v2022 === undefined || v2019 === undefined) return ["no answer from a server"];
+  const statuses = [v2022.status, v2019.status];
+  let parser: "accepted" | "rejected";
+  if (statuses.includes("accepted")) parser = row.strict !== undefined ? "rejected" : "accepted";
+  else if (statuses.every((s) => s === "rejected")) parser = row.lax !== undefined ? "accepted" : "rejected";
+  else parser = row.parserCheck ? "rejected" : "accepted";
+  if (row.expect !== parser) problems.push(`the parser should have ${parser} it, the row says ${row.expect}`);
+  if (statuses.includes("invalid") && !namesCheck(row)) problems.push("an `invalid` answer needs a `check:` note");
+  if (row.parserCheck && (statuses.includes("accepted") || !statuses.includes("invalid"))) {
+    problems.push("`parserCheck` is only for an `invalid` answer that no server accepted");
+  }
+  if (row.parserCheck && row.errors === undefined) problems.push("a `parserCheck` row pins its `errors`");
+  if (row.lax !== undefined && "stmt" in row) problems.push("`lax` is never on a `stmt` row");
+  const took = statuses.map((s) => s !== "rejected");
+  const only = took[0] && !took[1] ? "2022" : took[1] && !took[0] ? "2019" : undefined;
+  if (row.only !== only) problems.push(`\`only\` should be ${only ?? "absent"}, the row says ${row.only ?? "absent"}`);
+  if (
+    v2022.status !== "accepted" &&
+    row.errors !== undefined &&
+    JSON.stringify(v2022.errors) !== JSON.stringify(row.errors)
+  ) {
+    problems.push(`2022 reported ${JSON.stringify(v2022.errors)}, the row says ${JSON.stringify(row.errors)}`);
+  }
+  const errors2019 = row.errors2019 ?? row.errors;
+  if (
+    v2019.status !== "accepted" &&
+    errors2019 !== undefined &&
+    JSON.stringify(v2019.errors) !== JSON.stringify(errors2019)
+  ) {
+    problems.push(`2019 reported ${JSON.stringify(v2019.errors)}, the row says ${JSON.stringify(errors2019)}`);
+  }
+  return problems;
+};
+
+/** Whether this package's parser reads a parsed row's text, through the row's root, under `mode`. */
+const parserReads = (row: ParsedRow, mode: OracleMode): boolean => {
+  const grammar = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]);
+  const root = "expr" in row ? grammar.expression : "cond" in row ? grammar.condition : grammar.statements;
+  try {
+    root.parse(parsedText(row));
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
 const GOLDEN: GoldenEntry[] = read("./acceptance.golden.json");
@@ -78,10 +143,14 @@ describe("the SQL Server oracle corpus", () => {
         expect(ORACLE_MODES, label(row)).toContain(mode);
         expect(expectOf(row, mode), `${mode}: ${label(row)}`).toBeDefined();
       }
-      expect(Object.keys(row.lexer).sort(), label(row)).toEqual([...modes].sort());
-      if (typeof row.expect !== "string") expect(Object.keys(row.expect).sort(), label(row)).toEqual([...modes].sort());
+      if (isSql(row)) {
+        expect(Object.keys(row.lexer).sort(), label(row)).toEqual([...modes].sort());
+        if (typeof row.expect !== "string") {
+          expect(Object.keys(row.expect).sort(), label(row)).toEqual([...modes].sort());
+        }
+      }
       // A row that set PARSEONLY or NOEXEC would change how every later row is answered.
-      expect(/\b(PARSEONLY|NOEXEC)\b/i.test(row.sql), label(row)).toBe(false);
+      expect(/\b(PARSEONLY|NOEXEC)\b/i.test(sentText(row)), label(row)).toBe(false);
     }
   });
 
@@ -104,14 +173,18 @@ describe("the SQL Server oracle corpus", () => {
   it("agrees with both servers", () => {
     for (const row of ORACLE_ROWS) {
       const entry = entryOf(row);
+      if (!isSql(row)) {
+        for (const mode of modesOf(row)) {
+          expect(unionProblems(row, entry.v2022[mode], entry.v2019[mode]), `${mode}: ${label(row)}`).toEqual([]);
+        }
+        continue;
+      }
       for (const mode of modesOf(row)) {
         const v2022 = entry.v2022[mode];
         const v2019 = entry.v2019[mode];
         // A row with an `invalid` answer names the check SQL Server makes.
         if (v2022?.status === "invalid" || v2019?.status === "invalid") {
-          expect(noteBody(row).startsWith("check:"), `${mode}, a check: needs a \`check:\` note: ${label(row)}`).toBe(
-            true,
-          );
+          expect(namesCheck(row), `${mode}, a check: needs a \`check:\` note: ${label(row)}`).toBe(true);
         }
         expect(v2022?.status, `2022, ${mode}: ${label(row)}`).toBe(expectOf(row, mode));
         expect(v2019?.status, `2019, ${mode}: ${label(row)}`).toBe(row.v2019?.expect ?? expectOf(row, mode));
@@ -124,8 +197,51 @@ describe("the SQL Server oracle corpus", () => {
     }
   });
 
+  it("holds the union rule's checks to fixture rows that break them", () => {
+    const row = (more: Partial<ParsedRow>): ParsedRow =>
+      ({ expr: "1", expect: "accepted", note: "x", ...more }) as ParsedRow;
+    const ok: Answer = { status: "accepted" };
+    const rejected: Answer = { status: "rejected", errors: [102] };
+    const invalid: Answer = { status: "invalid", errors: [195] };
+    expect(unionProblems(row({ expect: "rejected" }), ok, ok)).toEqual([
+      "the parser should have accepted it, the row says rejected",
+    ]);
+    expect(unionProblems(row({}), rejected, rejected)).toEqual([
+      "the parser should have rejected it, the row says accepted",
+    ]);
+    expect(unionProblems(row({ note: "x: check: 195" }), ok, rejected)).toEqual([
+      "`only` should be 2022, the row says absent",
+    ]);
+    expect(unionProblems(row({ note: "check: 195", expect: "rejected" }), invalid, invalid)).toEqual([
+      "the parser should have accepted it, the row says rejected",
+    ]);
+    expect(
+      unionProblems(row({ note: "x", parserCheck: true, errors: [195], expect: "rejected" }), invalid, invalid),
+    ).toEqual(["an `invalid` answer needs a `check:` note"]);
+    expect(unionProblems(row({ note: "check: x", parserCheck: true, expect: "rejected" }), invalid, invalid)).toEqual([
+      "a `parserCheck` row pins its `errors`",
+    ]);
+    expect(unionProblems(row({ errors: [156] }), invalid, invalid)).toEqual([
+      "an `invalid` answer needs a `check:` note",
+      "2022 reported [195], the row says [156]",
+      "2019 reported [195], the row says [156]",
+    ]);
+    expect(unionProblems(row({ expect: "rejected", strict: "why" }), ok, ok)).toEqual([]);
+    expect(unionProblems(row({ lax: "why" }), rejected, rejected)).toEqual([]);
+  });
+
+  it("is read by the parser as each row says, under every mode it lists", () => {
+    for (const row of ORACLE_ROWS) {
+      if (isSql(row)) continue;
+      for (const mode of modesOf(row)) {
+        expect(parserReads(row, mode), `${mode}: ${label(row)}`).toBe(row.expect === "accepted");
+      }
+    }
+  });
+
   it("is lexed as each row says, under every mode it lists", () => {
     for (const row of ORACLE_ROWS) {
+      if (!isSql(row)) continue;
       for (const mode of modesOf(row)) {
         const reading = row.lexer[mode]!;
         if ("error" in reading) expect(() => lexAll(row.sql, mode), `${mode}: ${label(row)}`).toThrow(reading.error);
