@@ -28998,6 +28998,44 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE TABLE t (a INT, b CHAR(3) AS (CAST(a AS CHAR CHARACTER SET `select`)))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1115
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1115
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE t (a VARCHAR(3), CHECK (a COLLATE `select` = 'x'))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v84": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1273
+      }
+    },
+    "v80": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errno": 1273
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE TABLE t (a VARCHAR(3) CHARACTER SET binary COLLATE binary) CHARSET binary",
     "modes": [
       "DEFAULT"

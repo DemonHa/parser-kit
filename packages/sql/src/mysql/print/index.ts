@@ -62,9 +62,11 @@ export const createMysqlPrinter = (modes: Iterable<string> = []): MysqlPrinter =
 /** A name, always backticked (valid in every mode). */
 export const quoteName = (name: string): string => `\`${name.replace(/`/g, "``")}\``;
 
-/** A charset or collation name: bare when plain, else a string. */
+/** A charset or collation name: bare when plain and no reserved word (BINARY is one), else a string. */
 const charsetName = (name: string, str: (value: string) => string): string =>
-  /^[A-Za-z0-9_]+$/.test(name) ? name : str(name);
+  /^[A-Za-z0-9_]+$/.test(name) && (!NEVER_NAMES.has(name.toUpperCase()) || name.toUpperCase() === "BINARY")
+    ? name
+    : str(name);
 
 const ESCAPES: Readonly<Record<string, string>> = {
   "\\": "\\\\",
