@@ -14,8 +14,8 @@ import { familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from ".
 import { sqliteStatements } from "../sqlite-adapter";
 import { PRINTER_CASES, STATEMENTS } from "./tables-corpus";
 
-/** The query statements L5 added, which query-print.test.ts holds. */
-type QueryStmtKind = "select" | "createView" | "dropView" | "createTableAs";
+/** The query statements L5 added, which query-print.test.ts holds, and L6's DROP TRIGGER, which dml-print.test.ts holds. */
+type QueryStmtKind = "select" | "createView" | "dropView" | "createTableAs" | "dropTrigger";
 /** Every DDL variant; the type checker keeps each list complete. */
 const STMT_KINDS: Record<Exclude<StmtKind, QueryStmtKind>, true> = {
   createTable: true,

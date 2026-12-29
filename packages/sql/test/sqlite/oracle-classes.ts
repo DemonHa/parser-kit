@@ -27,10 +27,12 @@
 // - `invalid`: raised by the statement's final action or later (name
 //   resolution, code generation, the planner). The grammar took the text, so
 //   the parser accepts. Those marked `shape` below are end-of-statement rules
-//   the tokens alone decide in statements not parsed yet (triggers, INSERT,
-//   RETURNING) or raised by name resolution: the slice that parses each
-//   decides, with L4's and L5's mirrored ones as precedent (L5: CREATE VIEW's
-//   parameters, a `check` in `create_view`).
+//   raised by name resolution, or the tokens alone decide but something defers
+//   them. The ones the tokens alone decide and nothing defers are mirrored as
+//   `check`s in their own kind: L4's, L5's CREATE VIEW parameters
+//   (`create_view`) and L6's trigger variables (`create_trigger`); L6 decided
+//   the upsert target's NULLS and RETURNING's `TABLE.*` stay `invalid` (both
+//   come after the table lookup).
 // - `limit`: a size limit (`sqlite3_limit`, or a fixed one). Not grammar, so
 //   the parser doesn't mirror it: rows carry a `lax: limit` note.
 //
@@ -172,7 +174,8 @@ export const RULES: readonly Rule[] = [
   C("nulls", /^unsupported use of NULLS (FIRST|LAST)$/, ["create_table", "create_trigger"]),
   // shape, mirrored (L4): sqlite3CreateIndex raises it at the end, before it looks the table up.
   C("index nulls", /^unsupported use of NULLS (FIRST|LAST)$/, ["create_index"]),
-  I(/^unsupported use of NULLS (FIRST|LAST)$/, ["insert"]), // shape, at the end
+  // decided (L6): an upsert target's NULLS is raised after the table lookup, so it stays invalid outside a trigger.
+  I(/^unsupported use of NULLS (FIRST|LAST)$/, ["insert"]),
   C("default not constant", /^default value of column \[.+\] is not constant$/, ["create_table", "alter_add_column"]),
   C("generated default", /^cannot use DEFAULT on a generated column$/, ["create_table", "alter_add_column"]),
   C("generated column", /^error in generated column "/, ["create_table", "alter_add_column"]),
@@ -242,6 +245,8 @@ export const RULES: readonly Rule[] = [
   C("add column key", /^Cannot add a (PRIMARY KEY|UNIQUE) column$/, ["alter_add_column"]),
   // shape, mirrored (L5): sqlite3CreateView raises it first, before StartTable and any name lookup.
   C("view parameters", /^parameters are not allowed in views$/, ["create_view"]),
+  // shape, mirrored (L6): sqlite3FinishTrigger raises it at the end, on the tokens alone, before any name lookup.
+  C("trigger variables", /^trigger cannot use variables$/, ["create_trigger"]),
 
   // --- invalid: the end-of-statement shape rules (build.c EndTable and CreateView, attach.c via
   // FinishTrigger, alter.c AlterFinishAddColumn), then resolution, code generation and the planner.
@@ -251,7 +256,6 @@ export const RULES: readonly Rule[] = [
   I(/^missing datatype for /), // shape
   I(/^must have at least one non-generated column$/), // shape
   I(/^parameters are not allowed in views$/), // shape
-  I(/^trigger cannot use variables$/), // shape
   I(/^Cannot add a (PRIMARY KEY|UNIQUE) column$/), // shape
   I(/^(table|view) .+ already exists$/),
   I(/^index .+ already exists$/),
@@ -316,7 +320,8 @@ export const RULES: readonly Rule[] = [
   I(/^(\d+(st|nd|rd|th) )?ON CONFLICT clause does not match any PRIMARY KEY or UNIQUE constraint$/),
   I(/^cannot modify .+ because it is a view$/),
   I(/^(UPDATE|DELETE) RETURNING is not available on virtual tables$/),
-  I(/^RETURNING may not use "TABLE\.\*" wildcards$/), // shape
+  // decided (L6): raised after the table lookup (`insert into nosuch … returning nosuch.*` says no such table).
+  I(/^RETURNING may not use "TABLE\.\*" wildcards$/),
   I(/^foreign key mismatch - /),
   I(/^ORDER BY without LIMIT on /),
   I(/^use DROP (TABLE|VIEW) to delete (table|view) /),
@@ -368,22 +373,28 @@ export const readAll = (
     .subarray(answer.at ?? 0)
     .toString();
   // The statement ends at its first `;` token (comments and quoted names hold none), or, for CREATE
-  // TRIGGER, at the first `;` after its END; it is the last when only `;` tokens follow.
+  // TRIGGER, at the first `;` after its END; it is the last when only `;` tokens follow. The trigger's END
+  // is the first `end` right after a `;`: a body step ends in `;` and none starts with END, while END is a
+  // plain name inside a step (`set end = 1`) and a CASE's END never follows a `;`.
   const trigger = statementKind(rest) === "create_trigger";
   let ended = false;
   let afterEnd = !trigger;
-  let cases = 0;
+  let previous: Token<SqliteTokenType> | null = null;
   try {
     const stream = createSqliteLexer().parseLexer.tokenize(createInputStream(rest));
-    for (let token = stream.next(); token !== null; token = stream.next()) {
+    for (let token = stream.next(); token !== null; previous = token, token = stream.next()) {
       const semicolon = token.type === "punc" && token.value === ";";
       if (ended && !semicolon) return false;
       if (semicolon && afterEnd) ended = true;
-      if (trigger && token.type === "ident" && token.value === "case") cases++;
-      else if (trigger && token.type === "ident" && token.value === "end") {
-        // A CASE's END closes the CASE; the trigger's own END comes with no CASE open.
-        if (cases > 0) cases--;
-        else afterEnd = true;
+      if (
+        trigger &&
+        !afterEnd &&
+        token.type === "ident" &&
+        token.value === "end" &&
+        previous?.type === "punc" &&
+        previous.value === ";"
+      ) {
+        afterEnd = true;
       }
     }
   } catch {

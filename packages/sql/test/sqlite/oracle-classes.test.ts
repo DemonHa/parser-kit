@@ -111,6 +111,19 @@ describe("readAll", () => {
     const withCase = "create trigger r after insert on t begin select case when a then 1 end from x; end";
     expect(readAll(withCase, invalid)).toBe(true);
     expect(readAll(`${withCase}; select 2`, invalid)).toBe(false);
+    // END is a plain name in a body (L6): the trigger's own END is the first one right after a `;`.
+    for (const step of [
+      "update x set end = 1",
+      "insert into x(end) values (1)",
+      "delete from x where end",
+      "select end from x",
+      "select 1 as end",
+      "select x.end from x",
+    ]) {
+      const named = `create trigger r after insert on t begin ${step}; end`;
+      expect(readAll(named, invalid), step).toBe(true);
+      expect(readAll(`${named}; select 2`, invalid), step).toBe(false);
+    }
     // A refusal never read the whole text.
     expect(readAll("selec 1", { status: "rejected", message: 'near "selec": syntax error', statements: 0 })).toBe(
       false,

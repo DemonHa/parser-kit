@@ -733,14 +733,3 @@ const NAME_ROWS: StmtRow[] = SLOTS.flatMap(([slot, template, position]) =>
 );
 
 export const QUERY_ROWS: readonly StmtRow[] = [...HAND_ROWS, ...NAME_ROWS];
-
-/**
- * Texts both engines accept that L5's parser refuses: WITH before INSERT,
- * UPDATE and DELETE, which L6 routes. select.test.ts ("leaves WITH before INSERT, UPDATE and DELETE to L6") fails once any of
- * them parses, so L6 moves them into its rows.
- */
-export const PENDING_L6: readonly string[] = [
-  "with c as (select 1) insert into log values (1)",
-  "with c as (select 1) update t set a = 1",
-  "with c as (select 1) delete from t",
-];

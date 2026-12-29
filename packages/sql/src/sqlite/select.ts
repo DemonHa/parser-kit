@@ -205,8 +205,14 @@ export interface QueryKit {
 }
 
 export interface Queries {
-  /** A whole query (WITH, a compound, ORDER BY, LIMIT), the cursor on SELECT, VALUES or WITH. */
-  query(ctx: Ctx): Query;
+  /** A whole query (WITH, a compound, ORDER BY, LIMIT), the cursor on SELECT, VALUES or WITH, or with `w` read already. */
+  query(ctx: Ctx, w?: With): Query;
+  /** A WITH clause, the cursor on WITH (L6: a statement's WITH before INSERT, UPDATE or DELETE). */
+  withClause(ctx: Ctx): With;
+  /** FROM's items, the cursor on the first (L6: UPDATE … FROM). */
+  from(ctx: Ctx): From;
+  /** A result column (L6: RETURNING). */
+  selectItem(ctx: Ctx): SelectItem;
   /** A window after OVER, the cursor after OVER. */
   over(ctx: Ctx): Over;
 }
@@ -656,9 +662,9 @@ export const buildQueries = (kit: QueryKit): Queries => {
     return tok.value as SetOp["op"];
   };
 
-  const query = (ctx: Ctx): Query => {
-    const start = ctx.position();
-    const w = isWord(ctx.peek(), "with") ? withClause(ctx) : undefined;
+  const query = (ctx: Ctx, given?: With): Query => {
+    const start = given?.span.start ?? ctx.position();
+    const w = given ?? (isWord(ctx.peek(), "with") ? withClause(ctx) : undefined);
     const ones: One[] = [oneSelect(ctx)];
     const ops: SetOp["op"][] = [];
     let body: QueryBody = ones[0]!.body;
@@ -695,5 +701,5 @@ export const buildQueries = (kit: QueryKit): Queries => {
     return q;
   };
 
-  return { query, over };
+  return { query: (ctx, w) => query(ctx, w), over, withClause, from, selectItem };
 };

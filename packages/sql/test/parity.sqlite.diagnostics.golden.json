@@ -3279,7 +3279,7 @@
     "source": "create temp index z on t(a)",
     "errors": [
       {
-        "message": "Expected TABLE or VIEW but found \"index\" (1:12)",
+        "message": "Expected TABLE, VIEW or TRIGGER but found \"index\" (1:12)",
         "end": {
           "row": 1,
           "col": 17
@@ -3500,7 +3500,7 @@
     "source": "create temp virtual table z using m",
     "errors": [
       {
-        "message": "Expected TABLE or VIEW but found \"virtual\" (1:12)",
+        "message": "Expected TABLE, VIEW or TRIGGER but found \"virtual\" (1:12)",
         "end": {
           "row": 1,
           "col": 19
@@ -3994,7 +3994,7 @@
     "source": "drop column a",
     "errors": [
       {
-        "message": "Expected TABLE, VIEW or INDEX but found \"column\" (1:5)",
+        "message": "Expected TABLE, VIEW, INDEX or TRIGGER but found \"column\" (1:5)",
         "end": {
           "row": 1,
           "col": 11
@@ -11001,7 +11001,7 @@
     "source": "with c as (select 1)",
     "errors": [
       {
-        "message": "Expected SELECT but found end of input (1:20)",
+        "message": "Expected SELECT, VALUES, INSERT, REPLACE, UPDATE or DELETE but found end of input (1:20)",
         "end": {
           "row": 1,
           "col": 20
@@ -12695,6 +12695,3763 @@
         "end": {
           "row": 1,
           "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert or into t values (1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected ROLLBACK, ABORT, REPLACE, FAIL or IGNORE but found \"into\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert or raise into t values (1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected ROLLBACK, ABORT, REPLACE, FAIL or IGNORE but found \"raise\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert or nothing into t values (1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected ROLLBACK, ABORT, REPLACE, FAIL or IGNORE but found \"nothing\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "replace or ignore into t values (1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected INTO but found \"or\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert t values (1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected INTO but found \"t\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "replace t values (1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected INTO but found \"t\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:11)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert",
+    "errors": [
+      {
+        "message": "Expected INTO but found end of input (1:6)",
+        "end": {
+          "row": 1,
+          "col": 6
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH or DEFAULT VALUES but found end of input (1:13)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t junk",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH or DEFAULT VALUES but found \"junk\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into main.aux.t values (1)",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH or DEFAULT VALUES but found \".\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t x values (1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH or DEFAULT VALUES but found \"x\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t as values (1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"values\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t() values ()",
+    "errors": [
+      {
+        "message": "Expected a column name but found \")\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t(a,) values (1)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \")\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t(a collate nocase) values (1)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"collate\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t(a desc) values (1)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"desc\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t(t.a) values (1)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \".\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t default",
+    "errors": [
+      {
+        "message": "Expected VALUES but found end of input (1:21)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t default values (1)",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"(\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u default values on conflict do nothing",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t values ()",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t values (default)",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"default\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t values",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found end of input (1:20)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t values (1, 2, 3),",
+    "errors": [
+      {
+        "message": "Expected \"(\" but found end of input (1:31)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t values (1, 2, 3) order by 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t (select 1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"select\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t values (?0, 1, 2)",
+    "errors": [
+      {
+        "message": "variable number must be between ?1 and ?32766 (1:22)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as (select 1) pragma x",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, INSERT, REPLACE, UPDATE or DELETE but found \"pragma\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as (select 1) create table z(a)",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, INSERT, REPLACE, UPDATE or DELETE but found \"create\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as (select 1) with d as (select 2) delete from t",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, INSERT, REPLACE, UPDATE or DELETE but found \"with\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as (select 1) insert into log default",
+    "errors": [
+      {
+        "message": "Expected VALUES but found end of input (1:44)",
+        "end": {
+          "row": 1,
+          "col": 44
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "select * from (with c as (select 1) insert into log values (1))",
+    "errors": [
+      {
+        "message": "Expected SELECT but found \"insert\" (1:36)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "with c as (insert into log values (1)) select 1",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES or WITH but found \"insert\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict do nothing on conflict (id) do nothing",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:54)",
+        "end": {
+          "row": 1,
+          "col": 56
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict do nothing on conflict do nothing",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:54)",
+        "end": {
+          "row": 1,
+          "col": 56
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict () do nothing",
+    "errors": [
+      {
+        "message": "Expected an expression but found \")\" (1:44)",
+        "end": {
+          "row": 1,
+          "col": 45
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict where 1 do nothing",
+    "errors": [
+      {
+        "message": "Expected DO but found \"where\" (1:43)",
+        "end": {
+          "row": 1,
+          "col": 48
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict",
+    "errors": [
+      {
+        "message": "Expected DO but found end of input (1:42)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict do",
+    "errors": [
+      {
+        "message": "Expected NOTHING or UPDATE but found end of input (1:45)",
+        "end": {
+          "row": 1,
+          "col": 45
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict do junk",
+    "errors": [
+      {
+        "message": "Expected NOTHING or UPDATE but found \"junk\" (1:46)",
+        "end": {
+          "row": 1,
+          "col": 50
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on do nothing",
+    "errors": [
+      {
+        "message": "Expected CONFLICT but found \"do\" (1:34)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict do update a = 1",
+    "errors": [
+      {
+        "message": "Expected SET but found \"a\" (1:53)",
+        "end": {
+          "row": 1,
+          "col": 54
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict do update set a = 1 from t",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"from\" (1:63)",
+        "end": {
+          "row": 1,
+          "col": 67
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u select * from u on conflict do nothing",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"do\" (1:42)",
+        "end": {
+          "row": 1,
+          "col": 44
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u select u.* from u join t on conflict do nothing",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"do\" (1:51)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u select u.* from u, t on conflict do nothing",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"do\" (1:47)",
+        "end": {
+          "row": 1,
+          "col": 49
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u select * from u as x on conflict do nothing",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"do\" (1:47)",
+        "end": {
+          "row": 1,
+          "col": 49
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u select * from u indexed by ti on conflict do nothing",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"do\" (1:56)",
+        "end": {
+          "row": 1,
+          "col": 58
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u select * from (select 1, 2, 3) on conflict do nothing",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"do\" (1:57)",
+        "end": {
+          "row": 1,
+          "col": 59
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u select * from json_each(1) on conflict do nothing",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"do\" (1:53)",
+        "end": {
+          "row": 1,
+          "col": 55
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u select * from (u) on conflict do nothing",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"do\" (1:44)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) returning",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:40)",
+        "end": {
+          "row": 1,
+          "col": 40
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) returning a,",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:43)",
+        "end": {
+          "row": 1,
+          "col": 43
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) returning a from u",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"from\" (1:43)",
+        "end": {
+          "row": 1,
+          "col": 47
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) returning a order by 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:43)",
+        "end": {
+          "row": 1,
+          "col": 48
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) returning id on conflict do nothing",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:44)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t returning",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:23)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update or t set a = 1",
+    "errors": [
+      {
+        "message": "Expected ROLLBACK, ABORT, REPLACE, FAIL or IGNORE but found \"t\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t x set a = 1",
+    "errors": [
+      {
+        "message": "Expected SET but found \"x\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t indexed by ti as x set a = 1",
+    "errors": [
+      {
+        "message": "Expected SET but found \"as\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t indexed ti set a = 1",
+    "errors": [
+      {
+        "message": "Expected BY but found \"ti\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t not set a = 1",
+    "errors": [
+      {
+        "message": "Expected INDEXED but found \"set\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t",
+    "errors": [
+      {
+        "message": "Expected SET but found end of input (1:8)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set",
+    "errors": [
+      {
+        "message": "Expected a column name but found end of input (1:12)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a",
+    "errors": [
+      {
+        "message": "Expected \"=\" but found end of input (1:14)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a 1",
+    "errors": [
+      {
+        "message": "Expected \"=\" but found \"1\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a = ",
+    "errors": [
+      {
+        "message": "Expected an expression but found end of input (1:17)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a := 1",
+    "errors": [
+      {
+        "message": "unrecognized token: \":\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set t.a = 1",
+    "errors": [
+      {
+        "message": "Expected \"=\" but found \".\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a = 1,",
+    "errors": [
+      {
+        "message": "Expected a column name but found end of input (1:19)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a = 1 returning a where 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"where\" (1:31)",
+        "end": {
+          "row": 1,
+          "col": 36
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a = 1 order by a limit 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a = 1 limit 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"limit\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set () = ()",
+    "errors": [
+      {
+        "message": "Expected a column name but found \")\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a collate nocase) = (1)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \"collate\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (1)",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a) = (1, 2)",
+    "errors": [
+      {
+        "message": "1 columns assigned 2 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (1, 2, 3)",
+    "errors": [
+      {
+        "message": "2 columns assigned 3 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = a",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = -(1, 2)",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (1, 2) + 1",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (1), c = 1",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (1), c = 1_",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (1) where 1_",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (1) where from",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (1) from u",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (1) returning *",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (1);",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:13)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update nosuch set (a, b) = (1)",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:18)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (1) junk",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"junk\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (1) on",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"on\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, b) = (select 1), c = from",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"from\" (1:38)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict (id) do update set (a, b) = (1)",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:62)",
+        "end": {
+          "row": 1,
+          "col": 74
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict (id) do update set (a, b) = (1) on conflict do nothing",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:62)",
+        "end": {
+          "row": 1,
+          "col": 74
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict (id) do update set (a, b) = (1) where 1",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:62)",
+        "end": {
+          "row": 1,
+          "col": 74
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a = 1 from",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:23)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a = 1 from u on 1",
+    "errors": [
+      {
+        "message": "a JOIN clause is required before ON (1:26)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t from u set a = 1",
+    "errors": [
+      {
+        "message": "Expected SET but found \"from\" (1:9)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t x where x.a",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"x\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete t",
+    "errors": [
+      {
+        "message": "Expected FROM but found \"t\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from",
+    "errors": [
+      {
+        "message": "Expected a table name but found end of input (1:11)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t limit 1",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"limit\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t order by a",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete or ignore from t",
+    "errors": [
+      {
+        "message": "Expected FROM but found \"or\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t using u",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"using\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t, u",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \",\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after update of on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"on\" (1:33)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after update of (a) on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"(\" (1:33)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after update of t.a on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected ON but found \".\" (1:34)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert of a on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected ON but found \"of\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after delete of a on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected ON but found \"of\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert or update on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected ON but found \"or\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected DELETE, INSERT or UPDATE but found \"on\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z instead insert on v begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected OF but found \"insert\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t for each statement begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected ROW but found \"statement\" (1:44)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t for row begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected EACH but found \"row\" (1:39)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t when new.a for each row begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected BEGIN but found \"for\" (1:46)",
+        "end": {
+          "row": 1,
+          "col": 49
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t when begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected BEGIN but found \"select\" (1:46)",
+        "end": {
+          "row": 1,
+          "col": 52
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger if exists z after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected NOT but found \"exists\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t",
+    "errors": [
+      {
+        "message": "Expected BEGIN but found end of input (1:34)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH, INSERT, REPLACE, UPDATE or DELETE but found end of input (1:40)",
+        "end": {
+          "row": 1,
+          "col": 40
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin end",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH, INSERT, REPLACE, UPDATE or DELETE but found \"end\" (1:41)",
+        "end": {
+          "row": 1,
+          "col": 44
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select 1 end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found end of input (1:53)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select 1;",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH, INSERT, REPLACE, UPDATE or DELETE but found end of input (1:50)",
+        "end": {
+          "row": 1,
+          "col": 50
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select 1;; end",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH, INSERT, REPLACE, UPDATE or DELETE but found \";\" (1:50)",
+        "end": {
+          "row": 1,
+          "col": 51
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin ; select 1; end",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH, INSERT, REPLACE, UPDATE or DELETE but found \";\" (1:41)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select 1; end extra",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"extra\" (1:55)",
+        "end": {
+          "row": 1,
+          "col": 60
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select 1; end end",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"end\" (1:55)",
+        "end": {
+          "row": 1,
+          "col": 58
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z",
+    "errors": [
+      {
+        "message": "Expected DELETE, INSERT or UPDATE but found end of input (1:16)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger",
+    "errors": [
+      {
+        "message": "Expected a trigger name but found end of input (1:14)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger tr after insert on t begin select from; end",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"from\" (1:49)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select from; end",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"from\" (1:48)",
+        "end": {
+          "row": 1,
+          "col": 52
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log select 1 from t on conflict do nothing; end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"do\" (1:85)",
+        "end": {
+          "row": 1,
+          "col": 87
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin update log set (x, x) = (1); end",
+    "errors": [
+      {
+        "message": "2 columns assigned 1 values (1:56)",
+        "end": {
+          "row": 1,
+          "col": 68
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log default values; end",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES or WITH but found \"default\" (1:57)",
+        "end": {
+          "row": 1,
+          "col": 64
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin with c as (select 1) insert into log select * from c; end",
+    "errors": [
+      {
+        "message": "Expected SELECT but found \"insert\" (1:62)",
+        "end": {
+          "row": 1,
+          "col": 68
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin with c as (select 1) update log set x = 1; end",
+    "errors": [
+      {
+        "message": "Expected SELECT but found \"update\" (1:62)",
+        "end": {
+          "row": 1,
+          "col": 68
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin with c as (select 1) delete from log; end",
+    "errors": [
+      {
+        "message": "Expected SELECT but found \"delete\" (1:62)",
+        "end": {
+          "row": 1,
+          "col": 68
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin update log set x = 1 returning x; end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"returning\" (1:62)",
+        "end": {
+          "row": 1,
+          "col": 71
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from log returning x; end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"returning\" (1:57)",
+        "end": {
+          "row": 1,
+          "col": 66
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin pragma x; end",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH, INSERT, REPLACE, UPDATE or DELETE but found \"pragma\" (1:41)",
+        "end": {
+          "row": 1,
+          "col": 47
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin create table q(a); end",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH, INSERT, REPLACE, UPDATE or DELETE but found \"create\" (1:41)",
+        "end": {
+          "row": 1,
+          "col": 47
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin explain select 1; end",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH, INSERT, REPLACE, UPDATE or DELETE but found \"explain\" (1:41)",
+        "end": {
+          "row": 1,
+          "col": 48
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin begin; end",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH, INSERT, REPLACE, UPDATE or DELETE but found \"begin\" (1:41)",
+        "end": {
+          "row": 1,
+          "col": 46
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin drop table log; end",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH, INSERT, REPLACE, UPDATE or DELETE but found \"drop\" (1:41)",
+        "end": {
+          "row": 1,
+          "col": 45
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into main.log values (new.a); end",
+    "errors": [
+      {
+        "message": "qualified table names are not allowed on INSERT, UPDATE, and DELETE statements within triggers (1:41)",
+        "end": {
+          "row": 1,
+          "col": 76
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin update main.log set x = 1; end",
+    "errors": [
+      {
+        "message": "qualified table names are not allowed on INSERT, UPDATE, and DELETE statements within triggers (1:41)",
+        "end": {
+          "row": 1,
+          "col": 66
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from main.log; end",
+    "errors": [
+      {
+        "message": "qualified table names are not allowed on INSERT, UPDATE, and DELETE statements within triggers (1:41)",
+        "end": {
+          "row": 1,
+          "col": 61
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from main.log where 1; end",
+    "errors": [
+      {
+        "message": "qualified table names are not allowed on INSERT, UPDATE, and DELETE statements within triggers (1:41)",
+        "end": {
+          "row": 1,
+          "col": 69
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into main.log values (1); select from; end",
+    "errors": [
+      {
+        "message": "qualified table names are not allowed on INSERT, UPDATE, and DELETE statements within triggers (1:41)",
+        "end": {
+          "row": 1,
+          "col": 72
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from main.log",
+    "errors": [
+      {
+        "message": "qualified table names are not allowed on INSERT, UPDATE, and DELETE statements within triggers (1:41)",
+        "end": {
+          "row": 1,
+          "col": 61
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into main.log as l values (1); end",
+    "errors": [
+      {
+        "message": "qualified table names are not allowed on INSERT, UPDATE, and DELETE statements within triggers (1:41)",
+        "end": {
+          "row": 1,
+          "col": 77
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into main.log values (1) junk; end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"junk\" (1:73)",
+        "end": {
+          "row": 1,
+          "col": 77
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from main.log where 1 junk; end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"junk\" (1:70)",
+        "end": {
+          "row": 1,
+          "col": 74
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from main.log end end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"end\" (1:62)",
+        "end": {
+          "row": 1,
+          "col": 65
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from main.log where 1_; end",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:68)",
+        "end": {
+          "row": 1,
+          "col": 70
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin update log indexed by ti set x = 1; end",
+    "errors": [
+      {
+        "message": "the INDEXED BY clause is not allowed on UPDATE or DELETE statements within triggers (1:52)",
+        "end": {
+          "row": 1,
+          "col": 65
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from log indexed by ti; end",
+    "errors": [
+      {
+        "message": "the INDEXED BY clause is not allowed on UPDATE or DELETE statements within triggers (1:57)",
+        "end": {
+          "row": 1,
+          "col": 70
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from log indexed by ti where 1; end",
+    "errors": [
+      {
+        "message": "the INDEXED BY clause is not allowed on UPDATE or DELETE statements within triggers (1:57)",
+        "end": {
+          "row": 1,
+          "col": 70
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin update log indexed by ti set from; end",
+    "errors": [
+      {
+        "message": "the INDEXED BY clause is not allowed on UPDATE or DELETE statements within triggers (1:52)",
+        "end": {
+          "row": 1,
+          "col": 65
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin update log indexed by ti set x = 1_; end",
+    "errors": [
+      {
+        "message": "the INDEXED BY clause is not allowed on UPDATE or DELETE statements within triggers (1:52)",
+        "end": {
+          "row": 1,
+          "col": 65
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from log indexed by ti",
+    "errors": [
+      {
+        "message": "the INDEXED BY clause is not allowed on UPDATE or DELETE statements within triggers (1:57)",
+        "end": {
+          "row": 1,
+          "col": 70
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin update log indexed by ti; end",
+    "errors": [
+      {
+        "message": "Expected SET but found \";\" (1:65)",
+        "end": {
+          "row": 1,
+          "col": 66
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin update log indexed by ti junk; end",
+    "errors": [
+      {
+        "message": "Expected SET but found \"junk\" (1:66)",
+        "end": {
+          "row": 1,
+          "col": 70
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from log indexed by ti junk; end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"junk\" (1:71)",
+        "end": {
+          "row": 1,
+          "col": 75
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from log indexed by ti end end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"end\" (1:71)",
+        "end": {
+          "row": 1,
+          "col": 74
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin update log not indexed set x = 1; end",
+    "errors": [
+      {
+        "message": "the NOT INDEXED clause is not allowed on UPDATE or DELETE statements within triggers (1:52)",
+        "end": {
+          "row": 1,
+          "col": 63
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from log not indexed; end",
+    "errors": [
+      {
+        "message": "the NOT INDEXED clause is not allowed on UPDATE or DELETE statements within triggers (1:57)",
+        "end": {
+          "row": 1,
+          "col": 68
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin delete from log not indexed junk; end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"junk\" (1:69)",
+        "end": {
+          "row": 1,
+          "col": 73
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) returning x; end",
+    "errors": [
+      {
+        "message": "cannot use RETURNING in a trigger (1:41)",
+        "end": {
+          "row": 1,
+          "col": 79
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) returning *; end",
+    "errors": [
+      {
+        "message": "cannot use RETURNING in a trigger (1:41)",
+        "end": {
+          "row": 1,
+          "col": 79
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) returning x junk; end",
+    "errors": [
+      {
+        "message": "cannot use RETURNING in a trigger (1:41)",
+        "end": {
+          "row": 1,
+          "col": 84
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) returning x; select from; end",
+    "errors": [
+      {
+        "message": "cannot use RETURNING in a trigger (1:41)",
+        "end": {
+          "row": 1,
+          "col": 79
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) returning x",
+    "errors": [
+      {
+        "message": "cannot use RETURNING in a trigger (1:41)",
+        "end": {
+          "row": 1,
+          "col": 79
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) returning x, 1_",
+    "errors": [
+      {
+        "message": "cannot use RETURNING in a trigger (1:41)",
+        "end": {
+          "row": 1,
+          "col": 83
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) returning ?; end",
+    "errors": [
+      {
+        "message": "cannot use RETURNING in a trigger (1:41)",
+        "end": {
+          "row": 1,
+          "col": 79
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) returning x junk junk; end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"junk\" (1:85)",
+        "end": {
+          "row": 1,
+          "col": 89
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) returning; end",
+    "errors": [
+      {
+        "message": "Expected an expression but found \";\" (1:77)",
+        "end": {
+          "row": 1,
+          "col": 78
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log select 1_ returning x; end",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:64)",
+        "end": {
+          "row": 1,
+          "col": 66
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) on conflict (x nulls first) do nothing; end",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS FIRST (1:41)",
+        "end": {
+          "row": 1,
+          "col": 106
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) on conflict (x nulls first, x nulls last) do nothing; end",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS FIRST (1:41)",
+        "end": {
+          "row": 1,
+          "col": 120
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) on conflict (x nulls last) do nothing; select from; end",
+    "errors": [
+      {
+        "message": "unsupported use of NULLS LAST (1:41)",
+        "end": {
+          "row": 1,
+          "col": 105
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) on conflict (x nulls first) do nothing junk; end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"junk\" (1:107)",
+        "end": {
+          "row": 1,
+          "col": 111
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (1) on conflict (x nulls first) where 1_ do nothing; end",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:102)",
+        "end": {
+          "row": 1,
+          "col": 104
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create temp trigger main.z after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "temporary trigger may not have qualified name (1:0)",
+        "end": {
+          "row": 1,
+          "col": 44
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create temp trigger temp.z after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "temporary trigger may not have qualified name (1:0)",
+        "end": {
+          "row": 1,
+          "col": 44
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create temporary trigger if not exists main.z after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "temporary trigger may not have qualified name (1:0)",
+        "end": {
+          "row": 1,
+          "col": 63
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create temp trigger main.z after insert on t begin select from; end",
+    "errors": [
+      {
+        "message": "temporary trigger may not have qualified name (1:0)",
+        "end": {
+          "row": 1,
+          "col": 44
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create temp trigger main.z after insert on t begin",
+    "errors": [
+      {
+        "message": "temporary trigger may not have qualified name (1:0)",
+        "end": {
+          "row": 1,
+          "col": 44
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create temp trigger main.z after insert on t when 1_ begin select 1; end",
+    "errors": [
+      {
+        "message": "temporary trigger may not have qualified name (1:0)",
+        "end": {
+          "row": 1,
+          "col": 52
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create temp trigger main.z after insert on nosuch begin select 1; end",
+    "errors": [
+      {
+        "message": "temporary trigger may not have qualified name (1:0)",
+        "end": {
+          "row": 1,
+          "col": 49
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create temp trigger main.z after insert on t begin select ?; end",
+    "errors": [
+      {
+        "message": "temporary trigger may not have qualified name (1:0)",
+        "end": {
+          "row": 1,
+          "col": 44
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create temp trigger main.z after insert on t junk",
+    "errors": [
+      {
+        "message": "Expected BEGIN but found \"junk\" (1:45)",
+        "end": {
+          "row": 1,
+          "col": 49
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create temp trigger main.z junk",
+    "errors": [
+      {
+        "message": "Expected DELETE, INSERT or UPDATE but found \"junk\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select ?; end",
+    "errors": [
+      {
+        "message": "trigger cannot use variables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 54
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select ?1; end",
+    "errors": [
+      {
+        "message": "trigger cannot use variables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 55
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select :a; end",
+    "errors": [
+      {
+        "message": "trigger cannot use variables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 55
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select @a, $b; end",
+    "errors": [
+      {
+        "message": "trigger cannot use variables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 59
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t when ? begin select 1; end",
+    "errors": [
+      {
+        "message": "trigger cannot use variables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 61
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select ? from nosuch; end",
+    "errors": [
+      {
+        "message": "trigger cannot use variables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 66
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select ?; select ?; end",
+    "errors": [
+      {
+        "message": "trigger cannot use variables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 64
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select ?; end;",
+    "errors": [
+      {
+        "message": "trigger cannot use variables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 54
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into log values (?); end",
+    "errors": [
+      {
+        "message": "trigger cannot use variables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 72
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select ?; insert into main.log values (1); end",
+    "errors": [
+      {
+        "message": "qualified table names are not allowed on INSERT, UPDATE, and DELETE statements within triggers (1:51)",
+        "end": {
+          "row": 1,
+          "col": 82
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select ?0; end",
+    "errors": [
+      {
+        "message": "variable number must be between ?1 and ?32766 (1:48)",
+        "end": {
+          "row": 1,
+          "col": 50
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select ?00; end",
+    "errors": [
+      {
+        "message": "variable number must be between ?1 and ?32766 (1:48)",
+        "end": {
+          "row": 1,
+          "col": 51
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select ?; select ?0; end",
+    "errors": [
+      {
+        "message": "variable number must be between ?1 and ?32766 (1:58)",
+        "end": {
+          "row": 1,
+          "col": 60
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t when ?0 begin select 1; end",
+    "errors": [
+      {
+        "message": "variable number must be between ?1 and ?32766 (1:40)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select ?; end junk",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"junk\" (1:55)",
+        "end": {
+          "row": 1,
+          "col": 59
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select ?;",
+    "errors": [
+      {
+        "message": "Expected SELECT, VALUES, WITH, INSERT, REPLACE, UPDATE or DELETE but found end of input (1:50)",
+        "end": {
+          "row": 1,
+          "col": 50
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select 1_",
+    "errors": [
+      {
+        "message": "unrecognized token: \"1_\" (1:48)",
+        "end": {
+          "row": 1,
+          "col": 50
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin select ? end",
+    "errors": [
+      {
+        "message": "Expected \";\" but found end of input (1:53)",
+        "end": {
+          "row": 1,
+          "col": 53
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on nosuch begin select ?; end",
+    "errors": [
+      {
+        "message": "trigger cannot use variables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 59
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger aux.z after insert on at begin select ?; select * from main.t; end",
+    "errors": [
+      {
+        "message": "trigger cannot use variables (1:0)",
+        "end": {
+          "row": 1,
+          "col": 81
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop trigger",
+    "errors": [
+      {
+        "message": "Expected a name but found end of input (1:12)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop trigger if z",
+    "errors": [
+      {
+        "message": "Expected EXISTS but found \"z\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop trigger tr, z",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \",\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop trigger main.aux.tr",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \".\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into order values (1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into returning values (1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"returning\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into Order values (1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into order.t values (1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into returning.t values (1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"returning\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into Order.t values (1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t as order values (1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"order\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t as returning values (1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"returning\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t as Order values (1, 2, 3)",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"order\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t(a, order) values (1, 2)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t(a, returning) values (1, 2)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into t(a, Order) values (1, 2)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "replace into order values (1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "replace into returning values (1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"returning\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "replace into Order values (1)",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update order set a = 1",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update returning set a = 1",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"returning\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update Order set a = 1",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t as order set a = 1",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t as returning set a = 1",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"returning\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t as Order set a = 1",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t indexed by order",
+    "errors": [
+      {
+        "message": "Expected an index name but found \"order\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t indexed by returning",
+    "errors": [
+      {
+        "message": "Expected an index name but found \"returning\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t indexed by Order",
+    "errors": [
+      {
+        "message": "Expected an index name but found \"order\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a = 1, order = 2",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a = 1, returning = 2",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set a = 1, Order = 2",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:20)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, order) = (1, 2)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, returning) = (1, 2)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "update t set (a, Order) = (1, 2)",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict do update set order = 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:57)",
+        "end": {
+          "row": 1,
+          "col": 62
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict do update set returning = 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:57)",
+        "end": {
+          "row": 1,
+          "col": 66
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "insert into u values (1, 2, 3) on conflict do update set Order = 1",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:57)",
+        "end": {
+          "row": 1,
+          "col": 62
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from order",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from returning",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"returning\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from Order",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t as order",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"order\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t as returning",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"returning\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t as Order",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"order\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t returning a order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t returning a returning",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"returning\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t returning a left",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"left\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t returning a Order",
+    "errors": [
+      {
+        "message": "Expected the end of the statement but found \"order\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t returning a as order",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"order\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t returning a as returning",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"returning\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "delete from t returning a as Order",
+    "errors": [
+      {
+        "message": "Expected an alias but found \"order\" (1:29)",
+        "end": {
+          "row": 1,
+          "col": 34
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger order after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a trigger name but found \"order\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger returning after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a trigger name but found \"returning\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger if after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected NOT but found \"after\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger Order after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a trigger name but found \"order\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger order.z after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a trigger name but found \"order\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger returning.z after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a trigger name but found \"returning\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger if.z after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected NOT but found \".\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger Order.z after insert on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a trigger name but found \"order\" (1:15)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on order begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:33)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on returning begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"returning\" (1:33)",
+        "end": {
+          "row": 1,
+          "col": 42
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on Order begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:33)",
+        "end": {
+          "row": 1,
+          "col": 38
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after update of a, order on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:36)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after update of a, returning on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:36)",
+        "end": {
+          "row": 1,
+          "col": 45
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after update of a, Order on t begin select 1; end",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:36)",
+        "end": {
+          "row": 1,
+          "col": 41
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into order values (1); end",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:53)",
+        "end": {
+          "row": 1,
+          "col": 58
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into returning values (1); end",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"returning\" (1:53)",
+        "end": {
+          "row": 1,
+          "col": 62
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin insert into Order values (1); end",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"order\" (1:53)",
+        "end": {
+          "row": 1,
+          "col": 58
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin update log set order = 1; end",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:56)",
+        "end": {
+          "row": 1,
+          "col": 61
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin update log set returning = 1; end",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"returning\" (1:56)",
+        "end": {
+          "row": 1,
+          "col": 65
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "create trigger z after insert on t begin update log set Order = 1; end",
+    "errors": [
+      {
+        "message": "Expected a column name but found \"order\" (1:56)",
+        "end": {
+          "row": 1,
+          "col": 61
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop trigger order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop trigger returning",
+    "errors": [
+      {
+        "message": "Expected a name but found \"returning\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop trigger if",
+    "errors": [
+      {
+        "message": "Expected EXISTS but found end of input (1:15)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": null
+  },
+  {
+    "source": "drop trigger Order",
+    "errors": [
+      {
+        "message": "Expected a name but found \"order\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 18
         }
       }
     ],

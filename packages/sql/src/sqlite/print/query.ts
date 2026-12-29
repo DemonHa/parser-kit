@@ -52,6 +52,12 @@ export interface QueryDocs {
 export interface QueryPrinter {
   query(q: Query): Doc;
   over(o: Over): Doc;
+  /** A WITH clause (L6: before INSERT, UPDATE or DELETE). */
+  withClause(w: With): Doc;
+  /** FROM's items (L6: UPDATE … FROM), followed by no name-like word. */
+  from(f: From): Doc;
+  /** A result column (L6: RETURNING), followed by no name-like word. */
+  selectItem(item: SelectItem): Doc;
 }
 
 const name = (n: Name, position: NamePosition = "column"): string => nameIn(n.name, n.quote, position);
@@ -336,5 +342,5 @@ export const buildQueryPrinter = (docs: QueryDocs): QueryPrinter => {
     return group(join(line, parts));
   };
 
-  return { query, over };
+  return { query, over, withClause, from: (f) => from(f), selectItem: (item) => selectItem(item, false) };
 };

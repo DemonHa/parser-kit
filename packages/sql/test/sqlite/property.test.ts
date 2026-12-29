@@ -1,6 +1,6 @@
-// R1 for SQLite expressions, DDL and session statements and queries: generated
-// text (arbitraries.ts, table-arbitraries.ts, session-arbitraries.ts,
-// query-arbitraries.ts) parses, prints
+// R1 for SQLite expressions, DDL and session statements, queries, and DML and
+// triggers: generated text (arbitraries.ts, table-arbitraries.ts,
+// session-arbitraries.ts, query-arbitraries.ts, dml-arbitraries.ts) parses, prints
 // back to the same tree and prints the same again, at every width. Seeded and
 // capped as the PostgreSQL property tests are (harness/property.ts).
 
@@ -10,6 +10,7 @@ import { roundTrips, run, TIMEOUT } from "../harness/property";
 import { WIDTHS } from "../harness/round-trip";
 import { sqliteExpressions, sqliteStatements } from "../sqlite-adapter";
 import { expression } from "./arbitraries";
+import { dmlStatement, triggerStatement } from "./dml-arbitraries";
 import { query } from "./query-arbitraries";
 import { sessionStatement } from "./session-arbitraries";
 import { ddlStatement } from "./table-arbitraries";
@@ -103,4 +104,26 @@ describe("SQLite queries, generated", () => {
     },
     TIMEOUT,
   );
+});
+
+describe("SQLite DML and triggers, generated", () => {
+  const d = sqliteStatements();
+  for (const [what, arb] of [
+    ["DML", dmlStatement],
+    ["triggers", triggerStatement],
+  ] as const) {
+    it(
+      `R1: ${what} print back to the same tree`,
+      () => {
+        fc.assert(
+          fc.property(arb(), (text) => {
+            const failures = roundTrips(d, text, OPTION_SETS);
+            if (failures.length > 0) throw new Error(failures.join("\n"));
+          }),
+          run(200),
+        );
+      },
+      TIMEOUT,
+    );
+  }
 });

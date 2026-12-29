@@ -8,7 +8,7 @@
 // reference (`a`, `t.a`, `main.t.a`, quoted or not), and the columns `*` and
 // `t.*` expand to, when the query reads only tables (no subquery or CTE, whose
 // own unaliased columns would be named by their text too). column-names.test.ts
-// pins the rule without an engine.
+// pins the rule without an engine. RETURNING (L6) follows it: `comparableReturning`.
 
 import type { Query, SelectItem, TableRef } from "../../src/sqlite/select";
 
@@ -55,4 +55,16 @@ export const comparableNames = (q: Query, names: readonly string[]): (string | n
     return names.map(() => null);
   }
   return names.map((n, i) => (stableItem(body.items[i]!, false) ? n : null));
+};
+
+/**
+ * RETURNING's result-column names (L6), by the same rule: a star expands the
+ * target table's columns, so it is stable; an unaliased expression that isn't
+ * a bare column is named by its text. With a star among unstable items, every
+ * name is null (the star's width isn't known without the schema).
+ */
+export const comparableReturning = (items: readonly SelectItem[], names: readonly string[]): (string | null)[] => {
+  if (items.every((item) => stableItem(item, true))) return [...names];
+  if (items.some((item) => item.kind !== "expr") || items.length !== names.length) return names.map(() => null);
+  return names.map((n, i) => (stableItem(items[i]!, false) ? n : null));
 };

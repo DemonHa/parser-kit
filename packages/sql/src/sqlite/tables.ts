@@ -36,6 +36,7 @@
 // unknown column in a key) are the engine's, not the parser's.
 
 import type { Position, Span } from "@parser-kit/core";
+import type { CreateTrigger } from "./dml";
 import type { Expr, OrderItem, QualifiedName, Quote, TypeName } from "./grammar";
 import { quoteOf, sourceBetween } from "./lexer";
 import type { Query } from "./select";
@@ -191,6 +192,8 @@ export type Stmt =
       span: Span;
     }
   | { kind: "dropView"; ifExists?: true; name: QualifiedName; span: Span }
+  /** DROP TRIGGER (L6). */
+  | { kind: "dropTrigger"; ifExists?: true; name: QualifiedName; span: Span }
   /** `CREATE TABLE … AS query`: no columns, constraints or options. */
   | {
       kind: "createTableAs";
@@ -217,8 +220,11 @@ export interface ExprKit {
   query(ctx: Ctx): Query;
   /** How many parameters the expression grammar has numbered so far in this parse (not `?0`, not past the limit). */
   numberedParameters(ctx: Ctx): number;
+  /** CREATE TRIGGER (L6's dml.ts), the cursor on TRIGGER, CREATE (and TEMP) read from `start`. */
+  trigger(ctx: Ctx, start: Position, temp: "temp" | "temporary" | undefined): CreateTrigger;
 }
 
+const DROP_KINDS = { table: "dropTable", view: "dropView", index: "dropIndex", trigger: "dropTrigger" } as const;
 const CONFLICT_ACTIONS: readonly ConflictAction[] = ["rollback", "abort", "fail", "ignore", "replace"];
 const STD_TYPES = new Set(["INT", "INTEGER", "REAL", "TEXT", "BLOB", "ANY"]);
 /** The words that start a table constraint, which no column name can be. */
@@ -390,7 +396,8 @@ export const strictTypeError = (table: string, column: string, type: DeclaredTyp
 // --- the rules ---
 
 export interface Statements {
-  statement(ctx: Ctx): Stmt;
+  /** CREATE, ALTER or DROP: CREATE TRIGGER is dml.ts's, through the kit. */
+  statement(ctx: Ctx): Stmt | CreateTrigger;
   /** A parenthesised list of column names (`eidlist`), with its check: for CTE columns. */
   columnList(ctx: Ctx): Name[];
 }
@@ -1093,7 +1100,7 @@ export const buildStatements = (kit: ExprKit): Statements => {
     return stmt;
   };
 
-  const create = (ctx: Ctx): Stmt => {
+  const create = (ctx: Ctx): Stmt | CreateTrigger => {
     const start = ctx.position();
     expectWord(ctx, "create");
     const tok = ctx.peek();
@@ -1101,18 +1108,20 @@ export const buildStatements = (kit: ExprKit): Statements => {
       ctx.next();
       const temp = tok.value as "temp" | "temporary";
       if (isWord(ctx.peek(), "view")) return createView(ctx, start, temp);
-      if (!isWord(ctx.peek(), "table")) return expected(ctx, "TABLE or VIEW");
+      if (isWord(ctx.peek(), "trigger")) return kit.trigger(ctx, start, temp);
+      if (!isWord(ctx.peek(), "table")) return expected(ctx, "TABLE, VIEW or TRIGGER");
       return createTable(ctx, start, temp);
     }
     if (isWord(tok, "table")) return createTable(ctx, start, undefined);
     if (isWord(tok, "view")) return createView(ctx, start, undefined);
+    if (isWord(tok, "trigger")) return kit.trigger(ctx, start, undefined);
     if (isWord(tok, "unique")) {
       ctx.next();
       return createIndex(ctx, start, true);
     }
     if (isWord(tok, "index")) return createIndex(ctx, start, false);
     if (isWord(tok, "virtual")) return createVirtualTable(ctx, start);
-    return expected(ctx, "TABLE, VIEW, INDEX or VIRTUAL TABLE");
+    return expected(ctx, "TABLE, VIEW, INDEX, VIRTUAL TABLE or TRIGGER");
   };
 
   const alter = (ctx: Ctx): Stmt => {
@@ -1179,12 +1188,12 @@ export const buildStatements = (kit: ExprKit): Statements => {
     const start = ctx.position();
     expectWord(ctx, "drop");
     const tok = ctx.peek();
-    if (!isWord(tok, "table", "index", "view")) return expected(ctx, "TABLE, VIEW or INDEX");
+    if (!isWord(tok, "table", "index", "view", "trigger")) return expected(ctx, "TABLE, VIEW, INDEX or TRIGGER");
     ctx.next();
     const exists = ifExists(ctx);
     const name = fullname(ctx);
     return {
-      kind: tok.value === "table" ? "dropTable" : tok.value === "view" ? "dropView" : "dropIndex",
+      kind: DROP_KINDS[tok.value as keyof typeof DROP_KINDS],
       ...(exists && { ifExists: true as const }),
       name,
       span: spanFrom(start, ctx),

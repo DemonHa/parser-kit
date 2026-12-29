@@ -5,8 +5,8 @@
 // node-sql-parser's Sqlite mode, and fails when an outcome moves, as
 // pg-coverage.ts does for PostgreSQL. Areas mirror pg-coverage's; each SQLite
 // slice adds the areas it parses (L4: tables and indexes, virtual tables,
-// ALTER/DROP; L5: queries, views; L7: pragmas and session; later: triggers,
-// DML, upserts, dumps).
+// ALTER/DROP; L5: queries, views; L7: pragmas and session; L6: DML, upserts,
+// triggers; later: dumps).
 //
 // "Accepts" only means "parses without throwing". The bucket `"sql-lite"`
 // (harness/coverage.ts) means "this package only", not "SQLite": the name is
@@ -235,6 +235,103 @@ export const SQLITE_BATTERY: BatteryRow[] = [
       "sql-lite",
       'CREATE VIEW "app_summary" AS SELECT "app_book"."author_id", COUNT(*) AS "n" FROM "app_book" GROUP BY "app_book"."author_id"',
     ],
+  ]),
+  ...section("DML", [
+    ["sqlite3-dump", "both", "INSERT INTO users VALUES(1,'ada','ada@example.com');"],
+    ["sqlite3-dump", "both", "INSERT INTO \"migrations\" VALUES(1,'0001_init');"],
+    ["sqlite3-dump", "both", "INSERT INTO sqlite_sequence VALUES('migrations',3);"],
+    ["sqlite3-dump", "both", "INSERT INTO files VALUES(1,X'89504e47');"],
+    ["hand", "both", "INSERT INTO users (name, email) VALUES ('ada', 'ada@example.com'), ('bob', NULL);"],
+    ["hand", "sql-lite", "INSERT INTO users DEFAULT VALUES;"],
+    ["hand", "both", "INSERT INTO archive SELECT * FROM users WHERE created < ?;"],
+    ["hand", "sql-lite", "INSERT OR IGNORE INTO tags (name) VALUES (?);"],
+    ["hand", "sql-lite", "INSERT OR REPLACE INTO settings (key, value) VALUES ('theme', 'dark');"],
+    ["hand", "sql-lite", "REPLACE INTO settings (key, value) VALUES ('theme', 'dark');"],
+    ["drizzle", "sql-lite", 'insert into "users" ("id", "name") values (?, ?) returning "id", "name";'],
+    [
+      "prisma",
+      "sql-lite",
+      'INSERT INTO "main"."User" ("email", "name") VALUES (?,?) RETURNING "id" AS "id", "email" AS "email";',
+    ],
+    ["knex/sequelize", "both", "insert into `users` (`name`) values ('ada');"],
+    ["django", "sql-lite", 'UPDATE "auth_user" SET "last_login" = ? WHERE "auth_user"."id" = ?;'],
+    ["hand", "both", "UPDATE users SET name = 'ada', email = NULL WHERE id = 1;"],
+    ["hand", "sql-lite", "UPDATE OR IGNORE users SET email = lower(email);"],
+    ["hand", "sql-lite", "UPDATE inventory SET qty = qty - s.qty FROM sales AS s WHERE inventory.id = s.item;"],
+    ["hand", "sql-lite", "UPDATE points SET (x, y) = (y, x) WHERE id = 1;"],
+    ["hand", "sql-lite", "UPDATE users SET visits = visits + 1 WHERE id = ? RETURNING visits;"],
+    ["rails", "sql-lite", 'DELETE FROM "users" WHERE "users"."id" = ?;'],
+    ["hand", "both", "DELETE FROM sessions WHERE expires < strftime('%s', 'now');"],
+    ["hand", "sql-lite", "DELETE FROM jobs WHERE id IN (SELECT id FROM jobs ORDER BY id LIMIT 10) RETURNING *;"],
+    ["hand", "sql-lite", "WITH old AS (SELECT id FROM logs WHERE ts < 0) DELETE FROM logs WHERE id IN old;"],
+  ]),
+  ...section("upserts", [
+    ["hand", "sql-lite", "INSERT INTO kv (k, v) VALUES ('a', 1) ON CONFLICT (k) DO UPDATE SET v = excluded.v;"],
+    ["hand", "sql-lite", "INSERT INTO kv (k, v) VALUES ('a', 1) ON CONFLICT DO NOTHING;"],
+    [
+      "hand",
+      "sql-lite",
+      "INSERT INTO kv (k, v) VALUES ('a', 1) ON CONFLICT (k) WHERE v IS NOT NULL DO UPDATE SET v = v + 1 WHERE v < 10;",
+    ],
+    [
+      "hand",
+      "sql-lite",
+      "INSERT INTO kv SELECT k, v FROM staging WHERE true ON CONFLICT (k) DO UPDATE SET v = excluded.v;",
+    ],
+    [
+      "hand",
+      "sql-lite",
+      "INSERT INTO kv (k, v) VALUES (1, 2) ON CONFLICT (k) DO NOTHING ON CONFLICT DO UPDATE SET v = 0;",
+    ],
+    [
+      "drizzle",
+      "sql-lite",
+      'insert into "users" ("id", "name") values (?, ?) on conflict ("users"."id") do update set "name" = ?;',
+    ],
+    [
+      "prisma",
+      "sql-lite",
+      'INSERT INTO "main"."User" ("email") VALUES (?) ON CONFLICT ("email") DO UPDATE SET "name" = excluded."name" RETURNING "id";',
+    ],
+    [
+      "knex/sequelize",
+      "sql-lite",
+      "insert into `users` (`email`, `name`) values ('a@b.c', 'ada') on conflict (`email`) do nothing;",
+    ],
+    [
+      "django",
+      "sql-lite",
+      'INSERT INTO "app_counter" ("name", "n") VALUES (?, ?) ON CONFLICT("name") DO UPDATE SET "n" = EXCLUDED."n";',
+    ],
+  ]),
+  ...section("triggers", [
+    [
+      "sqlite3-dump",
+      "both",
+      "CREATE TRIGGER users_updated AFTER UPDATE ON users FOR EACH ROW BEGIN UPDATE users SET updated = CURRENT_TIMESTAMP WHERE id = old.id; END;",
+    ],
+    [
+      "hand",
+      "both",
+      "CREATE TRIGGER IF NOT EXISTS audit_delete BEFORE DELETE ON accounts BEGIN INSERT INTO audit (what, id) VALUES ('delete', old.id); END;",
+    ],
+    [
+      "hand",
+      "both",
+      "CREATE TEMP TRIGGER guard BEFORE INSERT ON orders WHEN new.qty <= 0 BEGIN SELECT RAISE(ABORT, 'qty must be positive'); END;",
+    ],
+    [
+      "hand",
+      "both",
+      "CREATE TRIGGER v_insert INSTEAD OF INSERT ON user_view BEGIN INSERT INTO users (name) VALUES (new.name); END;",
+    ],
+    [
+      "hand",
+      "both",
+      "CREATE TRIGGER fts_sync AFTER UPDATE OF body ON notes BEGIN DELETE FROM notes_fts WHERE rowid = old.id; INSERT INTO notes_fts (rowid, body) VALUES (new.id, new.body); END;",
+    ],
+    ["hand", "sql-lite", "DROP TRIGGER IF EXISTS audit_delete;"],
+    ["hand", "sql-lite", "DROP TRIGGER main.users_updated;"],
   ]),
   ...section("pragmas and session", [
     ["sqlite3-dump", "sql-lite", "PRAGMA foreign_keys=OFF;"],

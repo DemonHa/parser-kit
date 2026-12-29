@@ -7,16 +7,19 @@
 // left operand whose head is below its parent's even where it would read back
 // (`(a ISNULL) * 2`), since the printer decides without knowing where the
 // node sits and `c = (a ISNULL) + 1` needs it. Statements print through
-// print/tables.ts (DDL) and print/query.ts (queries, L5); subqueries, EXISTS
+// print/tables.ts (DDL), print/query.ts (queries, L5), print/session.ts (L7) and
+// print/dml.ts (DML and triggers, L6); subqueries, EXISTS
 // and OVER print through print/query.ts too.
 
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
 import { commaList, firstChar, parenList, parens } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
+import { isDmlStmt } from "../dml";
 import { BP, type Expr, type OrderItem, type QualifiedName, type Statement, type TypeName } from "../grammar";
 import type { NamePosition } from "../keywords";
 import { isSessionStmt } from "../session";
+import { buildDmlPrinter } from "./dml";
 import { endsInOpenLike, headOf, isNotAfterIs, rightMin, tailOf } from "./levels";
 import { nameIn } from "./names";
 import { buildQueryPrinter } from "./query";
@@ -275,7 +278,9 @@ const buildPrinter = (): SqlitePrinter => {
     exprText: (e) => oneLine(print(e)),
     statement: (s) => printStatement(s),
   });
-  const printStatement = (s: Statement): Doc => (isSessionStmt(s) ? printSession(s) : printTables(s));
+  const printDml = buildDmlPrinter({ expr: print, orderItem, queries });
+  const printStatement = (s: Statement): Doc =>
+    isSessionStmt(s) ? printSession(s) : isDmlStmt(s) ? printDml(s) : printTables(s);
 
   return {
     expr: (e, options) => layoutFor(options)(print(e)),
