@@ -1,0 +1,26 @@
+{
+  "numFailedTests": 2,
+  "testResults": [
+    {
+      "name": "packages/sql/test/sqlserver/oracle.test.ts",
+      "status": "failed",
+      "message": "",
+      "assertionResults": [
+        {
+          "title": "records each server's answer for every corpus row",
+          "status": "failed",
+          "failureMessages": [
+            "Error: Snapshot `the SQL Server oracle > records each server's answer for every corpus row 1` mismatched"
+          ]
+        },
+        {
+          "title": "records the reserved words each server refuses as a name",
+          "status": "failed",
+          "failureMessages": [
+            "Error: Snapshot `the SQL Server oracle > records the reserved words each server refuses as a name 1` mismatched"
+          ]
+        }
+      ]
+    }
+  ]
+}

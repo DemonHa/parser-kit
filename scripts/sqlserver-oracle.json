@@ -1,0 +1,27 @@
+{
+  "servers": {
+    "v2022": {
+      "version": "16.0.4335.5",
+      "image": "mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff",
+      "env": "SQLSERVER_ORACLE_2022",
+      "container": "parser-kit-sqlserver-2022",
+      "sqlcmd": "/opt/mssql-tools18/bin/sqlcmd",
+      "compatibilityLevel": 160
+    },
+    "v2019": {
+      "version": "15.0.4470.1",
+      "image": "mcr.microsoft.com/mssql/server:2019-CU32-GDR8-ubuntu-20.04@sha256:5b89fce40832a459ad4d634e9d588ae1e4496e664d9a4a9f8baeed6949b53fef",
+      "env": "SQLSERVER_ORACLE_2019",
+      "container": "parser-kit-sqlserver-2019",
+      "sqlcmd": "/opt/mssql-tools18/bin/sqlcmd",
+      "compatibilityLevel": 150
+    }
+  },
+  "eulaEnv": "SQLSERVER_ORACLE_ACCEPT_EULA",
+  "memoryLimitMb": 2048,
+  "lcid": 1033,
+  "langId": 0,
+  "database": "master",
+  "user": "sa",
+  "rejectedErrors": [102, 103, 105, 113, 156, 193, 1038]
+}
