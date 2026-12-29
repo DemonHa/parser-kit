@@ -1799,7 +1799,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       if (isWord(tok, "create")) return tables.create(ctx);
       if (isWord(tok, "alter")) return tables.alter(ctx);
       if (isWord(tok, "drop")) return objects.drop(ctx, tables);
-      if (isWord(tok, "set")) return procedural.set(ctx, tables);
+      if (isWord(tok, "set")) return procedural.set(ctx);
       if (isWord(tok, "use")) return procedural.use(ctx);
       return expected(ctx, "a statement");
     },

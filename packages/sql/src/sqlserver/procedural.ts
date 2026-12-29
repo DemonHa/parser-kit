@@ -7,8 +7,8 @@
 //   SELECT, FROM … ON | OFF` are lists of their own. A `SET` that turns
 //   QUOTED_IDENTIFIER (or ANSI_DEFAULTS, which sets it too) ON or OFF switches
 //   how the rest of the text lexes, where it ends (script.ts).
-// - `SET name value`, one option: a word, a name, a string, a number, money or
-//   binary (a minus sign before any of them; never a plus), or a variable.
+// - `SET name value`, one option: a word, a name, a string, a variable, or a
+//   number, money or binary after an optional minus sign (never a plus).
 //   TEXTSIZE, ROWCOUNT, LOCK_TIMEOUT, QUERY_GOVERNOR_COST_LIMIT and FIPS_FLAGGER
 //   take less; IDENTITY_INSERT takes a table and ON or OFF; TRANSACTION
 //   ISOLATION LEVEL its levels.
@@ -20,7 +20,6 @@ import type { AssignOp, Expr } from "./grammar";
 import { rawName, type SqlserverTokenType } from "./lexer";
 import { switchQuotedIdentifier } from "./script";
 import { RESERVED } from "./server-lists";
-import type { TableRules } from "./tables";
 
 type Ctx = ParseContext<SqlserverTokenType>;
 type Tok = Token<SqlserverTokenType>;
@@ -159,7 +158,7 @@ export interface ProceduralDeps {
 
 export interface ProceduralRules {
   /** A SET statement, the cursor on SET. */
-  set(ctx: Ctx, tables: TableRules): ProceduralStmt;
+  set(ctx: Ctx): ProceduralStmt;
   /** USE, the cursor on USE. */
   use(ctx: Ctx): Use;
 }
@@ -227,8 +226,7 @@ export const proceduralRules = ({ expression }: ProceduralDeps): ProceduralRules
     let switches = false;
     for (;;) {
       const tok = ctx.peek();
-      // OFFSETS takes keywords (SELECT, FROM, …); the other lists take names.
-      // A bare word only (`[ANSI_NULLS]` is 102); OFFSETS takes keywords (SELECT, FROM, …).
+      // A bare word only (`[ANSI_NULLS]` is 102): a name, or for OFFSETS a keyword (SELECT, FROM, …).
       if (tok?.type !== "ident" || (group !== "offsets" && isReserved(tok))) expected(ctx, "an option name");
       ctx.next();
       options.push(nameText(tok!));
@@ -257,7 +255,7 @@ export const proceduralRules = ({ expression }: ProceduralDeps): ProceduralRules
     return parts;
   };
 
-  const set = (ctx: Ctx, _tables: TableRules): ProceduralStmt => {
+  const set = (ctx: Ctx): ProceduralStmt => {
     const start = ctx.position();
     ctx.next();
     const tok = ctx.peek();
@@ -299,7 +297,7 @@ export const proceduralRules = ({ expression }: ProceduralDeps): ProceduralRules
       ctx.next();
       return onOffList(ctx, start, tok.value as "statistics" | "offsets");
     }
-    // TEXTSIZE and ROWCOUNT take a number only (ON and OFF are 156 there).
+    // TEXTSIZE and ROWCOUNT take a value of their own, never ON or OFF (156 there).
     if (
       ((isPunc(next, ",") || isWord(next, "on", "off")) && !isWord(tok, "textsize", "rowcount")) ||
       ON_OFF_OPTIONS.has(tok.value)
