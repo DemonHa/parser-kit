@@ -1,0 +1,91 @@
+-- SET NOCOUNT ON
+SET NOCOUNT ON;
+
+-- set ansi_nulls, ansi_padding off
+SET ansi_nulls, ansi_padding OFF;
+
+-- SET STATISTICS IO, TIME ON
+SET STATISTICS IO, TIME ON;
+
+-- SET OFFSETS SELECT, FROM ON
+SET OFFSETS SELECT, FROM ON;
+
+-- SET DATEFORMAT ymd
+SET DATEFORMAT ymd;
+
+-- SET DATEFIRST -1
+SET DATEFIRST -1;
+
+-- SET LANGUAGE N'us_english'
+SET LANGUAGE N'us_english';
+
+-- SET DEADLOCK_PRIORITY [select]
+SET DEADLOCK_PRIORITY [select];
+
+-- SET CONTEXT_INFO 0x01
+SET CONTEXT_INFO 0x01;
+
+-- SET DATEFORMAT $1
+SET DATEFORMAT $1;
+
+-- SET LOCK_TIMEOUT - 1
+SET LOCK_TIMEOUT -1;
+
+-- SET ROWCOUNT @n
+SET ROWCOUNT @n;
+
+-- SET FIPS_FLAGGER 'ENTRY'
+SET FIPS_FLAGGER 'ENTRY';
+
+-- SET TEXTSIZE 2048
+SET TEXTSIZE 2048;
+
+-- SET QUERY_GOVERNOR_COST_LIMIT 1.5
+SET QUERY_GOVERNOR_COST_LIMIT 1.5;
+
+-- SET IDENTITY_INSERT [dbo].[t] ON
+SET IDENTITY_INSERT dbo.t ON;
+
+-- SET IDENTITY_INSERT srv.db..t OFF
+SET IDENTITY_INSERT srv.db..t OFF;
+
+-- SET TRAN ISOLATION LEVEL REPEATABLE READ
+SET TRAN ISOLATION LEVEL REPEATABLE READ;
+
+-- SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED
+SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
+
+-- SET @a = 1
+SET @a = 1;
+
+-- SET @a += (SELECT MAX(x) FROM t)
+SET @a += (SELECT MAX(x) FROM t);
+
+-- SET @a ^= 0x0F
+SET @a ^= 0x0F;
+
+-- SET @greeting = N'hello, ' + @name + N', and a long tail that makes the line too long for its width'
+SET @greeting =
+  N'hello, ' + @name +
+    N', and a long tail that makes the line too long for its width';
+
+-- USE master
+USE master;
+
+-- USE [select]
+USE [select];
+
+-- USE [go]
+USE [go];
+
+-- USE master SET NOCOUNT ON SET @a = 1 SELECT @a
+USE master;
+
+-- USE master SET NOCOUNT ON SET @a = 1 SELECT @a
+SET NOCOUNT ON;
+
+-- USE master SET NOCOUNT ON SET @a = 1 SELECT @a
+SET @a = 1;
+
+-- USE master SET NOCOUNT ON SET @a = 1 SELECT @a
+SELECT @a;

@@ -31,7 +31,7 @@ bash scripts/verify-packages.sh   # after pnpm build: what a consumer would inst
 pnpm bench:compare                # benchmarks against the committed baseline (not in CI)
 pnpm oracle:mysql                 # the MySQL server oracle; needs docker, or MYSQL_ORACLE_84 / MYSQL_ORACLE_80
 pnpm oracle:sqlite                # the SQLite engine oracle, in-process (Node >= 22); --update rewrites its goldens
-pnpm oracle:sqlserver             # the SQL Server oracle; needs docker and SQLSERVER_ORACLE_ACCEPT_EULA=1, or SQLSERVER_ORACLE_2022 / _2019
+pnpm oracle:sqlserver             # the SQL Server oracle; needs docker and SQLSERVER_ORACLE_ACCEPT_EULA=1, or SQLSERVER_ORACLE_2022 / _2019 with SQLSERVER_ORACLE_SQLCMD
 ```
 
 `pre-commit` runs `pnpm lint && pnpm test`; `commit-msg` runs commitlint.

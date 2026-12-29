@@ -52,12 +52,14 @@ const optionValue = (v: OptionValue): string => {
   if ("number" in v) return v.unit !== undefined ? `${v.number} ${v.unit}` : v.number;
   if ("string" in v) return str(v.string, v.national);
   if ("name" in v) return dotted(v.name);
+  if ("filegroup" in v) return name(v.filegroup);
   return storage(v.storage);
 };
 
 const option = (o: Option): Doc => {
   if (o.kind !== "option") throw new NotPrintableError((o as { kind: string }).kind);
   if (o.value !== undefined && "storage" in o.value) return `${o.name} TO ${storage(o.value.storage)}`;
+  if (o.value !== undefined && "filegroup" in o.value) return `${o.name} ${name(o.value.filegroup)}`;
   const parts: Doc[] = [o.name];
   if (o.value !== undefined) parts.push(` = ${optionValue(o.value)}`);
   if (o.options !== undefined) parts.push(" ", options(o.options));
@@ -71,7 +73,7 @@ const option = (o: Option): Doc => {
 };
 
 const options = (list: readonly Option[]): Doc => parenList(list.map(option));
-const withOptions = (list: readonly Option[]): Doc | undefined =>
+export const withOptions = (list: readonly Option[]): Doc | undefined =>
   list.length > 0 ? ["WITH ", options(list)] : undefined;
 
 const named = (c: { name?: string }): string | undefined =>

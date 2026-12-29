@@ -246,7 +246,9 @@ export type OptionValue =
   | { number: string; unit?: string }
   | { string: string; national?: true }
   | { name: string[] }
-  | { storage: Storage };
+  | { storage: Storage }
+  /** `FILESTREAM_ON fg` in DROP INDEX's options: no `=`. */
+  | { filegroup: string };
 
 /** `n` or `n TO m`: scalar expressions (`1 + 1`, `CAST(2 AS int)`), as the servers read them. */
 export interface PartitionRange {
@@ -357,6 +359,11 @@ const DROP_OPTIONS: Readonly<Record<string, OptionSpec>> = {
   resumable: { words: ON_OFF },
   max_duration: { number: true, units: ["minutes", "minute"], unsigned: true, whole: true },
 };
+/** DROP INDEX's `WITH (…)`: ALTER TABLE DROP's, and `FILESTREAM_ON fg`. */
+export const DROP_INDEX_OPTIONS: Readonly<Record<string, OptionSpec>> = {
+  ...DROP_OPTIONS,
+  filestream_on: { filegroup: true },
+};
 const NESTED_OPTIONS: Readonly<Record<string, Readonly<Record<string, OptionSpec>>>> = {
   /** `ONLINE = ON (WAIT_AT_LOW_PRIORITY (…))` in an index's options. */
   online: { wait_at_low_priority: { bare: true, nested: "wait" } },
@@ -385,7 +392,7 @@ const NESTED_OPTIONS: Readonly<Record<string, Readonly<Record<string, OptionSpec
   },
 };
 /** What one option of a fixed list takes after `=`. */
-interface OptionSpec {
+export interface OptionSpec {
   words?: readonly string[];
   /** A plain number (then `units`, when given, may follow it). */
   number?: true;
@@ -399,6 +406,8 @@ interface OptionSpec {
   units?: readonly string[];
   /** `MOVE TO storage`: no `=`. */
   move?: true;
+  /** A filegroup name or string, no `=` (`FILESTREAM_ON fg`). */
+  filegroup?: true;
   /** Only the nested list, no `=` (`WAIT_AT_LOW_PRIORITY (…)`). */
   bare?: true;
   string?: true;
@@ -531,6 +540,10 @@ export interface TableRules {
   create(ctx: Ctx): TableStmt;
   /** ALTER TABLE, the cursor on ALTER. */
   alter(ctx: Ctx): TableStmt;
+  /** A table's name (at most three parts, a local temp name ≤ 116 characters), for DROP (objects.ts). */
+  tableName(ctx: Ctx, what?: string): string[];
+  /** `WITH (options)` of a fixed list, when it stands here, else no options. */
+  withList(ctx: Ctx, specs: Readonly<Record<string, OptionSpec>>): Option[];
 }
 
 export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRules => {
@@ -683,6 +696,8 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
         nestedAfter(ctx, node, known);
         if (known.partitions) partitionsAfter(ctx, node);
       }
+    } else if (spec.filegroup) {
+      node.value = { filegroup: filegroup(ctx) };
     } else if (spec.move) {
       expectWord(ctx, "to");
       node.value = { storage: storage(ctx) };
@@ -1552,5 +1567,5 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     return { kind: "alterTable", name, action, span: ctx.spanFrom(start) };
   };
 
-  return { create, alter };
+  return { create, alter, tableName, withList: (ctx, specs) => withList(ctx, specs) };
 };

@@ -39,6 +39,7 @@
 import { describeFound, type ParseContext, ParseError, type Span, type Token } from "@parser-kit/core";
 import type { Comparison, DataType, Expr, OrderItem, SelectItem, Window } from "./grammar";
 import { rawName, type SqlserverTokenType } from "./lexer";
+import { batchOf } from "./script";
 import { RESERVED } from "./server-lists";
 import { TEMP_NAME_LIMIT } from "./tables";
 
@@ -475,6 +476,8 @@ interface Matches {
   close: Map<number, number>;
   /** The scan reached the end of input: an unmatched `(` stays unmatched. */
   done: boolean;
+  /** The script batch the scan reads (script.ts's `batchOf`): a scan stops at its batch's end. */
+  batch: object | undefined;
 }
 const MATCHES = new WeakMap<Ctx, Matches>();
 
@@ -488,8 +491,11 @@ export const afterMatch = (ctx: Ctx, offset: number): Tok | null => {
   const base = ctx.consumed();
   const at = base + offset;
   let m = MATCHES.get(ctx);
-  if (m === undefined || at < m.start) {
-    m = { start: at, scanned: at, open: [], close: new Map(), done: false };
+  // A script parse is one context over many batches, each ending in end of input: a scan that
+  // finished in one batch says nothing of the next.
+  const batch = batchOf(ctx.peek());
+  if (m === undefined || at < m.start || m.batch !== batch) {
+    m = { start: at, scanned: at, open: [], close: new Map(), done: false, batch };
     MATCHES.set(ctx, m);
   } else if (m.scanned < base) {
     // The parser has read past the scan: lookups never reach back, so the scan

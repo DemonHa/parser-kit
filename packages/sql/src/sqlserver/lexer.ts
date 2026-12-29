@@ -393,13 +393,19 @@ export interface SqlserverLexers {
   parseLexer: Lexer<SqlserverTokenType>;
   /** `lexer` over a whole script, with `GO` lines as `go` tokens. */
   scriptLexer: Lexer<SqlserverTokenType>;
-  /** `parseLexer` over a whole script, with `GO` lines as `go` tokens. */
-  scriptParseLexer: Lexer<SqlserverTokenType>;
 }
+
+/**
+ * What the grammar reads from one lexer's tokens: comments dropped (and
+ * reported to `collectComments`), bare names folded. The script stream
+ * (script.ts) runs it on each batch's position-shifted tokens.
+ */
+export const parseTokens = (tokens: TokenStream<SqlserverTokenType>): TokenStream<SqlserverTokenType> =>
+  mapped(withoutComments(tokens), fold);
 
 const parsing = (base: Lexer<SqlserverTokenType>): Lexer<SqlserverTokenType> => ({
   labels: base.labels,
-  tokenize: (input) => mapped(withoutComments(base.tokenize(input)), fold),
+  tokenize: (input) => parseTokens(base.tokenize(input)),
 });
 
 const built = new Map<boolean, SqlserverLexers>();
@@ -410,7 +416,7 @@ export const createSqlserverLexer = (flags: SqlserverLexFlags): SqlserverLexers 
   if (lexers === undefined) {
     const lexer = defineLexer<SqlserverTokenType>(sqlserverLexerDef(flags));
     const scriptLexer = defineLexer<SqlserverTokenType>(sqlserverLexerDef(flags, { script: true }));
-    lexers = { lexer, parseLexer: parsing(lexer), scriptLexer, scriptParseLexer: parsing(scriptLexer) };
+    lexers = { lexer, parseLexer: parsing(lexer), scriptLexer };
     built.set(flags.quotedIdentifier, lexers);
   }
   return lexers;
