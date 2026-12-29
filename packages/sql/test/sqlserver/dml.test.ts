@@ -451,6 +451,13 @@ describe("DML statements in a batch", () => {
     expect(option.errors.length).toBeGreaterThanOrEqual(1);
   });
 
+  it("diagnose a batch of MERGEs with no `;` in linear time", () => {
+    const merges = Array.from({ length: 8_000 }, () => "MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE").join("\n");
+    const started = Date.now();
+    expect(grammar.statements.diagnose(merges).errors.length).toBeGreaterThan(0);
+    expect(Date.now() - started).toBeLessThan(2500);
+  });
+
   it("read deep and long inputs in linear time", () => {
     const rows = Array.from({ length: 10_000 }, (_, i) => `(${i})`).join(", ");
     expect(grammar.statement.parse(`INSERT t VALUES ${rows}`).kind).toBe("insert");

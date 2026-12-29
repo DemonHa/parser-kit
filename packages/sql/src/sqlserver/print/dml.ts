@@ -280,7 +280,10 @@ const insert = (s: Insert): Doc => {
       }
       if (assigns(q)) throw new NotPrintableError("an INSERT's query that assigns or has INTO");
       // A parenthesised source reads as a column list without one before it, and as INTO's after OUTPUT … INTO.
-      if (q.kind === "parenQuery") {
+      // A set operation starts with its leftmost operand's text.
+      let lead: Query = q;
+      while (lead.kind === "setOperation") lead = lead.left;
+      if (lead.kind === "parenQuery") {
         // The `(` follows a column list, OUTPUT INTO's column list, or an OUTPUT item that doesn't read it as a call.
         const o = s.output;
         const last = o?.next?.at(-1) ?? (o?.into === undefined ? o?.items.at(-1) : undefined);

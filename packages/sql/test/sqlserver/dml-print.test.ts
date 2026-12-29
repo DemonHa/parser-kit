@@ -219,6 +219,12 @@ describe("the SQL Server DML printer's refusals", () => {
     }
     const second = one<Ins>("INSERT t (a) OUTPUT 1 INTO u (a) OUTPUT inserted.a SELECT 1");
     refuses({ ...second, source: paren });
+    // A set operation whose first operand is parenthesised starts with `(` too.
+    const setOp = one<Ins>("INSERT t (a) (SELECT a FROM u) UNION (SELECT 1)");
+    refuses({ ...setOp, columns: undefined });
+    refuses({ ...bare, source: setOp.source });
+    const intoCols = one<Ins>("INSERT t (a) OUTPUT inserted.a INTO x (b) (SELECT a FROM u) UNION (SELECT 1)");
+    refuses({ ...intoCols, output: { ...intoCols.output!, into: { table: ["x"] } } });
     // An alias, a literal or a star before the `(` reads back as written.
     for (const text of [
       "INSERT t (a) OUTPUT 1 x (SELECT 1)",

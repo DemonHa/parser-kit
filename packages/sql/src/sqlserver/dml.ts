@@ -692,6 +692,47 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
     };
   };
 
+  /**
+   * Words that start a statement, which never stand inside a MERGE except
+   * where `before` says (its own THEN UPDATE | DELETE | INSERT and UPDATE SET,
+   * a MERGE join hint, OPTION's MERGE hints).
+   */
+  const STOP_WORDS: Readonly<Record<string, readonly string[]>> = {
+    insert: ["then"],
+    update: ["then"],
+    delete: ["then"],
+    set: ["update"],
+    merge: ["inner", "left", "right", "full", "outer", "(", ","],
+    truncate: [],
+    create: [],
+    alter: [],
+    drop: [],
+    use: [],
+    declare: [],
+    exec: [],
+    execute: [],
+    if: [],
+    while: [],
+    begin: [],
+    print: [],
+    return: [],
+    grant: [],
+    deny: [],
+    revoke: [],
+  };
+
+  /** Whether the token `i` ahead starts another statement: a stop word, or SELECT / WITH before a name outside parentheses. */
+  const nextStatement = (ctx: Ctx, i: number, top: boolean): boolean => {
+    const tok = ctx.peekAhead(i);
+    if (tok?.type !== "ident") return false;
+    if (top && tok.value === "select") return true;
+    if (top && tok.value === "with") return isNameToken(ctx.peekAhead(i + 1));
+    const before = Object.hasOwn(STOP_WORDS, tok.value) ? STOP_WORDS[tok.value]! : undefined;
+    if (before === undefined) return false;
+    const prev = ctx.peekAhead(i - 1);
+    return !(prev !== null && before.includes(prev.value.toLowerCase()));
+  };
+
   const USING_MESSAGE = "Inside MERGE, a bare `using` is the keyword: bracket a name so spelled ([using])";
 
   /**
@@ -713,6 +754,8 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
     for (let i = 1; ; i++) {
       const tok = ctx.peekAhead(i);
       if (tok === null || (open.length === 0 && isPunc(tok, ";"))) return out;
+      // The scan ends where the next statement starts, so a batch of MERGEs with no `;` is read in linear time.
+      if (nextStatement(ctx, i, open.length === 0)) return out;
       if (isPunc(tok, "(")) {
         const query = isWord(ctx.peekAhead(i + 1), "select");
         open.push(query);
