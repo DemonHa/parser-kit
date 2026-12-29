@@ -71,6 +71,25 @@ describe("SQLite session statements, generated", () => {
 
 describe("SQLite queries, generated", () => {
   const d = sqliteStatements();
+  // 20,000 local runs found it: a row value in parentheses (`((0, a))`) lost its row flag in arbitraries.ts, so an
+  // IN list of one-term items followed it, which the IN-terms check refuses. Replayed by its seed and path.
+  it(
+    "R1: replays the row-in-parentheses counterexample",
+    () => {
+      fc.assert(
+        fc.property(query(), (text) => {
+          const failures = roundTrips(d, text, OPTION_SETS);
+          if (failures.length > 0) throw new Error(failures.join("\n"));
+        }),
+        {
+          seed: 20261225,
+          path: "14341:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:1:2:2:1:1:2:3:1:2:1:2:2:2:2",
+          endOnFailure: true,
+        },
+      );
+    },
+    TIMEOUT,
+  );
   it(
     "R1: print back to the same tree",
     () => {
