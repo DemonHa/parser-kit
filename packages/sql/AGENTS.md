@@ -449,8 +449,10 @@ internals and grammar-authoring gotchas.
   probe, and settle the values PARSEONLY can't show (line continuations,
   signed money, `0x` padding). Forms only 2022 reads are evaluated on 2022
   alone. Every round-trip source and its printed form also get the same
-  PARSEONLY answer (a printed form may be accepted where a 2019-only source
-  was refused, as `TRIM([BOTH] FROM a)` is). A test marked `// oracle: <note>`
+  PARSEONLY answer. A source is asked, and evaluated, only of the servers
+  that read it as its tree does: 2022-only forms (`only2022`) of 2022, and
+  2019's readings of a TRIM side word as a column or a call (`only2019`) of
+  2019. A test marked `// oracle: <note>`
   is confirmed by the row with that note; `// T0b: <fact>` marks what the plan's spike answered where no row
   can confirm it yet (sqlcmd's GO rules); `// server-check` marks a form
   stated without a server answer.

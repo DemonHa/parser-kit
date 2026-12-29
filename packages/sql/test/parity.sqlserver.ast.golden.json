@@ -7482,6 +7482,695 @@
     ]
   },
   {
+    "source": "TRIM(LEADING -1 FROM a)",
+    "ast": [
+      {
+        "kind": "trim",
+        "side": "leading",
+        "chars": {
+          "kind": "unary",
+          "op": "-",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 13
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "from": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 22
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 23
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(LEADING -1)",
+    "ast": [
+      {
+        "kind": "trim",
+        "from": {
+          "kind": "binary",
+          "op": "-",
+          "left": {
+            "kind": "name",
+            "parts": [
+              "LEADING"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          "right": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(BOTH ~1 FROM a)",
+    "ast": [
+      {
+        "kind": "trim",
+        "side": "both",
+        "chars": {
+          "kind": "unary",
+          "op": "~",
+          "operand": {
+            "kind": "number",
+            "raw": "1",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 12
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 12
+            }
+          }
+        },
+        "from": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 18
+            },
+            "end": {
+              "row": 1,
+              "col": 19
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(LEADING ('x') FROM a)",
+    "ast": [
+      {
+        "kind": "trim",
+        "side": "leading",
+        "chars": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 17
+            }
+          }
+        },
+        "from": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 24
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(LEADING(1))",
+    "ast": [
+      {
+        "kind": "trim",
+        "from": {
+          "kind": "call",
+          "name": [
+            "LEADING"
+          ],
+          "args": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 13
+                },
+                "end": {
+                  "row": 1,
+                  "col": 14
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 16
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(LEADING() FROM a)",
+    "ast": [
+      {
+        "kind": "trim",
+        "chars": {
+          "kind": "call",
+          "name": [
+            "LEADING"
+          ],
+          "args": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "from": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 20
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 22
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(LEADING(1, 2) FROM a)",
+    "ast": [
+      {
+        "kind": "trim",
+        "chars": {
+          "kind": "call",
+          "name": [
+            "LEADING"
+          ],
+          "args": [
+            {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 13
+                },
+                "end": {
+                  "row": 1,
+                  "col": 14
+                }
+              }
+            },
+            {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 16
+                },
+                "end": {
+                  "row": 1,
+                  "col": 17
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "from": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 24
+            },
+            "end": {
+              "row": 1,
+              "col": 25
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 26
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "TRIM(BOTH(a, TRIM(LEADING(1) FROM b)) FROM 'a')",
+    "ast": [
+      {
+        "kind": "trim",
+        "chars": {
+          "kind": "call",
+          "name": [
+            "BOTH"
+          ],
+          "args": [
+            {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 10
+                },
+                "end": {
+                  "row": 1,
+                  "col": 11
+                }
+              }
+            },
+            {
+              "kind": "trim",
+              "side": "leading",
+              "chars": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 26
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 27
+                  }
+                }
+              },
+              "from": {
+                "kind": "name",
+                "parts": [
+                  "b"
+                ],
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 34
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 13
+                },
+                "end": {
+                  "row": 1,
+                  "col": 36
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 37
+            }
+          }
+        },
+        "from": {
+          "kind": "string",
+          "value": "a",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 43
+            },
+            "end": {
+              "row": 1,
+              "col": 46
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CAST(a AS xml([max]))",
+    "ast": [
+      {
+        "kind": "cast",
+        "expr": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "type": {
+          "kind": "dataType",
+          "name": [
+            "xml"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            }
+          },
+          "xml": {
+            "schema": [
+              "max"
+            ]
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 21
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CAST(a AS xml(max))",
+    "ast": [
+      {
+        "kind": "cast",
+        "expr": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "type": {
+          "kind": "dataType",
+          "name": [
+            "xml"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          },
+          "args": [
+            "max"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 19
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CAST(a AS xml(1))",
+    "ast": [
+      {
+        "kind": "cast",
+        "expr": {
+          "kind": "name",
+          "parts": [
+            "a"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 5
+            },
+            "end": {
+              "row": 1,
+              "col": 6
+            }
+          }
+        },
+        "type": {
+          "kind": "dataType",
+          "name": [
+            "xml"
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 10
+            },
+            "end": {
+              "row": 1,
+              "col": 16
+            }
+          },
+          "args": [
+            "1"
+          ]
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 17
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "[status] + status",
     "ast": [
       {
