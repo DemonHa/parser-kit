@@ -410,11 +410,23 @@ describe("calls and special forms", () => {
     expect(() => scalar("TRIM(FROM 'a')")).toThrow('Expected an expression but found "from"');
   });
 
-  it("refuse subqueries, which come with SELECT (T5), where they start", () => {
-    expect(() => scalar("(SELECT 1)")).toThrow("subqueries are not supported yet (1:1)");
-    expect(() => cond("EXISTS (SELECT 1)")).toThrow("subqueries are not supported yet (1:0)");
-    expect(() => cond("a IN (SELECT 1)")).toThrow("subqueries are not supported yet (1:6)");
-    expect(() => cond("a = ANY (SELECT 1)")).toThrow("subqueries are not supported yet (1:4)");
+  it("read subqueries (T5a), each a scalar or a condition by kind", () => {
+    const one = { kind: "select", items: [{ kind: "expr", expr: { kind: "number", raw: "1" } }] };
+    expect(scalar("(SELECT 1)")).toEqual({ kind: "subquery", query: one });
+    expect(cond("EXISTS (SELECT 1)")).toEqual({ kind: "exists", query: one });
+    expect(cond("a IN (SELECT 1)")).toEqual({ kind: "inSubquery", operand: name("a"), query: one });
+    expect(cond("a NOT IN (SELECT 1)")).toMatchObject({ kind: "inSubquery", not: true });
+    expect(cond("a = ANY (SELECT 1)")).toEqual({
+      kind: "quantified",
+      op: "=",
+      quantifier: "any",
+      left: name("a"),
+      query: one,
+    });
+    // EXISTS is a condition: a scalar position refuses it.
+    expect(() => scalar("EXISTS (SELECT 1)")).toThrow("a condition can't be a value here");
+    // oracle: subquery: ANY takes a query, never a list
+    expect(() => cond("a = ANY (1, 2)")).toThrow("Expected a query");
   });
 });
 

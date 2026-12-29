@@ -41,6 +41,8 @@ export const levelOf = (e: Expr): number => {
     case "like":
     case "isNull":
     case "distinctFrom":
+    case "inSubquery":
+    case "quantified":
       return LEVEL.predicate;
     default:
       return LEVEL.primary;

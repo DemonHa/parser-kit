@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { ExprKind } from "../../src/sqlserver/grammar";
 import { createSqlserverGrammar } from "../../src/sqlserver/grammar";
 import { createSqlserverPrinter } from "../../src/sqlserver/print";
+import type { SubqueryExpr } from "../../src/sqlserver/select";
 import { type Case, familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import {
   MODE_SETS,
@@ -18,8 +19,11 @@ import {
 } from "../sqlserver-adapter";
 import { CONDITIONS, ON_ONLY, PRINTER_CASES, SCALARS, STATEMENTS } from "./expression-corpus";
 
-/** Every expression variant; the type checker keeps the list complete. */
-const KINDS: Record<ExprKind, true> = {
+/**
+ * Every expression variant but the subquery kinds, which select-print.test.ts
+ * pins with the queries they hold; the type checker keeps the list complete.
+ */
+const KINDS: Record<Exclude<ExprKind, SubqueryExpr["kind"]>, true> = {
   name: true,
   number: true,
   money: true,

@@ -7,6 +7,7 @@ import { clause, commaList, firstChar, parenList, parens } from "../../shared/pr
 import type { DataType, Expr, FulltextColumns, OrderItem, Window } from "../grammar";
 import { RESERVED } from "../server-lists";
 import { endsInSignPrefix, isPrefix, LEVEL, levelOf } from "./levels";
+import { query } from "./query";
 
 // --- text ---
 
@@ -161,7 +162,7 @@ const MEMBER_UNSAFE = new Set<Expr["kind"]>(["name", "number", "money", "dollar"
 const memberObject = (o: Expr): Doc =>
   levelOf(o) === LEVEL.primary && !MEMBER_UNSAFE.has(o.kind) ? print(o) : parens(print(o));
 
-const orderItems = (items: readonly OrderItem[]): Doc =>
+export const orderItems = (items: readonly OrderItem[]): Doc =>
   commaList(
     items.map((item) =>
       item.direction !== undefined ? [print(item.expr), " ", kw(item.direction)] : print(item.expr),
@@ -171,7 +172,7 @@ const orderItems = (items: readonly OrderItem[]): Doc =>
 const frameBound = (b: NonNullable<Window["frame"]>["start"]): string =>
   b.bound === "current" ? "CURRENT ROW" : `${b.bound === "unbounded" ? "UNBOUNDED" : b.offset!} ${kw(b.direction!)}`;
 
-const windowDoc = (w: Window): Doc => {
+const windowParts = (w: Window): Doc[] => {
   if (w.kind !== "window") throw new Error(`Unknown window kind ${(w as { kind: string }).kind}`);
   const parts: Doc[] = [];
   if (w.name !== undefined) parts.push(namePart(w.name));
@@ -185,9 +186,20 @@ const windowDoc = (w: Window): Doc => {
         : `${kw(unit)} ${frameBound(start)}`,
     );
   }
+  return parts;
+};
+
+/** A window specification in parentheses, as the WINDOW clause writes it (`()` when empty). */
+export const windowSpec = (w: Window): Doc => {
+  const parts = windowParts(w);
+  return parts.length === 0 ? "()" : parens(join(line, parts));
+};
+
+const windowDoc = (w: Window): Doc => {
+  const parts = windowParts(w);
   // A name alone prints bare: `OVER (w)` is 102 on the servers.
   if (w.name !== undefined && parts.length === 1) return ["OVER ", parts[0]!];
-  return ["OVER ", parens(join(line, parts))];
+  return ["OVER ", parts.length === 0 ? "()" : parens(join(line, parts))];
 };
 
 const fulltextColumns = (c: FulltextColumns): Doc => {
@@ -407,6 +419,22 @@ export const print = (e: Expr): Doc => {
         if (marked) SIDE_SAFE.delete(lead);
       }
     }
+    case "subquery":
+      return parens(query(e.query));
+    case "exists":
+      return ["EXISTS ", parens(query(e.query))];
+    case "inSubquery":
+      return group([operand(e.operand, LEVEL.additive, false), e.not ? " NOT IN " : " IN ", parens(query(e.query))]);
+    case "quantified":
+      return group([
+        operand(e.left, LEVEL.additive, false),
+        " ",
+        e.op,
+        " ",
+        kw(e.quantifier),
+        " ",
+        parens(query(e.query)),
+      ]);
     default: {
       const unknown: never = e;
       throw new Error(`Unknown expression kind ${(unknown as { kind: string }).kind}`);

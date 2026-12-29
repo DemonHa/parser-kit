@@ -1,6 +1,6 @@
 // The sources the SQL Server parity goldens pin, by root: each slice's corpus
 // is added here (T3: expressions, conditions and the list-only SELECT; T4:
-// CREATE TABLE, ALTER TABLE and CREATE INDEX), so parity.test.ts stays one file
+// CREATE TABLE, ALTER TABLE and CREATE INDEX; T5a: queries and views), so parity.test.ts stays one file
 // a filtered `-u` can regenerate alone. The goldens run under the default mode,
 // so the tables corpus's QUOTED_IDENTIFIER ON sources join it too.
 
@@ -12,18 +12,19 @@ import {
   SCALARS,
   STATEMENTS,
 } from "./expression-corpus";
+import { MALFORMED_SELECT_STATEMENTS, SELECT_ON_ONLY, SELECT_STATEMENTS } from "./select-corpus";
 import { MALFORMED_TABLE_STATEMENTS, TABLE_STATEMENTS, TABLES_ON_ONLY } from "./tables-corpus";
 
 /** Valid sources, whose ASTs (spans included) the AST golden pins. */
 export const PARITY = {
   scalars: SCALARS,
   conditions: CONDITIONS,
-  statements: [...STATEMENTS, ...TABLE_STATEMENTS, ...TABLES_ON_ONLY],
+  statements: [...STATEMENTS, ...TABLE_STATEMENTS, ...TABLES_ON_ONLY, ...SELECT_STATEMENTS, ...SELECT_ON_ONLY],
 } as const;
 
 /** Malformed sources, whose diagnostics (and recovered ASTs) the diagnostics golden pins. */
 export const PARITY_MALFORMED = {
   scalars: MALFORMED_SCALARS,
   conditions: MALFORMED_CONDITIONS,
-  statements: [...MALFORMED_STATEMENTS, ...MALFORMED_TABLE_STATEMENTS],
+  statements: [...MALFORMED_STATEMENTS, ...MALFORMED_TABLE_STATEMENTS, ...MALFORMED_SELECT_STATEMENTS],
 } as const;

@@ -13,7 +13,7 @@ import { TABLE_PRINTER_CASES } from "./tables-corpus";
 const grammar = createSqlserverGrammar();
 const parse = (text: string): Stmt[] => grammar.statements.parse(text);
 const tree = (text: string): unknown => stripSpans(parse(text));
-const one = (text: string) => stripSpans(parse(text)[0]!) as Record<string, unknown>;
+const one = (text: string) => stripSpans(parse(text)[0]!) as unknown as Record<string, unknown>;
 const message = (text: string): string => {
   try {
     parse(text);
@@ -190,7 +190,7 @@ describe("CREATE TABLE", () => {
     // oracle: storage: a graph node table (pending: graph tables)
     expect(message("CREATE TABLE t (a int) AS NODE")).toBe("graph tables are not supported yet (1:23)");
     expect(message("CREATE XML INDEX ix ON t (a)")).toBe("CREATE XML INDEX is not supported yet (1:7)");
-    expect(message("CREATE VIEW v AS SELECT 1")).toBe("CREATE VIEW is not supported yet (1:7)");
+    expect(message("CREATE PROCEDURE p AS SELECT 1")).toBe("CREATE PROCEDURE is not supported yet (1:7)");
     // oracle: alter: SWITCH comes later
     expect(message("ALTER TABLE t SWITCH TO u")).toBe("ALTER TABLE … SWITCH is not supported yet (1:14)");
   });

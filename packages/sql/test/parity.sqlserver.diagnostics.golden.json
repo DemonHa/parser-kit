@@ -923,13 +923,13 @@
     "ast": null
   },
   {
-    "source": "(SELECT 1)",
+    "source": "(SELECT 1",
     "errors": [
       {
-        "message": "subqueries are not supported yet (1:1)",
+        "message": "Expected \")\" but found end of input (1:9)",
         "end": {
           "row": 1,
-          "col": 7
+          "col": 9
         }
       }
     ],
@@ -939,10 +939,10 @@
     "source": "EXISTS (SELECT 1)",
     "errors": [
       {
-        "message": "subqueries are not supported yet (1:0)",
+        "message": "a condition can't be a value here (SQL Server has no boolean values) (1:0)",
         "end": {
           "row": 1,
-          "col": 6
+          "col": 17
         }
       }
     ],
@@ -1196,26 +1196,26 @@
     "ast": null
   },
   {
-    "source": "a IN (SELECT 1)",
+    "source": "a IN (SELECT 1",
     "errors": [
       {
-        "message": "subqueries are not supported yet (1:6)",
+        "message": "Expected \")\" but found end of input (1:14)",
         "end": {
           "row": 1,
-          "col": 12
+          "col": 14
         }
       }
     ],
     "ast": null
   },
   {
-    "source": "a = ANY (SELECT 1)",
+    "source": "a = ANY (SELECT)",
     "errors": [
       {
-        "message": "subqueries are not supported yet (1:4)",
+        "message": "Expected an expression but found \")\" (1:15)",
         "end": {
           "row": 1,
-          "col": 7
+          "col": 16
         }
       }
     ],
@@ -1978,20 +1978,13 @@
     ]
   },
   {
-    "source": "SELECT (SELECT 1) SELECT 2",
+    "source": "SELECT (SELECT 1 SELECT 2",
     "errors": [
       {
-        "message": "subqueries are not supported yet (1:8)",
+        "message": "Expected \")\" but found \"select\" (1:17)",
         "end": {
           "row": 1,
-          "col": 14
-        }
-      },
-      {
-        "message": "Expected \";\" or the next statement but found \")\" (1:16)",
-        "end": {
-          "row": 1,
-          "col": 17
+          "col": 23
         }
       }
     ],
@@ -2007,22 +2000,22 @@
               "span": {
                 "start": {
                   "row": 1,
-                  "col": 25
+                  "col": 24
                 },
                 "end": {
                   "row": 1,
-                  "col": 26
+                  "col": 25
                 }
               }
             },
             "span": {
               "start": {
                 "row": 1,
-                "col": 25
+                "col": 24
               },
               "end": {
                 "row": 1,
-                "col": 26
+                "col": 25
               }
             }
           }
@@ -2030,11 +2023,11 @@
         "span": {
           "start": {
             "row": 1,
-            "col": 18
+            "col": 17
           },
           "end": {
             "row": 1,
-            "col": 26
+            "col": 25
           }
         }
       }
@@ -2327,13 +2320,13 @@
     "ast": []
   },
   {
-    "source": "CREATE VIEW v AS SELECT 1",
+    "source": "CREATE VIEW v AS SELECT 1 a SELECT 2",
     "errors": [
       {
-        "message": "CREATE VIEW is not supported yet (1:7)",
+        "message": "CREATE VIEW and ALTER VIEW must be the only statement in their batch (1:28)",
         "end": {
           "row": 1,
-          "col": 11
+          "col": 34
         }
       }
     ],
@@ -2345,26 +2338,26 @@
             "kind": "expr",
             "expr": {
               "kind": "number",
-              "raw": "1",
+              "raw": "2",
               "span": {
                 "start": {
                   "row": 1,
-                  "col": 24
+                  "col": 35
                 },
                 "end": {
                   "row": 1,
-                  "col": 25
+                  "col": 36
                 }
               }
             },
             "span": {
               "start": {
                 "row": 1,
-                "col": 24
+                "col": 35
               },
               "end": {
                 "row": 1,
-                "col": 25
+                "col": 36
               }
             }
           }
@@ -2372,11 +2365,11 @@
         "span": {
           "start": {
             "row": 1,
-            "col": 17
+            "col": 28
           },
           "end": {
             "row": 1,
-            "col": 25
+            "col": 36
           }
         }
       }
@@ -2593,5 +2586,981 @@
       }
     ],
     "ast": []
+  },
+  {
+    "source": "SELECT TOP -1 a FROM t",
+    "errors": [
+      {
+        "message": "Expected a number or `(` but found \"-\" (1:11)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT TOP (5) WITH TIES a FROM t",
+    "errors": [
+      {
+        "message": "TOP … WITH TIES needs ORDER BY (1:0)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT @v = 1, 2",
+    "errors": [
+      {
+        "message": "A SELECT that assigns to variables assigns in every item (1:0)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a INTO @t FROM t",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"@t\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM a.b.c.d.e",
+    "errors": [
+      {
+        "message": "A table name has at most 4 parts (1:14)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM t WITH (FOO)",
+    "errors": [
+      {
+        "message": "FOO isn't a table hint (1:22)",
+        "end": {
+          "row": 1,
+          "col": 25
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM t (NOLOCK, INDEX(ix))",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"index\" (1:25)",
+        "end": {
+          "row": 1,
+          "col": 30
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM (SELECT 1 a)",
+    "errors": [
+      {
+        "message": "Expected an alias but found end of input (1:26)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM (t)",
+    "errors": [
+      {
+        "message": "Parentheses in FROM hold a join or a query (1:15)",
+        "end": {
+          "row": 1,
+          "col": 16
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM t JOIN u",
+    "errors": [
+      {
+        "message": "Expected ON but found end of input (1:22)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM t CROSS LOOP JOIN u",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"cross\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t GROUP BY (a, b)",
+    "errors": [
+      {
+        "message": "Expected \")\" but found \",\" (1:27)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t OFFSET 1 ROWS",
+    "errors": [
+      {
+        "message": "Expected \";\" or the next statement but found \"1\" (1:23)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t ORDER BY a FETCH NEXT 2 ROWS ONLY",
+    "errors": [
+      {
+        "message": "FETCH needs OFFSET before it (1:27)",
+        "end": {
+          "row": 1,
+          "col": 32
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT TOP 1 a FROM t ORDER BY a OFFSET 1 ROWS",
+    "errors": [
+      {
+        "message": "A query with OFFSET takes no TOP (1:0)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT 1 EXCEPT ALL SELECT 2",
+    "errors": [
+      {
+        "message": "EXCEPT takes no ALL (1:20)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 27
+                },
+                "end": {
+                  "row": 1,
+                  "col": 28
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 27
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 20
+          },
+          "end": {
+            "row": 1,
+            "col": 28
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "(SELECT 1 ORDER BY 1) UNION SELECT 2",
+    "errors": [
+      {
+        "message": "A set operation's operand takes no ORDER BY, even in parentheses (1:0)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 35
+                },
+                "end": {
+                  "row": 1,
+                  "col": 36
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 35
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 28
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 WITH c AS (SELECT 1 a) SELECT a FROM c",
+    "errors": [
+      {
+        "message": "The statement before WITH needs a `;` (1:9)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      },
+      {
+        "message": "Expected \";\" or the next statement but found \")\" (1:30)",
+        "end": {
+          "row": 1,
+          "col": 31
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 39
+                },
+                "end": {
+                  "row": 1,
+                  "col": 40
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 39
+              },
+              "end": {
+                "row": 1,
+                "col": 40
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "table",
+            "name": [
+              "c"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 46
+              },
+              "end": {
+                "row": 1,
+                "col": 47
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 32
+          },
+          "end": {
+            "row": 1,
+            "col": 47
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "WITH c AS (WITH d AS (SELECT 1 a) SELECT a FROM d) SELECT a FROM c",
+    "errors": [
+      {
+        "message": "A CTE takes no WITH of its own (1:11)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      },
+      {
+        "message": "Expected \";\" or the next statement but found \")\" (1:32)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      },
+      {
+        "message": "Expected \";\" or the next statement but found \")\" (1:49)",
+        "end": {
+          "row": 1,
+          "col": 50
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "name",
+              "parts": [
+                "a"
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 58
+                },
+                "end": {
+                  "row": 1,
+                  "col": 59
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 58
+              },
+              "end": {
+                "row": 1,
+                "col": 59
+              }
+            }
+          }
+        ],
+        "from": [
+          {
+            "kind": "table",
+            "name": [
+              "c"
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 65
+              },
+              "end": {
+                "row": 1,
+                "col": 66
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 51
+          },
+          "end": {
+            "row": 1,
+            "col": 66
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT 1 CREATE VIEW v AS SELECT 1 a",
+    "errors": [
+      {
+        "message": "CREATE VIEW and ALTER VIEW must be the first statement in their batch (1:9)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      },
+      {
+        "message": "Expected a statement but found \"view\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 7
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 7
+              },
+              "end": {
+                "row": 1,
+                "col": 8
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 8
+          }
+        }
+      },
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 33
+                },
+                "end": {
+                  "row": 1,
+                  "col": 34
+                }
+              }
+            },
+            "alias": "a",
+            "aliasForm": "bare",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 33
+              },
+              "end": {
+                "row": 1,
+                "col": 36
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 26
+          },
+          "end": {
+            "row": 1,
+            "col": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE VIEW v AS SELECT 1 a; SELECT 2",
+    "errors": [
+      {
+        "message": "CREATE VIEW and ALTER VIEW must be the only statement in their batch (1:29)",
+        "end": {
+          "row": 1,
+          "col": 35
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "2",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 36
+                },
+                "end": {
+                  "row": 1,
+                  "col": 37
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 36
+              },
+              "end": {
+                "row": 1,
+                "col": 37
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 29
+          },
+          "end": {
+            "row": 1,
+            "col": 37
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE VIEW db.dbo.v AS SELECT 1 a",
+    "errors": [
+      {
+        "message": "A view's name has at most 2 parts (no database) (1:12)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 31
+                },
+                "end": {
+                  "row": 1,
+                  "col": 32
+                }
+              }
+            },
+            "alias": "a",
+            "aliasForm": "bare",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 31
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 24
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT (SELECT a INTO x FROM t)",
+    "errors": [
+      {
+        "message": "INTO stands only in a statement's own query (not in a subquery, CTE or view) (1:17)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM t PIVOT (SUM(a) FOR b IN ([1])) p",
+    "errors": [
+      {
+        "message": "PIVOT is not supported yet (1:16)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT * FROM OPENJSON(N'[]')",
+    "errors": [
+      {
+        "message": "OPENJSON is not supported yet (1:14)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t FOR JSON PATH",
+    "errors": [
+      {
+        "message": "FOR JSON is not supported yet (1:16)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "SELECT a FROM t OPTION (MAXDOP 1)",
+    "errors": [
+      {
+        "message": "OPTION ( … ) is not supported yet (1:16)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "WITH XMLNAMESPACES ('x' AS y) SELECT 1",
+    "errors": [
+      {
+        "message": "WITH XMLNAMESPACES is not supported yet (1:5)",
+        "end": {
+          "row": 1,
+          "col": 18
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 37
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 37
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 30
+          },
+          "end": {
+            "row": 1,
+            "col": 38
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT a FROM t WHERE SELECT 1",
+    "errors": [
+      {
+        "message": "Expected an expression but found \"select\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 28
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 29
+                },
+                "end": {
+                  "row": 1,
+                  "col": 30
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 29
+              },
+              "end": {
+                "row": 1,
+                "col": 30
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 22
+          },
+          "end": {
+            "row": 1,
+            "col": 30
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "SELECT a FROM t JOIN SELECT 1",
+    "errors": [
+      {
+        "message": "Expected a table name but found \"select\" (1:21)",
+        "end": {
+          "row": 1,
+          "col": 27
+        }
+      }
+    ],
+    "ast": [
+      {
+        "kind": "select",
+        "items": [
+          {
+            "kind": "expr",
+            "expr": {
+              "kind": "number",
+              "raw": "1",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 29
+                }
+              }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 28
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 21
+          },
+          "end": {
+            "row": 1,
+            "col": 29
+          }
+        }
+      }
+    ]
   }
 ]
