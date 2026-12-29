@@ -67,13 +67,16 @@ export type SqliteScriptPrintOptions = Omit<SqlitePrintOptions, "semicolons">;
 
 /**
  * A dot-command's text, if it reads back as that one dot-command: a `.` first,
- * no line break, no NUL, and no `\r` at the end (the CLI drops one before
- * the line's `\n`).
+ * no line break, no NUL, and no `\r` at the end unless it is the script's
+ * last line (the CLI drops a `\r` before a line's `\n`, and keeps one that ends
+ * the input).
  */
-const dotCommandText = (item: DotCommand): string => {
+const dotCommandText = (item: DotCommand, last: boolean): string => {
   const { text } = item;
-  if (typeof text !== "string" || !text.startsWith(".") || /[\n\0]/.test(text) || text.endsWith("\r")) {
-    throw new NotPrintableError(`a dot-command that isn't one line starting with "." (${JSON.stringify(text)})`);
+  if (typeof text !== "string" || !text.startsWith(".") || /[\n\0]/.test(text) || (text.endsWith("\r") && !last)) {
+    throw new NotPrintableError(
+      `a dot-command that isn't one line starting with "." and ending before a line break (${JSON.stringify(text)})`,
+    );
   }
   return text;
 };
@@ -332,7 +335,11 @@ const buildPrinter = (): SqlitePrinter => {
     script: (items, options) => {
       const layout = layoutFor(options);
       return items
-        .map((item) => (item.kind === "dotCommand" ? dotCommandText(item) : layout([printStatement(item), ";"])))
+        .map((item, i) =>
+          item.kind === "dotCommand"
+            ? dotCommandText(item, i === items.length - 1)
+            : layout([printStatement(item), ";"]),
+        )
         .join("\n");
     },
   };

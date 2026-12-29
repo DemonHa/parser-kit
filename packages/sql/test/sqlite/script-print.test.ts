@@ -66,8 +66,18 @@ describe("the SQLite script printer", () => {
     }
   });
 
+  it("prints a last dot-command that ends in a bare `\\r` (no line break after it), which the CLI keeps", () => {
+    // probed (3.55 CLI): `.print x\r` at the end runs; the CLI drops a `\r` only before a `\n`.
+    const items = d.parse("select 1;\n.print x\r");
+    expect(items).toMatchObject([{ kind: "select" }, { kind: "dotCommand", text: ".print x\r" }]);
+    expect(script(items)).toBe("SELECT 1;\n.print x\r");
+    expect(d.parse(script(items))).toMatchObject([{ kind: "select" }, { kind: "dotCommand", text: ".print x\r" }]);
+    // Anywhere else, a line break after it would drop the `\r`.
+    expect(() => script([dot(".a\r"), dot(".b")])).toThrow(NotPrintableError);
+  });
+
   it("refuses a dot-command that wouldn't read back as that one line", () => {
-    for (const text of ["mode csv", "", ".a\nb", ".a\r", ".a\0", " .a"]) {
+    for (const text of ["mode csv", "", ".a\nb", ".a\0", " .a"]) {
       expect(() => script([dot(text)]), JSON.stringify(text)).toThrow(NotPrintableError);
     }
     expect(script([dot(".a\rb")])).toBe(".a\rb");

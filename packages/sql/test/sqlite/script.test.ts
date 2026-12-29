@@ -152,6 +152,11 @@ describe("scanScript: the CLI's lines and the statement ends", () => {
     ).toEqual([".print X"]);
   });
 
+  it("keeps the buffer after a line of `;` and \\v: a `;` is no blank, and \\v is other to the machine", () => {
+    expect(cliLines(";\v\n.print X\n")).toEqual([]); // probed (3.55 CLI): unrecognized token
+    expect(cliLines("select 1;\n; \v\n.print X\n")).toEqual([]); // probed (3.55 CLI): near ".": syntax error
+  });
+
   it("reads `go` and `/` lines as SQL: the stock CLI has no legacy terminators", () => {
     expect(cliLines("select 1\ngo\n.print X\n")).toEqual([]); // probed (3.55 CLI): near ".": syntax error
     expect(scanScript("select 1\n/\n").ends).toEqual([]); // probed (3.55 CLI): incomplete input
@@ -235,6 +240,12 @@ describe("parseScript (the script root)", () => {
 
   it("reads a dot line inside an unfinished statement as SQL, as the CLI does", () => {
     expect(() => items("select 1\n.print x")).toThrow('Expected the end of the statement but found "." (2:0)');
+  });
+
+  it("reads a \\v at the very start, which the CLI strips from a line into an empty buffer", () => {
+    expect(kinds("\v\n.print x\n")).toEqual([".print x"]); // probed (3.55 CLI): prints x
+    expect(kinds("\vselect 1;\n")).toEqual(["select"]); // probed (3.55 CLI): prints 1
+    expect(kinds("\v \vselect 1;")).toEqual(["select"]);
   });
 
   it("reads a trigger's body to its END", () => {

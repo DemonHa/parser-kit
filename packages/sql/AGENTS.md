@@ -538,7 +538,11 @@ internals and grammar-authoring gotchas.
     reads `.print x` as SQL (`near "."`), as does an indented `.print`; the
     machine counts `\v` as "other" (`select 1; \v` then a `.print` line is SQL)
     while the CLI's blank-line test counts it as whitespace (a line of only
-    `\v` leaves the buffer empty); the `go` and `/` terminator lines are not
+    `\v` leaves the buffer empty, and an empty buffer takes a line without its
+    leading whitespace, so a `\v` there, even at the very start, is no
+    "other"; a line of `;` and `\v` keeps the buffer, as the CLI does: `;` is no
+    blank); a last dot-command line with no `\n` keeps a bare `\r` (the printer
+    and `format` print it last, with no line break after it); the `go` and `/` terminator lines are not
     compiled into the stock CLI (`SQLITE_SHELL_LEGACY_COMMAND_TERMINATOR`), so
     they are SQL; 3.55's heredocs (`.read`, `.check`, `.import` with `<<MARK`)
     are not read (a follow-up): a dot-command is one line. The script lexers

@@ -511,9 +511,26 @@ const cliLineReader = (first: "." | "#") =>
     },
   });
 
+// A script's first line goes into the CLI's empty buffer without its leading
+// whitespace (isspace, \v too), so SQLite never sees a \v that starts the text,
+// which `spaceReader` would refuse (no whitespace run began before it). After
+// a line break, a \v is inside the run the \n began.
+const leadingSpaceReader = readers.custom<SqliteTokenType>("space", {
+  startsWith: "\v",
+  display: "whitespace",
+  read: (stream) => {
+    const { row, col } = stream.position();
+    if (row !== 1 || col !== 0 || !cliRows.has(stream)) return null;
+    return readWhile(stream, isSpace);
+  },
+});
+
 const scriptLexerDef = (): LexerDef<SqliteTokenType> => {
   const def = sqliteLexerDef();
-  return { ...def, readers: [cliLineReader("."), cliLineReader("#"), ...(def.readers ?? [])] };
+  return {
+    ...def,
+    readers: [leadingSpaceReader, cliLineReader("."), cliLineReader("#"), ...(def.readers ?? [])],
+  };
 };
 
 /** The whole of `input`, read to its end. */

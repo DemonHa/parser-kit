@@ -24,7 +24,9 @@
 // `#` line's trailing CRs dropped), so no comment is lost or changed. Every
 // comment ends up outside any statement and is followed by a line break, so it
 // can't run into the SQL around it, except an unterminated block comment,
-// which runs to the end, so the output then ends without a line break; a `#` line, which starts its row, always
+// which runs to the end, so the output then ends without a line break (as it
+// does after a last dot-command ending in a bare `\r`, which a line break
+// after it would drop); a `#` line, which starts its row, always
 // stands on a line of its own at column 0, where the CLI drops it again. One
 // blank line is kept where the source had at least one between two units.
 import { createInputStream, type Position, type Span } from "@parser-kit/core";
@@ -224,9 +226,14 @@ export const format = (text: string, options?: SqliteFormatOptions): string => {
     if (i > 0) out += unit.row - units[i - 1]!.endRow >= 2 ? "\n\n" : "\n";
     out += unit.text;
   });
-  // An unterminated block comment runs to the end: a line break after it would join it.
+  // An unterminated block comment runs to the end: a line break after it would join it. A last dot-command
+  // ending in a bare `\r` keeps it only with no line break after it (the CLI drops a `\r` before a `\n`).
   const last = comments.at(-1);
   if (last?.text.startsWith("/*") && !/\*\/$/.test(last.text.slice(2)) && last.end === text.length) {
+    return out;
+  }
+  const lastItem = items.at(-1);
+  if (lastItem?.kind === "dotCommand" && lastItem.text.endsWith("\r") && units.at(-1)?.text === lastItem.text) {
     return out;
   }
   return out === "" ? out : `${out}\n`;

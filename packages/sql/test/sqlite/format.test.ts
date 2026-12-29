@@ -110,6 +110,10 @@ describe("SQLite format", () => {
     expect(format("select 1; /* open to the end")).toBe("SELECT 1; /* open to the end");
   });
 
+  it("ends without a line break after a last dot-command ending in a bare `\\r`, which it would drop", () => {
+    expect(format("select 1;\n.print x\r")).toBe("SELECT 1;\n.print x\r");
+  });
+
   it("formats an empty or comment-only script", () => {
     expect(format("")).toBe("");
     expect(format("  \n")).toBe("");
