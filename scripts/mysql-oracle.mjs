@@ -11,8 +11,10 @@
 // a transaction that is rolled back). The table checks work in a scratch
 // database (`scratchDatabase` in mysql-oracle.json) and the query and DML
 // checks in another (`queryDatabase`), which
-// each server's oracle user is granted when this script starts it;
-// bring-your-own servers need the grants.
+// each server's oracle user is granted when this script starts it, with the
+// grants the account check needs (CREATE USER, CREATE ROLE, DROP ROLE and
+// ROLE_ADMIN globally, SELECT on mysql.*, GRANT OPTION on the scratch database);
+// bring-your-own servers need the same grants, and should be dedicated ones.
 // The servers, their pinned images and their flags live in mysql-oracle.json,
 // which the oracle test checks each server against.
 //
@@ -86,7 +88,11 @@ const start = async (server) => {
         if (Date.now() > deadline) throw new Error(`${server.container} didn't answer within ${HEALTH_SECONDS} s`);
         await sleep(2000);
       }
-      // The execution and result checks create and drop scratch databases; the image grants the oracle user its own only.
+      // The execution and result checks create and drop scratch databases; the image grants the oracle user its own
+      // only. The account check creates, changes and drops scratch accounts (an allowlist the test enforces), so the
+      // oracle user may also create users and roles, grant roles and the scratch database's privileges, and read
+      // the grant tables (SHOW CREATE USER and SHOW GRANTS FOR another account need it). Never SYSTEM_USER: root and
+      // the mysql.* accounts hold it, so the server refuses to change them for the oracle user.
       docker(
         "exec",
         server.container,
@@ -94,7 +100,13 @@ const start = async (server) => {
         "-uroot",
         `-p${CONFIG.password}`,
         "-e",
-        `GRANT ALL ON ${CONFIG.scratchDatabase}.* TO '${CONFIG.user}'@'%'; GRANT ALL ON ${CONFIG.queryDatabase}.* TO '${CONFIG.user}'@'%'`,
+        [
+          `GRANT ALL ON ${CONFIG.scratchDatabase}.* TO '${CONFIG.user}'@'%' WITH GRANT OPTION`,
+          `GRANT ALL ON ${CONFIG.queryDatabase}.* TO '${CONFIG.user}'@'%'`,
+          `GRANT CREATE USER, CREATE ROLE, DROP ROLE ON *.* TO '${CONFIG.user}'@'%'`,
+          `GRANT ROLE_ADMIN ON *.* TO '${CONFIG.user}'@'%'`,
+          `GRANT SELECT ON mysql.* TO '${CONFIG.user}'@'%'`,
+        ].join("; "),
       );
       const port = docker("port", server.container, "3306/tcp").split("\n")[0].split(":").pop();
       return `mysql://${CONFIG.user}:${CONFIG.password}@127.0.0.1:${port}/${CONFIG.database}`;

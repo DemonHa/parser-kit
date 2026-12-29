@@ -5,6 +5,7 @@
 // with the expressions' in expression-print.test.ts, one test per file.
 
 import { describe, expect, it } from "vitest";
+import type { AccountStmt } from "../../src/mysql/accounts";
 import type { DdlStmt } from "../../src/mysql/ddl";
 import type { DmlStmt } from "../../src/mysql/dml";
 import { createMysqlGrammar } from "../../src/mysql/grammar";
@@ -18,7 +19,7 @@ import { MODE_SETS, type ModeSetName } from "./expression-corpus";
 import { MALFORMED_STATEMENTS, STATEMENTS, TABLE_PRINTER_CASES } from "./tables-corpus";
 
 type TableKind =
-  | Exclude<Stmt["kind"], "query" | DmlStmt["kind"] | SessionStmt["kind"] | DdlStmt["kind"]>
+  | Exclude<Stmt["kind"], "query" | DmlStmt["kind"] | SessionStmt["kind"] | DdlStmt["kind"] | AccountStmt["kind"]>
   | ColumnAttribute["kind"]
   | TableKey["kind"]
   | IndexOption["kind"]

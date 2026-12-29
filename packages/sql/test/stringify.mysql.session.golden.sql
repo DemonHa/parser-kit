@@ -1642,3 +1642,154 @@ DESC FORMAT = 'json'
   WITH `c` AS (SELECT 1 AS `k`)
   UPDATE `t` JOIN `c` ON `c`.`k` = `t`.`a`
   SET `t`.`b` = `t`.`b` + 1;
+
+-- SET @a = 1, PASSWORD = 'x'
+SET @a = 1, `PASSWORD` = 'x';
+
+-- SET GLOBAL PASSWORD = 'x'
+SET GLOBAL `PASSWORD` = 'x';
+
+-- SET role .x = 1
+SET `role`.`x` = 1;
+
+-- SET role.x = 1
+SET `role`.`x` = 1;
+
+-- SET resource.x = 1
+SET `resource`.`x` = 1;
+
+-- SET ROLE r
+SET ROLE `r`;
+
+-- SET ROLE r, 'r2'@'%'
+SET ROLE `r`, 'r2'@'%';
+
+-- SET ROLE ALL EXCEPT r, r2
+SET ROLE ALL EXCEPT `r`, `r2`;
+
+-- SET ROLE := 1
+SET `ROLE` := 1;
+
+-- SET ROLE `none`
+SET ROLE `none`;
+
+-- SET ROLE 'none'
+SET ROLE 'none';
+
+-- SET DEFAULT ROLE r TO u
+SET DEFAULT ROLE `r` TO `u`;
+
+-- SET DEFAULT ROLE r, r2 TO u, 'v'@'h'
+SET DEFAULT ROLE `r`, `r2` TO `u`, 'v'@'h';
+
+-- SET DEFAULT ROLE NONE TO u
+SET DEFAULT ROLE NONE TO `u`;
+
+-- SET DEFAULT ROLE ALL TO u
+SET DEFAULT ROLE ALL TO `u`;
+
+-- SET RESOURCE GROUP g
+SET RESOURCE GROUP `g`;
+
+-- SET RESOURCE GROUP g FOR 1
+SET RESOURCE GROUP `g` FOR 1;
+
+-- SET RESOURCE GROUP g FOR 1, 2 3
+SET RESOURCE GROUP `g` FOR 1, 2 3;
+
+-- SET RESOURCE GROUP g FOR 0x10
+SET RESOURCE GROUP `g` FOR 0x10;
+
+-- SET RESOURCE GROUP `g`
+SET RESOURCE GROUP `g`;
+
+-- SET RESOURCE GROUP event
+SET RESOURCE GROUP `event`;
+
+-- SET PASSWORD = 'x'
+SET PASSWORD = 'x';
+
+-- SET PASSWORD := 'x'
+SET PASSWORD := 'x';
+
+-- SET PASSWORD = "x"
+SET PASSWORD = 'x';
+
+-- SET PASSWORD = 'x' REPLACE 'y'
+SET PASSWORD = 'x' REPLACE 'y';
+
+-- SET PASSWORD = 'x' REPLACE 'y' RETAIN CURRENT PASSWORD
+SET PASSWORD = 'x' REPLACE 'y' RETAIN CURRENT PASSWORD;
+
+-- SET PASSWORD = 'x' RETAIN CURRENT PASSWORD
+SET PASSWORD = 'x' RETAIN CURRENT PASSWORD;
+
+-- SET PASSWORD TO RANDOM
+SET PASSWORD TO RANDOM;
+
+-- SET PASSWORD TO RANDOM REPLACE 'y' RETAIN CURRENT PASSWORD
+SET PASSWORD TO RANDOM REPLACE 'y' RETAIN CURRENT PASSWORD;
+
+-- SET PASSWORD FOR u = 'x'
+SET PASSWORD FOR `u` = 'x';
+
+-- SET PASSWORD FOR 'u'@'h' = 'x' REPLACE 'y'
+SET PASSWORD FOR 'u'@'h' = 'x' REPLACE 'y';
+
+-- SET PASSWORD FOR CURRENT_USER() = 'x'
+SET PASSWORD FOR CURRENT_USER() = 'x';
+
+-- SET PASSWORD FOR u TO RANDOM
+SET PASSWORD FOR `u` TO RANDOM;
+
+-- SET PASSWORD FOR u TO RANDOM RETAIN CURRENT PASSWORD
+SET PASSWORD FOR `u` TO RANDOM RETAIN CURRENT PASSWORD;
+
+-- SET PASSWORD FOR u := 'x'
+SET PASSWORD FOR `u` := 'x';
+
+-- SET SESSION PASSWORD = 'x'
+SET SESSION `PASSWORD` = 'x';
+
+-- SET @@PASSWORD = 'x'
+SET @@PASSWORD = 'x';
+
+-- SET PASSWORD = ''
+SET PASSWORD = '';
+
+-- SET PASSWORD FOR m7b_u = 'x'
+SET PASSWORD FOR `m7b_u` = 'x';
+
+-- SET PASSWORD FOR m7b_u := 'x' RETAIN CURRENT PASSWORD
+SET PASSWORD FOR `m7b_u` := 'x' RETAIN CURRENT PASSWORD;
+
+-- SET PASSWORD FOR m7b_u TO RANDOM
+SET PASSWORD FOR `m7b_u` TO RANDOM;
+
+-- SET PASSWORD FOR m7b_u = 'x' REPLACE 'y'
+SET PASSWORD FOR `m7b_u` = 'x' REPLACE 'y';
+
+-- SET DEFAULT ROLE m7b_r1 TO m7b_u
+SET DEFAULT ROLE `m7b_r1` TO `m7b_u`;
+
+-- SET DEFAULT ROLE ALL TO m7b_u, m7b_v
+SET DEFAULT ROLE ALL TO `m7b_u`, `m7b_v`;
+
+-- SET DEFAULT ROLE NONE TO m7b_u
+SET DEFAULT ROLE NONE TO `m7b_u`;
+
+-- SET PASSWORD FOR 'application_user'@'%' = 'placeholder' REPLACE 'previous_placeholder' RETAIN CURRENT PASSWORD
+SET PASSWORD FOR 'application_user'@'%' = 'placeholder'
+  REPLACE 'previous_placeholder'
+  RETAIN CURRENT PASSWORD;
+
+-- SET DEFAULT ROLE reporting_reader, reporting_writer TO 'analyst'@'%', 'auditor'@'10.0.0.%', 'support'@'localhost'
+SET DEFAULT ROLE
+  `reporting_reader`,
+  `reporting_writer`
+  TO 'analyst'@'%',
+  'auditor'@'10.0.0.%',
+  'support'@'localhost';
+
+-- SET RESOURCE GROUP batch_jobs FOR 101, 102 103, 104
+SET RESOURCE GROUP `batch_jobs` FOR 101, 102 103, 104;

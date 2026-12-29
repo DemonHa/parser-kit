@@ -32,10 +32,11 @@ import {
   repeat,
   type Span,
 } from "@parser-kit/core";
+import { accountRules } from "./accounts";
 import { ddlRules } from "./ddl";
 import { type Delete, type DmlStmt, dmlRules, type Insert, type Update } from "./dml";
 import { KEYWORDS_BOTH } from "./keywords";
-import { createMysqlLexer, followsComment, type MysqlTokenType, rawName } from "./lexer";
+import { createMysqlLexer, followsComment, type MysqlTokenType, rawName, withSource } from "./lexer";
 import { lexFlags, type MysqlMode, modeKey, parsingModes } from "./modes";
 import { continuesQuery, type Over, type Query, type QueryRules, queryRules, startsQuery } from "./select";
 import { sessionRules } from "./session";
@@ -542,6 +543,8 @@ const STATEMENT_WORDS = [
   "alter",
   "truncate",
   "rename",
+  "grant",
+  "revoke",
   "show",
   "describe",
   "desc",
@@ -1789,20 +1792,22 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
   simpleExpr = simpleExprRule;
 
   const lexers = createMysqlLexer(lexFlags(modes));
-  const expression = defineGrammar<MysqlTokenType, Rule<Expr, MysqlTokenType>>({
-    lexer: lexers.parseLexer,
-    root: makeRule<Expr, MysqlTokenType>({
-      parse: (ctx) => {
-        const value = expr.parse(ctx);
-        if (!ctx.eof()) return expected(ctx, "the end of the expression");
-        return value;
-      },
-      first: () => expr.first(),
-      expected: (labels) => expr.expected(labels),
+  const expression = withSource(
+    defineGrammar<MysqlTokenType, Rule<Expr, MysqlTokenType>>({
+      lexer: lexers.parseLexer,
+      root: makeRule<Expr, MysqlTokenType>({
+        parse: (ctx) => {
+          const value = expr.parse(ctx);
+          if (!ctx.eof()) return expected(ctx, "the end of the expression");
+          return value;
+        },
+        first: () => expr.first(),
+        expected: (labels) => expr.expected(labels),
+      }),
+      errorReporting: { propagateLexerErrors: true },
+      strictDelimited: true,
     }),
-    errorReporting: { propagateLexerErrors: true },
-    strictDelimited: true,
-  });
+  );
 
   /** Literals as a column DEFAULT takes them: what the atom rule reads for a literal token, and nothing else. */
   const LITERAL_KINDS = new Set(["number", "string", "hexString", "bitString", "bool", "null", "temporal"]);
@@ -1865,7 +1870,14 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     query: queries.query,
   });
   const dml = dmlRules({ readExpr: climb, literal, queries, functionSymbol });
-  const ddl = ddlRules({ tables, query: (ctx) => queries.query.parse(ctx), functionSymbol, highNot });
+  const ddl = ddlRules({
+    tables,
+    query: (ctx) => queries.query.parse(ctx),
+    functionSymbol,
+    highNot,
+    modes: modes.join(","),
+  });
+  const accounts = accountRules({ functionSymbol });
   const rootQuery = queries.rootQuery;
 
   /** A statement's WITH is read: UPDATE or DELETE take it, or the query does. */
@@ -1908,13 +1920,18 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
       if (isWord(tok, "with")) return afterWith(ctx, start);
       if (startsQuery(tok, ctx.peekAhead(1)) || isPunc(tok, "(")) return rootQuery(ctx);
       if (isWord(tok, "create")) {
-        // DATABASE, SCHEMA and the view forms are `ddl.ts`'s; TABLE and INDEX `tables.ts`'s.
+        // USER and ROLE are `accounts.ts`'s; DATABASE, SCHEMA, TRIGGER and the view forms `ddl.ts`'s;
+        // TABLE and INDEX `tables.ts`'s.
+        const account = accounts.startsCreate(ctx);
         const own = ddl.startsCreate(ctx);
         ctx.next();
+        if (account) return accounts.create(ctx, start);
         return own ? ddl.create(ctx, start) : tables.create(ctx, start);
       }
       if (dml.starts(ctx)) return dml.statement(ctx);
-      // Before the session statements: DROP is `ddl.ts`'s but for DROP PREPARE.
+      // GRANT, REVOKE and ALTER/DROP/RENAME USER and DROP ROLE first, then the rest of ALTER, DROP and
+      // RENAME (`ddl.ts`'s, but for DROP PREPARE, which the session statements read).
+      if (accounts.starts(ctx)) return accounts.statement(ctx);
       if (ddl.starts(ctx)) return ddl.statement(ctx);
       if (session.starts(ctx)) return session.statement(ctx);
       return expected(ctx, "a statement");
@@ -1926,21 +1943,23 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     expected: () => "a statement",
   });
 
-  const statement = defineGrammar<MysqlTokenType, Rule<Stmt, MysqlTokenType>>({
-    lexer: lexers.parseLexer,
-    root: makeRule<Stmt, MysqlTokenType>({
-      parse: (ctx) => {
-        const value = oneStatement.parse(ctx);
-        eatPunc(ctx, ";");
-        if (!ctx.eof()) return expected(ctx, "the end of the statement");
-        return value;
-      },
-      first: () => oneStatement.first(),
-      expected: (labels) => oneStatement.expected(labels),
+  const statement = withSource(
+    defineGrammar<MysqlTokenType, Rule<Stmt, MysqlTokenType>>({
+      lexer: lexers.parseLexer,
+      root: makeRule<Stmt, MysqlTokenType>({
+        parse: (ctx) => {
+          const value = oneStatement.parse(ctx);
+          eatPunc(ctx, ";");
+          if (!ctx.eof()) return expected(ctx, "the end of the statement");
+          return value;
+        },
+        first: () => oneStatement.first(),
+        expected: (labels) => oneStatement.expected(labels),
+      }),
+      errorReporting: { propagateLexerErrors: true },
+      strictDelimited: true,
     }),
-    errorReporting: { propagateLexerErrors: true },
-    strictDelimited: true,
-  });
+  );
 
   // MySQL's statements as PostgreSQL's stmtmulti reads them: `;` separates, an
   // empty statement (`;;`, a leading `;`) yields nothing, and anything else
@@ -1955,16 +1974,18 @@ const buildGrammar = (modes: readonly MysqlMode[]): MysqlGrammar => {
     { expected: "a statement", first: [...oneStatement.first(), { type: "punc", value: ";" }] },
   );
   const list = repeat(oneOrEmpty);
-  const statements = defineGrammar<MysqlTokenType, Rule<Stmt[], MysqlTokenType>>({
-    lexer: lexers.parseLexer,
-    root: custom<Stmt[], MysqlTokenType>((ctx) => ctx.parse(list).filter((stmt) => stmt !== null), {
-      expected: list.expected(),
-      first: list.first(),
+  const statements = withSource(
+    defineGrammar<MysqlTokenType, Rule<Stmt[], MysqlTokenType>>({
+      lexer: lexers.parseLexer,
+      root: custom<Stmt[], MysqlTokenType>((ctx) => ctx.parse(list).filter((stmt) => stmt !== null), {
+        expected: list.expected(),
+        first: list.first(),
+      }),
+      recovery: { sync: [{ type: "punc", value: ";", consume: true }] },
+      errorReporting: { propagateLexerErrors: true },
+      strictDelimited: true,
     }),
-    recovery: { sync: [{ type: "punc", value: ";", consume: true }] },
-    errorReporting: { propagateLexerErrors: true },
-    strictDelimited: true,
-  });
+  );
   return { expression, expr, statement, statements };
 };
 

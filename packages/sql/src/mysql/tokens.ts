@@ -2,11 +2,11 @@
 // expressions, `select.ts` for queries, `tables.ts` for CREATE TABLE and
 // CREATE INDEX, `dml.ts` for DML, `session.ts` for session statements,
 // `ddl.ts` for ALTER and the other DDL), the `@@` system-variable reader
-// expressions and SET share, and the account reader (`readUser`) SHOW and a
-// view's DEFINER share.
+// expressions and SET share, and the account readers: `readUser` (SHOW, a
+// DEFINER, the account statements) and `readRole` (role lists).
 
 import { describeFound, type ParseContext, type Span, type Token } from "@parser-kit/core";
-import { INTRODUCER_CHARSETS, KEYWORDS_BOTH, NEVER_NAMES } from "./keywords";
+import { INTRODUCER_CHARSETS, KEYWORDS_BOTH, NEVER_NAMES, ROLE_REFUSED } from "./keywords";
 import { type MysqlTokenType, rawName } from "./lexer";
 
 export type Ctx = ParseContext<MysqlTokenType>;
@@ -206,6 +206,29 @@ export const readUser = (ctx: Ctx): User => {
     node = { kind: "user", name: nameText(tok) };
   } else return expected(ctx, "a user name");
   // The host is MySQL's `@` straight after the name: our lexer's user-variable token (`@'h'`, `@h`).
+  if (ctx.peek()?.type === "uservar") node.host = ctx.next()!.value;
+  return { ...node, span: ctx.spanFrom(start) };
+};
+
+/** A role name token: MySQL's `role_ident`, a name less the keywords it refuses (`ROLE_REFUSED`). */
+export const isRoleNameToken = (tok: Tok | null): tok is Tok =>
+  isNameToken(tok) && !(tok.type === "ident" && ROLE_REFUSED.has(tok.value));
+
+/**
+ * A role at the cursor: `name [@host]`, a role name (`isRoleNameToken`) or a string, as `readUser` reads
+ * an account but with no CURRENT_USER. The same shape as an account's, so one printer prints both.
+ */
+export const readRole = (ctx: Ctx): Extract<User, { kind: "user" }> => {
+  const start = ctx.position();
+  const tok = ctx.peek();
+  let node: Omit<Extract<User, { kind: "user" }>, "span">;
+  if (tok?.type === "string") {
+    ctx.next();
+    node = { kind: "user", name: tok.value, string: true };
+  } else if (isRoleNameToken(tok)) {
+    ctx.next();
+    node = { kind: "user", name: nameText(tok) };
+  } else return expected(ctx, "a role name");
   if (ctx.peek()?.type === "uservar") node.host = ctx.next()!.value;
   return { ...node, span: ctx.spanFrom(start) };
 };

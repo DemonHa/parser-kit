@@ -2,7 +2,9 @@
 //
 // A printer prints for its own mode set (the target), from a mode-neutral
 // AST: the tree records meaning, not spelling, so one tree prints validly in
-// any mode. Concatenation prints `a || b` where the target reads `||` that
+// any mode. One node is the exception until M10: a trigger's body is text, which
+// records the mode set it was read under, and prints only for that one
+// (`NotPrintableError("rawBody")` for any other). Concatenation prints `a || b` where the target reads `||` that
 // way (PIPES_AS_CONCAT) and `CONCAT(a, b)` elsewhere; OR always prints `OR`;
 // strings are always `'…'`, with backslash escapes unless the target has
 // NO_BACKSLASH_ESCAPES; names are always backticked, while call names print
@@ -19,6 +21,7 @@ import { INTRODUCER_CHARSETS, NEVER_NAMES } from "../keywords";
 import { createMysqlLexer } from "../lexer";
 import { type MysqlMode, modeKey, parsingModes } from "../modes";
 import type { Stmt } from "../tables";
+import { accountsFamily } from "./accounts";
 import { ddlFamily } from "./ddl";
 import { dmlFamily } from "./dml";
 import { BIT, binaryLevel, isLeadingInterval, LEVEL, levelOf, prefixOperandMin, SIMPLE, tailOf } from "./levels";
@@ -471,8 +474,10 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
     charset: tables.charset,
     enforcement: tables.enforcement,
     word: tables.word,
+    modes: modes.join(","),
   });
-  const families = [tables.family, queries.family, dml.family, session.family, ddl.family] as const;
+  const accounts = accountsFamily({ str, name: quoteName });
+  const families = [tables.family, queries.family, dml.family, session.family, ddl.family, accounts.family] as const;
   const noSharedKinds: Shared<typeof families> extends never ? true : false = true;
   void noSharedKinds;
   const printStatement = definePrinter<Stmt>()("kind", {
@@ -481,6 +486,7 @@ const buildPrinter = (modes: readonly MysqlMode[]): MysqlPrinter => {
     ...handlersOf(dml.family),
     ...handlersOf(session.family),
     ...handlersOf(ddl.family),
+    ...handlersOf(accounts.family),
   });
 
   return {

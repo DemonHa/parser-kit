@@ -2935,5 +2935,252 @@
       }
     ],
     "ast": []
+  },
+  {
+    "source": "CREATE USER",
+    "errors": [
+      {
+        "message": "Expected a user name but found end of input (1:11)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE USER u IDENTIFIED",
+    "errors": [
+      {
+        "message": "Expected BY or WITH but found end of input (1:24)",
+        "end": {
+          "row": 1,
+          "col": 24
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE USER u IDENTIFIED BY x",
+    "errors": [
+      {
+        "message": "Expected a password string but found \"x\" (1:28)",
+        "end": {
+          "row": 1,
+          "col": 29
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE USER u REQUIRE SSL DEFAULT ROLE r",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"default\" (1:26)",
+        "end": {
+          "row": 1,
+          "col": 33
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE USER u WITH MAX_QUERIES_PER_HOUR",
+    "errors": [
+      {
+        "message": "Expected a number but found end of input (1:39)",
+        "end": {
+          "row": 1,
+          "col": 39
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE USER u PASSWORD",
+    "errors": [
+      {
+        "message": "Expected EXPIRE, HISTORY, REUSE or REQUIRE but found end of input (1:22)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "CREATE ROLE event",
+    "errors": [
+      {
+        "message": "Expected a role name but found \"event\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER USER u, v DEFAULT ROLE r",
+    "errors": [
+      {
+        "message": "Expected \";\" but found \"default\" (1:16)",
+        "end": {
+          "row": 1,
+          "col": 23
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER USER USER()",
+    "errors": [
+      {
+        "message": "Expected IDENTIFIED BY, DISCARD OLD PASSWORD or a factor but found end of input (1:17)",
+        "end": {
+          "row": 1,
+          "col": 17
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "ALTER USER u ADD 0x2 FACTOR IDENTIFIED BY 'x'",
+    "errors": [
+      {
+        "message": "Expected a factor number but found \"2\" (1:17)",
+        "end": {
+          "row": 1,
+          "col": 20
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "DROP ROLE",
+    "errors": [
+      {
+        "message": "Expected a role name but found end of input (1:9)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "RENAME USER u v",
+    "errors": [
+      {
+        "message": "Expected TO but found \"v\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 15
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "GRANT SELECT TO u",
+    "errors": [
+      {
+        "message": "Expected ON: a static privilege needs ON (1:6)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "GRANT r(a) TO u",
+    "errors": [
+      {
+        "message": "Expected ON: a column list needs ON (1:6)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "GRANT r@h ON t TO u",
+    "errors": [
+      {
+        "message": "Expected a privilege: a role with a host takes no ON (1:6)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "GRANT SELECT ON *.t TO u",
+    "errors": [
+      {
+        "message": "Expected \"*\" but found \"t\" (1:18)",
+        "end": {
+          "row": 1,
+          "col": 19
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "GRANT SHOW ON *.* TO u",
+    "errors": [
+      {
+        "message": "Expected SHOW DATABASES or SHOW VIEW but found \"show\" (1:6)",
+        "end": {
+          "row": 1,
+          "col": 10
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "REVOKE ALL PRIVILEGES FROM u",
+    "errors": [
+      {
+        "message": "Expected ON or \",\" but found \"from\" (1:22)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": []
+  },
+  {
+    "source": "REVOKE SELECT ON t TO u",
+    "errors": [
+      {
+        "message": "Expected FROM but found \"to\" (1:19)",
+        "end": {
+          "row": 1,
+          "col": 21
+        }
+      }
+    ],
+    "ast": []
   }
 ]

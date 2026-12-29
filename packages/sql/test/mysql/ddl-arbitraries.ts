@@ -205,3 +205,56 @@ const view = fc
 /** Any M7a statement. */
 export const ddl = ({ highNot = false } = {}): fc.Arbitrary<string> =>
   fc.oneof(alterTable({ highNot }), drop, truncateRename, database, view);
+
+/**
+ * Bodies the servers accept (each a trigger row's body), by what they read: NEW only in INSERT and UPDATE
+ * triggers, OLD only in UPDATE and DELETE ones, and NEW set only BEFORE (the servers refuse the rest while
+ * parsing: 1363, 1362).
+ */
+const ANY_BODY = [
+  "SET @a = 1",
+  "BEGIN END",
+  "BEGIN SET @a = 1; SET @b = 2; END",
+  "BEGIN DECLARE x INT; SET x = 1; END",
+  "lbl: BEGIN LEAVE lbl; END lbl",
+  "WHILE @a < 3 DO SET @a = @a + 1; END WHILE",
+  "REPEAT SET @a = @a + 1; UNTIL @a > 3 END REPEAT",
+  "l: LOOP LEAVE l; END LOOP l",
+  "BEGIN DECLARE CONTINUE HANDLER FOR SQLEXCEPTION BEGIN SET @e = 1; END; INSERT INTO u VALUES (1, 2, 3); END",
+  "BEGIN\n  -- a comment\n  SET @b = /* inline */ 2;\nEND",
+  "SET @c = CASE WHEN @a THEN @b END",
+];
+const NEW_READ = [
+  "INSERT INTO u VALUES (NEW.a, 2, 3)",
+  "UPDATE u SET b = NEW.a WHERE a = 1",
+  "IF NEW.a > 0 THEN SET @x = 0; ELSEIF NEW.a < 0 THEN SET @x = 1; ELSE BEGIN END; END IF",
+  "CASE NEW.a WHEN 1 THEN SET @x = 2; ELSE SET @x = CASE WHEN 1 THEN @y END; END CASE",
+];
+const NEW_SET = ["SET NEW.a = 1", "BEGIN SET NEW.b = NEW.a + 1; END"];
+const OLD_READ = ["SET @a = OLD.a + 1", "INSERT INTO u VALUES (OLD.a, OLD.b, OLD.c)"];
+
+/** CREATE TRIGGER (a header's every part, a body it may hold) and DROP TRIGGER (M7b). */
+export const trigger: fc.Arbitrary<string> = fc.oneof(
+  fc
+    .record({
+      definer: pick("", "", "", "DEFINER = CURRENT_USER ", "DEFINER = CURRENT_USER() ", "DEFINER = 'u'@'%' "),
+      exists: pick("", "IF NOT EXISTS "),
+      // A qualified trigger and its table name the same database: the nonexistent `db`.
+      names: pick(["g", "t"], ["g", "t"], ["`g h`", "t"], ["db.g", "db.t"]),
+      timing: pick("BEFORE", "AFTER"),
+      event: pick("INSERT", "UPDATE", "DELETE"),
+      order: pick("", "", " FOLLOWS o", " PRECEDES 'o'"),
+      choice: fc.nat(),
+    })
+    .map((p) => {
+      const bodies = [
+        ...ANY_BODY,
+        ...(p.event !== "DELETE" ? NEW_READ : []),
+        ...(p.event !== "DELETE" && p.timing === "BEFORE" ? NEW_SET : []),
+        ...(p.event !== "INSERT" ? OLD_READ : []),
+      ];
+      const body = bodies[p.choice % bodies.length]!;
+      return `CREATE ${p.definer}TRIGGER ${p.exists}${p.names[0]} ${p.timing} ${p.event} ON ${p.names[1]} FOR EACH ROW${p.order} ${body}`;
+    }),
+  fc.tuple(pick("", "IF EXISTS "), pick("g", "db.g")).map(([e, n]) => `DROP TRIGGER ${e}${n}`),
+);

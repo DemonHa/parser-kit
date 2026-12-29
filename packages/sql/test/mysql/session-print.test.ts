@@ -39,6 +39,10 @@ type SessionKind =
 const KINDS: Record<SessionKind, true> = {
   set: true,
   setTransaction: true,
+  setPassword: true,
+  setRole: true,
+  setDefaultRole: true,
+  setResourceGroup: true,
   use: true,
   lockTables: true,
   lockInstance: true,
@@ -193,5 +197,20 @@ describe("the MySQL session printer, default mode", () => {
     expect(print("EXPLAIN do")).toBe("EXPLAIN `do`");
     // oracle: describe: a table named format and a column
     expect(print("EXPLAIN format json")).toBe("EXPLAIN `format` `json`");
+  });
+});
+
+describe("the MySQL session printer: SET's account forms", () => {
+  const print = (text: string) => createMysqlPrinter().stmt(createMysqlGrammar().statement.parse(text));
+
+  it("keeps the spellings the digest keeps", () => {
+    expect(print("SET PASSWORD := 'x'")).toBe("SET PASSWORD := 'x'");
+    expect(print("SET PASSWORD FOR u@h = \"x\" REPLACE 'y'")).toBe("SET PASSWORD FOR `u`@'h' = 'x' REPLACE 'y'");
+    expect(print("SET PASSWORD TO RANDOM RETAIN CURRENT PASSWORD")).toBe(
+      "SET PASSWORD TO RANDOM RETAIN CURRENT PASSWORD",
+    );
+    expect(print("SET RESOURCE GROUP g FOR 1 2, 3")).toBe("SET RESOURCE GROUP `g` FOR 1 2, 3");
+    expect(print("SET ROLE ALL EXCEPT `event`")).toBe("SET ROLE ALL EXCEPT `event`");
+    expect(print("SET DEFAULT ROLE NONE TO 'u'@'%'")).toBe("SET DEFAULT ROLE NONE TO 'u'@'%'");
   });
 });

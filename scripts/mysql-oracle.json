@@ -17,7 +17,8 @@
     "--max-digest-length=1048576",
     "--performance-schema=OFF",
     "--innodb-buffer-pool-size=32M",
-    "--lc-messages=en_US"
+    "--lc-messages=en_US",
+    "--log-bin-trust-function-creators=ON"
   ],
   "maxDigestLength": 1048576,
   "lcMessages": "en_US",

@@ -81,6 +81,20 @@ export const namesOtherDatabase = (stmt: Stmt): string | null => {
       return;
     }
     const n = node as Record<string, unknown>;
+    // A trigger's body is kept as written: any qualifier in it (but NEW, OLD and the nonexistent ones).
+    if (n.kind === "rawBody" && typeof n.text === "string") {
+      found = bodyQualifier(n.text);
+      return;
+    }
+    // A grant level: `*.*` is every database; `x.*` and `x.t` name `x`.
+    if ((n.kind === "grant" || n.kind === "revoke") && typeof n.level === "object" && n.level !== null) {
+      const database = (n.level as { database?: { star?: true; name?: string } }).database;
+      if (database?.star) found = "*";
+      else if (database?.name !== undefined && !NONEXISTENT_DATABASES.has(database.name.toLowerCase())) {
+        found = database.name;
+      }
+      if (found !== null) return;
+    }
     // ALTER TABLE's ORDER BY names columns: only a three-part name (`db.t.a`) names a database.
     if (n.kind === "orderBy" && Array.isArray(n.items)) {
       for (const item of n.items as { name: string[] }[]) if (item.name.length === 3) qualifier(item.name);
@@ -96,6 +110,24 @@ export const namesOtherDatabase = (stmt: Stmt): string | null => {
   };
   visit(stmt);
   return found;
+};
+
+/** The parts before a `.` that a trigger body may name: NEW and OLD rows, and the nonexistent databases. */
+const BODY_QUALIFIERS = new Set(["new", "old", ...NONEXISTENT_DATABASES]);
+
+/**
+ * The first qualifier a trigger body names that may be a real database, or null. The body is text until
+ * M10, so this reads it as text: any name before a `.`, bare, backticked or double-quoted (a name under
+ * ANSI_QUOTES; a table alias or a string too: refusing more than needed is safe), but NEW, OLD, `db`
+ * and `select`.
+ */
+export const bodyQualifier = (text: string): string | null => {
+  for (const match of text.matchAll(/([A-Za-z_$][\w$]*|`(?:[^`]|``)+`|"(?:[^"]|"")+")\s*\.\s*[A-Za-z_$`"*]/g)) {
+    const quote = match[1]![0];
+    const part = quote === "`" || quote === '"' ? match[1]!.slice(1, -1).replaceAll(quote + quote, quote) : match[1]!;
+    if (!BODY_QUALIFIERS.has(part.toLowerCase())) return part;
+  }
+  return null;
 };
 
 /** What the execution check shows after a statement: a table, a view, or the scratch database's tables. */
@@ -154,10 +186,11 @@ export const alterFixture = (stmt: Extract<Stmt, { kind: "alterTable" }>): strin
 };
 
 /**
- * The fixtures a table statement needs, and what to show after it; null for a statement the execution
- * check doesn't run: a query, a statement that changes server state beyond the scratch database
- * (databases, routines, tablespaces, servers, resource groups, session statements), and any statement
- * that names a database that may exist (`namesOtherDatabase`).
+ * The fixtures a table statement needs, and what to show after it; null for a statement the table check
+ * doesn't run: a query, a statement that changes server state beyond the scratch database (databases,
+ * routines, tablespaces, servers, resource groups, session statements), and any statement that names a
+ * database that may exist (`namesOtherDatabase`). Triggers and account statements (M7b) are null here
+ * too: `triggerFixturesOf` and `accountFixturesOf` serve their own checks.
  */
 export const fixturesOf = (stmt: Stmt): { fixtures: string[]; show: Show } | null => {
   if (namesOtherDatabase(stmt) !== null) return null;
@@ -277,6 +310,27 @@ export const fixturesOf = (stmt: Stmt): { fixtures: string[]; show: Show } | nul
     case "dropResourceGroup":
     case "createDatabase":
     case "alterDatabase":
+    case "createTrigger":
+    case "createUser":
+    case "alterUser":
+    case "alterCurrentUser":
+    case "alterUserDefaultRole":
+    case "alterUserRegistration":
+    case "dropUser":
+    case "renameUser":
+    case "createRole":
+    case "dropRole":
+    case "grant":
+    case "grantRoles":
+    case "grantProxy":
+    case "revoke":
+    case "revokeAll":
+    case "revokeRoles":
+    case "revokeProxy":
+    case "setPassword":
+    case "setRole":
+    case "setDefaultRole":
+    case "setResourceGroup":
       return null;
     default: {
       const never: never = stmt;
@@ -481,3 +535,360 @@ export const effectUnrunnable = (stmt: Stmt, volatile: ReadonlySet<string>): str
   if (stmt.kind === "update" && readsOtherTable(stmt)) return "a multi-table value from another table";
   return null;
 };
+
+// --- triggers and accounts (M7b) ---
+
+/**
+ * The only accounts the execution check may create, change or drop: names no server has. An allowlist,
+ * matched exactly and case-sensitively (as MySQL compares user names), so `root`, the `mysql.*`
+ * accounts, the oracle user and the anonymous `''` are refused without being listed.
+ */
+export const SCRATCH_ACCOUNTS: ReadonlySet<string> = new Set(["m7b_u", "m7b_v", "m7b_w", "m7b_r1", "m7b_r2", "m7b_r3"]);
+
+/** An account as the server keys it: a user name and a host (`%` when none is written). */
+export interface Account {
+  user: string;
+  host: string;
+}
+const accountOf = (u: { name: string; host?: string }): Account => ({ user: u.name, host: u.host ?? "%" });
+const accountKey = (a: Account) => `${a.user}@${a.host}`;
+
+/** Statements that act on the session's own account or state, whatever they name: never run. */
+const SESSION_OWN = new Set([
+  "alterCurrentUser",
+  "alterUserRegistration",
+  "setRole",
+  "setResourceGroup",
+  "grantProxy",
+  "revokeProxy",
+]);
+
+/**
+ * Why a statement may not run against the servers' accounts, or null: it names an account outside
+ * `SCRATCH_ACCOUNTS` (CURRENT_USER and USER() name the oracle user), or it acts on the session's own
+ * account or state. A view's or trigger's DEFINER is outside the rule: it changes no account, and the
+ * oracle user can set no definer but itself (1227), as `oracle.test.ts` checks it holds no SYSTEM_USER,
+ * SET_USER_ID, SET_ANY_DEFINER or SUPER. A trigger body naming an account (`'u'@'h'`, CURRENT_USER,
+ * USER(), or a GRANT, REVOKE, ROLE or PASSWORD word) is refused too.
+ */
+export const namesRealAccount = (stmt: Stmt): string | null => {
+  if (SESSION_OWN.has(stmt.kind)) return `${stmt.kind} acts on the session's own account`;
+  if (stmt.kind === "setPassword" && stmt.for === undefined)
+    return "SET PASSWORD without FOR changes the session's own";
+  let found: string | null = null;
+  const visit = (node: unknown, key: string | null): void => {
+    if (found !== null || node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, null);
+      return;
+    }
+    const n = node as Record<string, unknown>;
+    if (key === "definer") return;
+    if (n.kind === "rawBody" && typeof n.text === "string") {
+      const account = /[\w'"`%]@[\w'"`%]|\bCURRENT_USER\b|\bUSER\s*\(|\b(GRANT|REVOKE|ROLE|PASSWORD)\b/i.exec(n.text);
+      if (account !== null) found = `the trigger body names an account (${account[0]})`;
+      return;
+    }
+    if (n.kind === "currentUser") {
+      found = "CURRENT_USER";
+      return;
+    }
+    if (n.kind === "user" && typeof n.name === "string") {
+      if (!SCRATCH_ACCOUNTS.has(n.name)) found = n.name;
+      return;
+    }
+    for (const [k, value] of Object.entries(n)) if (k !== "span") visit(value, k);
+  };
+  visit(stmt, null);
+  return found;
+};
+
+/** A table fixture of three INT columns `a`, `b`, `c` with one row, as `plainTable`; `u` the same. */
+const tableOf = (name: string): string[] => plainTable(name);
+
+/** What the trigger check needs before a statement, and the table whose triggers it shows. */
+export interface TriggerPlan {
+  fixtures: string[];
+  table: string;
+}
+
+/**
+ * The fixtures a CREATE or DROP TRIGGER needs, or null for any other statement and for one that may not
+ * run (`namesOtherDatabase`, its body included; `namesRealAccount`). The trigger's table and `u` (a body
+ * may write it) are plain tables; FOLLOWS or PRECEDES gets the trigger it names, on the same table, at
+ * the same time and event; DROP TRIGGER gets the trigger it drops, on `t`.
+ */
+export const triggerFixturesOf = (stmt: Stmt): TriggerPlan | null => {
+  if (namesOtherDatabase(stmt) !== null || namesRealAccount(stmt) !== null) return null;
+  const quote = (name: string) => `\`${name.replace(/`/g, "``")}\``;
+  if (stmt.kind === "dropRoutine" && stmt.object === "trigger") {
+    const name = stmt.name.at(-1)!;
+    return {
+      fixtures: [
+        ...tableOf("t"),
+        `CREATE TRIGGER ${quote(name)} BEFORE INSERT ON t FOR EACH ROW SET @oracle_fired = 1`,
+      ],
+      table: "t",
+    };
+  }
+  if (stmt.kind !== "createTrigger") return null;
+  const table = stmt.table.at(-1)!;
+  const fixtures = [...tableOf(table)];
+  if (table !== "u") fixtures.push(...tableOf("u"));
+  if (stmt.order !== undefined) {
+    fixtures.push(
+      `CREATE TRIGGER ${quote(stmt.order.name)} ${stmt.timing.toUpperCase()} ${stmt.event.toUpperCase()} ON ${quote(table)} FOR EACH ROW SET @oracle_fired = 1`,
+    );
+  }
+  return { fixtures, table };
+};
+
+/** What the account check needs before a statement, and the accounts it shows after it. */
+export interface AccountPlan {
+  /** Every account either form of the statement may touch: dropped before and after. */
+  named: Account[];
+  /** Fixture accounts: users (with the run's password) and roles. */
+  users: Account[];
+  roles: Account[];
+  /** Tables in the scratch database a table-level grant needs. */
+  tables: string[];
+  /** Grants that must hold before the statement (what a REVOKE revokes, the roles DEFAULT ROLE sets). */
+  grants: { privileges?: Stmt; roles?: Account[]; to: Account[] }[];
+  /** Whether a 1396 answer means a fixture is missing: the fixtures make every account the statement names. */
+  strict1396: boolean;
+}
+
+/** Whether a tree holds an `IDENTIFIED WITH … AS hash` (`Auth` of kind `hash`), anywhere. */
+const holdsHash = (node: unknown): boolean => {
+  if (Array.isArray(node)) return node.some(holdsHash);
+  if (node === null || typeof node !== "object") return false;
+  const n = node as Record<string, unknown>;
+  if (n.kind === "hash" && typeof n.hash === "string") return true;
+  return Object.entries(n).some(([key, value]) => key !== "span" && holdsHash(value));
+};
+
+/** The account kinds the account check runs. */
+const ACCOUNT_KINDS = new Set([
+  "createUser",
+  "alterUser",
+  "alterUserDefaultRole",
+  "dropUser",
+  "renameUser",
+  "createRole",
+  "dropRole",
+  "grant",
+  "grantRoles",
+  "revoke",
+  "revokeAll",
+  "revokeRoles",
+  "setPassword",
+  "setDefaultRole",
+]);
+
+/**
+ * The fixtures an account statement needs, or null for any other statement and for one that may not
+ * run (`namesRealAccount`, `namesOtherDatabase`: a global `*.*` grant level or another database). Users
+ * the statement needs exist, made with the run's password; roles it names are made as roles; what it
+ * revokes or sets as a default role is granted first; a table-level grant's table exists.
+ */
+export const accountFixturesOf = (stmt: Stmt): AccountPlan | null => {
+  if (!ACCOUNT_KINDS.has(stmt.kind)) return null;
+  // A hash after AS is no password: a valid one in a committed row would put a known credential on a live
+  // account, so such a statement never runs (FINISH REGISTRATION's hash is a session-own statement's).
+  if (holdsHash(stmt)) return null;
+  if (namesRealAccount(stmt) !== null || namesOtherDatabase(stmt) !== null) return null;
+  type U = { name: string; host?: string };
+  const plan: AccountPlan = { named: [], users: [], roles: [], tables: [], grants: [], strict1396: true };
+  const seen = new Set<string>();
+  const name = (list: readonly U[]) => {
+    for (const u of list) {
+      const a = accountOf(u);
+      if (seen.has(accountKey(a))) plan.strict1396 = false;
+      else {
+        seen.add(accountKey(a));
+        plan.named.push(a);
+      }
+    }
+  };
+  const users = (list: readonly U[]) => plan.users.push(...list.map(accountOf));
+  const roles = (list: readonly U[]) => plan.roles.push(...list.map(accountOf));
+  const tableLevel = (level: { database?: unknown; name: { star?: true; name?: string } }) => {
+    if (level.database === undefined && level.name.name !== undefined) plan.tables.push(level.name.name);
+  };
+  switch (stmt.kind) {
+    case "createUser":
+      name(stmt.users.map((s) => s.user as U));
+      name(stmt.defaultRoles ?? []);
+      roles(stmt.defaultRoles ?? []);
+      plan.strict1396 = false;
+      break;
+    case "createRole":
+      name(stmt.roles);
+      plan.strict1396 = false;
+      break;
+    case "alterUser":
+    case "dropUser": {
+      const list = (stmt.kind === "alterUser" ? stmt.users.map((s) => s.user) : stmt.users) as U[];
+      name(list);
+      users(list);
+      break;
+    }
+    case "setPassword":
+      name([stmt.for as U]);
+      users([stmt.for as U]);
+      break;
+    case "dropRole":
+      name(stmt.roles);
+      roles(stmt.roles);
+      break;
+    case "renameUser":
+      name(stmt.pairs.map((p) => p.from as U));
+      name(stmt.pairs.map((p) => p.to as U));
+      users(stmt.pairs.map((p) => p.from as U));
+      plan.strict1396 = false;
+      break;
+    case "alterUserDefaultRole": {
+      const granted = typeof stmt.roles === "string" ? [] : stmt.roles;
+      name([stmt.user as U]);
+      name(granted);
+      users([stmt.user as U]);
+      roles(granted);
+      if (granted.length > 0) plan.grants.push({ roles: granted.map(accountOf), to: [accountOf(stmt.user as U)] });
+      break;
+    }
+    case "setDefaultRole": {
+      const granted = typeof stmt.roles === "string" ? [] : stmt.roles;
+      name(stmt.to);
+      name(granted);
+      users(stmt.to);
+      roles(granted);
+      if (granted.length > 0) plan.grants.push({ roles: granted.map(accountOf), to: stmt.to.map(accountOf) });
+      break;
+    }
+    case "grant":
+      name(stmt.to as U[]);
+      users(stmt.to as U[]);
+      if (stmt.as !== undefined) {
+        name([stmt.as.user as U]);
+        users([stmt.as.user as U]);
+        // WITH ROLE names roles AS's account must hold: made, and granted to it.
+        const asRoles = Array.isArray(stmt.as.roles) ? stmt.as.roles : (stmt.as.roles as { except?: U[] })?.except;
+        if (asRoles !== undefined && typeof stmt.as.roles === "object") {
+          name(asRoles);
+          roles(asRoles);
+          plan.grants.push({ roles: asRoles.map(accountOf), to: [accountOf(stmt.as.user as U)] });
+        }
+      }
+      if (stmt.type === undefined || stmt.type === "table") tableLevel(stmt.level);
+      break;
+    case "grantRoles":
+      name(stmt.to as U[]);
+      name(stmt.roles);
+      users(stmt.to as U[]);
+      roles(stmt.roles);
+      break;
+    case "revoke":
+      name(stmt.from as U[]);
+      users(stmt.from as U[]);
+      if (stmt.type === undefined || stmt.type === "table") tableLevel(stmt.level);
+      // What it revokes is granted first: the same privileges, at the same level, to the same accounts.
+      plan.grants.push({
+        privileges: {
+          kind: "grant",
+          privileges: stmt.privileges,
+          ...(stmt.type !== undefined && { type: stmt.type }),
+          level: stmt.level,
+          to: stmt.from,
+          span: stmt.span,
+        },
+        to: (stmt.from as U[]).map(accountOf),
+      });
+      break;
+    case "revokeAll":
+      name(stmt.from as U[]);
+      users(stmt.from as U[]);
+      break;
+    case "revokeRoles":
+      name(stmt.from as U[]);
+      name(stmt.roles);
+      users(stmt.from as U[]);
+      roles(stmt.roles);
+      plan.grants.push({ roles: stmt.roles.map(accountOf), to: (stmt.from as U[]).map(accountOf) });
+      break;
+  }
+  // An account named both as a user and as a role is made once, as a user.
+  const userKeys = new Set(plan.users.map(accountKey));
+  plan.roles = plan.roles.filter(
+    (r, i, all) => !userKeys.has(accountKey(r)) && all.findIndex((o) => accountKey(o) === accountKey(r)) === i,
+  );
+  plan.users = plan.users.filter((u, i, all) => all.findIndex((o) => accountKey(o) === accountKey(u)) === i);
+  return plan;
+};
+
+/** Every password literal a statement's tree holds (`Secret`s: IDENTIFIED BY, REPLACE, SET PASSWORD's value). */
+export const secretsOf = (
+  stmt: Stmt,
+): { value: string; span: { start: { row: number; col: number }; end: { row: number; col: number } } }[] => {
+  const out: ReturnType<typeof secretsOf> = [];
+  const visit = (node: unknown, key: string | null): void => {
+    if (node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, key);
+      return;
+    }
+    const n = node as Record<string, unknown>;
+    if ((key === "password" || key === "replace") && typeof n.value === "string" && typeof n.span === "object") {
+      out.push(n as unknown as (typeof out)[number]);
+      return;
+    }
+    for (const [k, value] of Object.entries(n)) if (k !== "span") visit(value, k);
+  };
+  visit(stmt, null);
+  return out;
+};
+
+/**
+ * The text with every password literal replaced by `password` (a string the caller quotes), by span, and
+ * the tree with the same values replaced, for printing: the row and its printed form then set the same
+ * password, generated at run time, and the corpus's placeholder is never set on an account.
+ */
+export const withPassword = <T extends Stmt>(
+  text: string,
+  stmt: T,
+  quoted: string,
+  password: string,
+): { text: string; stmt: T } => {
+  const secrets = secretsOf(stmt);
+  const rows = [0];
+  for (let i = 0; i < text.length; i++) if (text[i] === "\n") rows.push(i + 1);
+  const offset = ({ row, col }: { row: number; col: number }) => rows[row - 1]! + col;
+  let out = text;
+  for (const secret of [...secrets].sort((a, b) => offset(b.span.start) - offset(a.span.start))) {
+    out = out.slice(0, offset(secret.span.start)) + quoted + out.slice(offset(secret.span.end));
+  }
+  const copy = JSON.parse(JSON.stringify(stmt)) as T;
+  for (const secret of secretsOf(copy)) secret.value = password;
+  return { text: out, stmt: copy };
+};
+
+/**
+ * An error to throw in the run-time password's place: its message with the password masked, its errno
+ * kept, and none of the SQL text mysql2 attaches (`sql`), which a failed fixture would otherwise log.
+ */
+export const maskedError = (error: unknown, password: string): Error => {
+  const original = error as { message?: string; errno?: number };
+  const masked = new Error(
+    String(original.message ?? error)
+      .split(password)
+      .join("<password>"),
+  );
+  if (original.errno !== undefined) Object.assign(masked, { errno: original.errno });
+  return masked;
+};
+
+/**
+ * A stored trigger body (information_schema.TRIGGERS' ACTION_STATEMENT) with its runs of whitespace
+ * collapsed: the server keeps the spacing around a versioned comment's markers that a body crosses
+ * (`/*!50000 BEGIN *\/ SET …` is stored as `BEGIN  SET …`), where the printed body has one space.
+ */
+export const normaliseActionStatement = (body: string): string => body.replace(/\s+/g, " ");

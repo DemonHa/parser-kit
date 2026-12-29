@@ -1,5 +1,7 @@
 // MySQL's session statements: SET (variables, NAMES, CHARACTER SET,
-// TRANSACTION), USE, LOCK and UNLOCK, transactions (START TRANSACTION, BEGIN,
+// TRANSACTION, and M7b's PASSWORD, ROLE, DEFAULT ROLE and RESOURCE GROUP, each
+// a statement of its own kind, which take accounts and roles as `accounts.ts`
+// reads them), USE, LOCK and UNLOCK, transactions (START TRANSACTION, BEGIN,
 // COMMIT, ROLLBACK, SAVEPOINT, RELEASE SAVEPOINT, XA), PREPARE, EXECUTE and
 // DEALLOCATE, SHOW, DESCRIBE and EXPLAIN. Built by `grammar.ts` over its
 // expression rules, `select.ts`'s readers and the statements EXPLAIN takes.
@@ -13,6 +15,7 @@
 // statements (the digest check's declared rewrite folds both sides).
 
 import type { Span } from "@parser-kit/core";
+import type { Role, Secret } from "./accounts";
 import type { Delete, Insert, Update } from "./dml";
 import type { Expr } from "./grammar";
 import {
@@ -25,6 +28,7 @@ import {
   readPlainString,
   readTableName,
 } from "./select";
+import { readOptionNumber } from "./tables";
 import {
   type Ctx,
   eatPunc,
@@ -40,6 +44,7 @@ import {
   readCharsetName,
   readName,
   readPartAfterDot,
+  readRole,
   readSysVarParts,
   readUser,
   SYSVAR_SCOPES,
@@ -357,7 +362,45 @@ export type SessionStmt =
   | DeallocatePrepare
   | Show
   | Describe
-  | Explain;
+  | Explain
+  | SetPassword
+  | SetRole
+  | SetDefaultRole
+  | SetResourceGroup;
+
+/** `SET PASSWORD [FOR user] {= 'p' | TO RANDOM} [REPLACE 'old'] [RETAIN CURRENT PASSWORD]`. */
+export interface SetPassword {
+  kind: "setPassword";
+  for?: User;
+  /** The new password (`assign`: written `:=`), or TO RANDOM. */
+  value: { kind: "password"; password: Secret; assign?: ":=" } | { kind: "random" };
+  replace?: Secret;
+  retain?: true;
+  span: Span;
+}
+
+/** `SET ROLE {DEFAULT | NONE | ALL [EXCEPT roles] | roles}`. */
+export interface SetRole {
+  kind: "setRole";
+  roles: "default" | "none" | { all: true; except?: Role[] } | Role[];
+  span: Span;
+}
+
+/** `SET DEFAULT ROLE {NONE | ALL | roles} TO roles`. */
+export interface SetDefaultRole {
+  kind: "setDefaultRole";
+  roles: "none" | "all" | Role[];
+  to: Role[];
+  span: Span;
+}
+
+/** `SET RESOURCE GROUP name [FOR id [[,] id …]]`: each id as written, `comma` when a comma comes before it. */
+export interface SetResourceGroup {
+  kind: "setResourceGroup";
+  name: string;
+  threads?: { id: string; comma?: true }[];
+  span: Span;
+}
 
 // --- the rules ---
 
@@ -602,8 +645,96 @@ export const sessionRules = (base: SessionBase): SessionRules => {
     };
   };
 
-  const readSet = (ctx: Ctx, start: Span["start"]): SetStatement | SetTransaction => {
+  // --- SET's account forms ---
+
+  const secret = (ctx: Ctx): Secret => {
+    const at = ctx.position();
+    const tok = ctx.peek();
+    if (tok?.type !== "string") return expected(ctx, "a password string");
+    ctx.next();
+    return { value: tok.value, span: ctx.spanFrom(at) };
+  };
+  const roleList = (ctx: Ctx): Role[] => {
+    const list = [readRole(ctx)];
+    while (eatPunc(ctx, ",")) list.push(readRole(ctx));
+    return list;
+  };
+  /**
+   * SET PASSWORD, ROLE, DEFAULT ROLE or RESOURCE GROUP at the cursor (after SET), or null. Each stands
+   * alone. PASSWORD leads only before `=`, `:=`, FOR or TO; ROLE before anything but `=`, `:=` or `.`
+   * (`SET role = 1` and `SET role .x = 1` set variables, as on both servers); RESOURCE before GROUP.
+   */
+  const setAccountForm = (ctx: Ctx, start: Span["start"]): SessionStmt | null => {
+    const tok = ctx.peek();
+    const next = ctx.peekAhead(1);
+    if (word(tok, "password") && (isAssign(next) || word(next, "for", "to"))) {
+      ctx.next();
+      const node: Omit<SetPassword, "span" | "value" | "kind"> = {};
+      if (eatWord(ctx, "for")) node.for = readUser(ctx);
+      let value: SetPassword["value"];
+      if (eatWord(ctx, "to")) {
+        expectWord(ctx, "random");
+        value = { kind: "random" };
+      } else {
+        const op = ctx.peek();
+        if (!isAssign(op)) return expected(ctx, '"=", ":=" or TO RANDOM');
+        ctx.next();
+        value = { kind: "password", password: secret(ctx), ...(op!.value === ":=" && { assign: ":=" as const }) };
+      }
+      if (eatWord(ctx, "replace")) node.replace = secret(ctx);
+      if (word(ctx.peek(), "retain")) {
+        ctx.next();
+        expectWord(ctx, "current");
+        expectWord(ctx, "password");
+        node.retain = true;
+      }
+      return { ...node, kind: "setPassword", value, span: ctx.spanFrom(start) };
+    }
+    if (word(tok, "role") && !isAssign(next) && !punc(next, ".")) {
+      ctx.next();
+      let roles: SetRole["roles"];
+      if (eatWord(ctx, "default")) roles = "default";
+      else if (eatWord(ctx, "none")) roles = "none";
+      else if (eatWord(ctx, "all"))
+        roles = eatWord(ctx, "except") ? { all: true, except: roleList(ctx) } : { all: true };
+      else roles = roleList(ctx);
+      return { kind: "setRole", roles, span: ctx.spanFrom(start) };
+    }
+    if (word(tok, "default") && word(next, "role")) {
+      ctx.next();
+      ctx.next();
+      const roles: SetDefaultRole["roles"] = eatWord(ctx, "none")
+        ? "none"
+        : eatWord(ctx, "all")
+          ? "all"
+          : roleList(ctx);
+      expectWord(ctx, "to");
+      return { kind: "setDefaultRole", roles, to: roleList(ctx), span: ctx.spanFrom(start) };
+    }
+    if (word(tok, "resource") && word(next, "group")) {
+      ctx.next();
+      ctx.next();
+      const name = readName(ctx, "a resource group name");
+      const node: SetResourceGroup = { kind: "setResourceGroup", name, span: undefined as unknown as Span };
+      if (eatWord(ctx, "for")) {
+        const threads: NonNullable<SetResourceGroup["threads"]> = [{ id: readOptionNumber(ctx, "real").text }];
+        for (;;) {
+          const comma = punc(ctx.peek(), ",");
+          if (comma) ctx.next();
+          else if (ctx.peek()?.type !== "number" && ctx.peek()?.type !== "hexstring") break;
+          threads.push({ id: readOptionNumber(ctx, "real").text, ...(comma && { comma: true as const }) });
+        }
+        node.threads = threads;
+      }
+      return { ...node, span: ctx.spanFrom(start) };
+    }
+    return null;
+  };
+
+  const readSet = (ctx: Ctx, start: Span["start"]): SessionStmt => {
     expectWord(ctx, "set");
+    const form = setAccountForm(ctx, start);
+    if (form !== null) return form;
     if (startsSetTransaction(ctx)) return readSetTransaction(ctx, start);
     const items = [setItem(ctx, true)];
     while (eatPunc(ctx, ",")) items.push(setItem(ctx, false));

@@ -1,5 +1,7 @@
 // The MySQL statement printer's `ddl` family: ALTER TABLE, DROP, TRUNCATE,
-// RENAME TABLE, CREATE and ALTER DATABASE, and CREATE and ALTER VIEW. Built
+// RENAME TABLE, CREATE and ALTER DATABASE, CREATE and ALTER VIEW, and CREATE
+// TRIGGER (whose body prints as written, and only for the mode set it was read
+// under: elsewhere it throws `NotPrintableError("rawBody")`, until M10). Built
 // per mode set; columns, keys, table options and partitioning print through
 // the tables family, a view's query through the queries family.
 //
@@ -8,8 +10,18 @@
 
 import { type Doc, group, indent, join, line } from "@parser-kit/core/print";
 import { commaList, parenList } from "../../shared/print/docs";
+import { NotPrintableError } from "../../shared/print/errors";
 import { type DefineFamily, defineFamily as defineAnyFamily } from "../../shared/print/registry";
-import type { AlterItem, AlterModifier, ColumnPlace, DatabaseOption, PartitionNames, TablespaceOption } from "../ddl";
+import type { RawBody } from "../body";
+import type {
+  AlterItem,
+  AlterModifier,
+  ColumnPlace,
+  CreateTrigger,
+  DatabaseOption,
+  PartitionNames,
+  TablespaceOption,
+} from "../ddl";
 import type { Query } from "../select";
 import type {
   ColumnDef,
@@ -44,6 +56,8 @@ export interface DdlPrintBase {
   enforcement: (e: "enforced" | "not enforced") => string;
   /** A word an option takes (an engine), bare when plain and no reserved word, else backticked. */
   word: (text: string) => string;
+  /** The printer's mode key (`modeKey`): a trigger's body prints only for the mode set it was read under. */
+  modes: string;
 }
 
 const kw = (word: string) => word.toUpperCase();
@@ -202,6 +216,20 @@ export const ddlFamily = (base: DdlPrintBase) => {
     ]);
   };
 
+  /** A trigger's body as written; for another mode set it could mean something else, so it isn't printed. */
+  const rawBody = (b: RawBody): string => {
+    if (b.kind !== "rawBody" || b.modes !== base.modes) throw new NotPrintableError("rawBody");
+    return b.text;
+  };
+  const trigger = (s: CreateTrigger): Doc => {
+    const head = [`CREATE${s.definer === undefined ? "" : ` DEFINER=${user(s.definer)}`} TRIGGER`];
+    if (s.ifNotExists) head.push("IF NOT EXISTS");
+    head.push(qualified(s.name), kw(s.timing), kw(s.event), "ON", qualified(s.table));
+    const row = ["FOR EACH ROW"];
+    if (s.order !== undefined) row.push(kw(s.order.kind), s.order.string ? str(s.order.name) : name(s.order.name));
+    return group([head.join(" "), indent([line, row.join(" ")]), indent([line, rawBody(s.body)])]);
+  };
+
   const family = defineFamily(
     "ddl",
     {
@@ -261,6 +289,7 @@ export const ddlFamily = (base: DdlPrintBase) => {
         group([`ALTER DATABASE${s.name === undefined ? "" : ` ${name(s.name)}`}`, databaseOptions(s.options)]),
       createView: view,
       alterView: view,
+      createTrigger: trigger,
     },
     [],
   );

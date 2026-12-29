@@ -1,11 +1,11 @@
 // DDL sources the DDL printer's round trips (P1–P4), the parity goldens and the
-// family golden share, by mode set. Each mode set reads the accepted hand-written
+// family golden share, by mode set (M7b's triggers last). Each mode set reads the accepted hand-written
 // DDL rows of the oracle corpus that parse under it, plus the cases below that
 // pin the printer's layout and spellings. The generated keyword rows stay out:
 // nine shapes, already held to the servers.
 
 import { createMysqlGrammar } from "../../src/mysql/grammar";
-import { DDL_ROWS } from "./ddl-rows";
+import { DDL_ROWS, TRIGGER_ROWS } from "./ddl-rows";
 import { MODE_SETS, type ModeSetName } from "./expression-corpus";
 
 /** Statements for the printer's choices, beyond the oracle rows. */
@@ -23,10 +23,16 @@ export const DDL_PRINTER_CASES: readonly string[] = [
   "CREATE OR REPLACE ALGORITHM = MERGE DEFINER = 'app'@'%' SQL SECURITY INVOKER VIEW active_customers (id, email, orders) AS SELECT c.id, c.email, COUNT(o.id) FROM customers AS c JOIN orders AS o ON o.customer_id = c.id WHERE c.active GROUP BY c.id, c.email WITH CASCADED CHECK OPTION",
 ];
 
+/** Triggers for the printer's choices: a migration's and mysqldump's, long enough to break at width 80. */
+export const TRIGGER_PRINTER_CASES: readonly string[] = [
+  "CREATE DEFINER = 'app'@'%' TRIGGER IF NOT EXISTS shop.orders_before_insert BEFORE INSERT ON shop.orders FOR EACH ROW FOLLOWS orders_audit BEGIN\n  IF NEW.total < 0 THEN\n    SET NEW.total = 0;\n  END IF;\nEND",
+  "CREATE TRIGGER order_items_after_delete AFTER DELETE ON order_items FOR EACH ROW UPDATE orders SET item_count = item_count - 1 WHERE id = OLD.order_id",
+];
+
 /**
  * Malformed DDL for the diagnostics golden: errors after the dispatch (a missing name, a bad option,
  * a standalone command after an item). A text whose message is a dispatch list (DROP's, ALTER's,
- * RENAME's, CREATE's) is a `fails` case in ddl.test.ts instead, because M7b grows those lists.
+ * RENAME's, CREATE's) is a `fails` case in ddl.test.ts instead, because later slices grow those lists.
  */
 export const MALFORMED_DDL: readonly string[] = [
   "ALTER TABLE",
@@ -108,7 +114,15 @@ export const DDL: Readonly<Record<ModeSetName, readonly string[]>> = Object.from
     const modes = MODE_SETS[set];
     const own = accepted.filter((row) => SET_OF_ROW[rowModes(row)] === set);
     const shared = accepted.filter((row) => rowModes(row) === "DEFAULT");
-    const sources = [...shared.map((row) => row.stmt), ...DDL_PRINTER_CASES, ...own.map((row) => row.stmt)];
+    // M7b's trigger rows and printer cases come last, so the goldens' earlier entries keep their places.
+    const triggers = TRIGGER_ROWS.filter((row) => row.expect === "accepted").map((row) => row.stmt);
+    const sources = [
+      ...shared.map((row) => row.stmt),
+      ...DDL_PRINTER_CASES,
+      ...own.map((row) => row.stmt),
+      ...triggers,
+      ...TRIGGER_PRINTER_CASES,
+    ];
     return [set, [...new Set(sources)].filter((source) => parses(source, modes))];
   }),
 ) as unknown as Record<ModeSetName, readonly string[]>;

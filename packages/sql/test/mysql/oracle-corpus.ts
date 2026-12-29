@@ -11,7 +11,8 @@
 
 import { createMysqlGrammar } from "../../src/mysql/grammar";
 import { lexFlags, modeKey, modesOfString } from "../../src/mysql/modes";
-import { DDL_ROWS, ddlKeywordRows } from "./ddl-rows";
+import { ACCOUNT_ROWS, accountKeywordRows } from "./account-rows";
+import { DDL_ROWS, ddlKeywordRows, TRIGGER_ROWS } from "./ddl-rows";
 import { DML_ROWS } from "./dml-rows";
 import { callKeywordRows, HAND_ROWS, keywordRows } from "./expression-rows";
 import { QUERY_ROWS } from "./query-rows";
@@ -54,7 +55,7 @@ interface RowBase {
  */
 export interface SqlRow extends RowBase {
   sql: string;
-  /** The text is a query statement: the parser check applies. */
+  /** The text is a statement the statement parser reads (a query, or a trigger with a lax body): the parser check applies. */
   query?: true;
   /** What this package's reading of MySQL says MySQL 8.4 does, under every listed mode. */
   expect: ServerStatus;
@@ -582,6 +583,98 @@ const SQL_ROWS: SqlRow[] = [
     lexer: tokens("ident SELECT", "qident ", "ident FROM", "ident t"),
     note: "names: an empty backticked name",
   },
+  // A trigger's body is kept as written until M10 reads stored programs: a well nested body the
+  // servers refuse as a syntax error parses here (the scan checks the nesting, not the statements).
+  {
+    sql: "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SELEC 1",
+    query: true,
+    expect: "rejected",
+    lax: "a trigger body stays as written until M10, which reads stored programs; the scan checks only its nesting",
+    lexer: tokens(
+      "ident CREATE",
+      "ident TRIGGER",
+      "ident g",
+      "ident BEFORE",
+      "ident INSERT",
+      "ident ON",
+      "ident t",
+      "ident FOR",
+      "ident EACH",
+      "ident ROW",
+      "ident SELEC",
+      "number 1",
+    ),
+    note: "trigger body: an unknown statement word",
+  },
+  {
+    sql: "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = ; END",
+    query: true,
+    expect: "rejected",
+    lax: "a trigger body stays as written until M10, which reads stored programs; the scan checks only its nesting",
+    lexer: tokens(
+      "ident CREATE",
+      "ident TRIGGER",
+      "ident g",
+      "ident BEFORE",
+      "ident INSERT",
+      "ident ON",
+      "ident t",
+      "ident FOR",
+      "ident EACH",
+      "ident ROW",
+      "ident BEGIN",
+      "ident SET",
+      "uservar a",
+      "op =",
+      "punc ;",
+      "ident END",
+    ),
+    note: "trigger body: a statement missing its value, in a block",
+  },
+  {
+    sql: "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET",
+    query: true,
+    expect: "rejected",
+    lax: "a trigger body stays as written until M10, which reads stored programs; the scan checks only its nesting",
+    lexer: tokens(
+      "ident CREATE",
+      "ident TRIGGER",
+      "ident g",
+      "ident BEFORE",
+      "ident INSERT",
+      "ident ON",
+      "ident t",
+      "ident FOR",
+      "ident EACH",
+      "ident ROW",
+      "ident SET",
+    ),
+    note: "trigger body: SET alone",
+  },
+  {
+    sql: "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW BEGIN NOT ATOMIC; END",
+    query: true,
+    expect: "rejected",
+    lax: "a trigger body stays as written until M10, which reads stored programs; the scan checks only its nesting",
+    lexer: tokens(
+      "ident CREATE",
+      "ident TRIGGER",
+      "ident g",
+      "ident BEFORE",
+      "ident INSERT",
+      "ident ON",
+      "ident t",
+      "ident FOR",
+      "ident EACH",
+      "ident ROW",
+      "ident BEGIN",
+      "ident NOT",
+      "ident ATOMIC",
+      "punc ;",
+      "ident END",
+    ),
+    note: "trigger body: BEGIN NOT ATOMIC",
+  },
 ];
 
 /** How the default-mode parser reads a lone word: a name, something else, or not at all. */
@@ -616,4 +709,7 @@ export const ORACLE_ROWS: OracleRow[] = [
   ...setVariableKeywordRows(),
   ...DDL_ROWS,
   ...ddlKeywordRows(),
+  ...TRIGGER_ROWS,
+  ...ACCOUNT_ROWS,
+  ...accountKeywordRows(),
 ];

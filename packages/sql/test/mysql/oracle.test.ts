@@ -36,10 +36,12 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/mysql-oracle.json";
 import { createMysqlGrammar, type Expr } from "../../src/mysql/grammar";
+import { MODE_NAMES, modesOfString } from "../../src/mysql/modes";
 import { createMysqlPrinter } from "../../src/mysql/print";
 import { SEED } from "../harness/property";
+import { accounts } from "./accounts-arbitraries";
 import { expression } from "./arbitraries";
-import { alterTable, ddl } from "./ddl-arbitraries";
+import { alterTable, ddl, trigger } from "./ddl-arbitraries";
 import { FIRED, normaliseDigest, REWRITES } from "./digest-normalise";
 import { dml } from "./dml-arbitraries";
 import { CROSS_MODE, EXPRESSIONS, MODE_SETS, type ModeSetName } from "./expression-corpus";
@@ -55,13 +57,22 @@ import {
   sentText,
 } from "./oracle-corpus";
 import {
+  type Account,
+  accountFixturesOf,
   classOfRefusal,
   effectUnrunnable,
   fixturesOf,
   holdsPlaceholder,
+  maskedError,
+  namesOtherDatabase,
+  namesRealAccount,
+  normaliseActionStatement,
   orderFixed,
+  SCRATCH_ACCOUNTS,
   type Show,
+  triggerFixturesOf,
   unrunnable,
+  withPassword,
 } from "./oracle-fixtures";
 import { query } from "./query-arbitraries";
 import { session } from "./session-arbitraries";
@@ -119,6 +130,22 @@ const servers = [config.servers.v84, config.servers.v80] as const;
 const urls = servers.map((server) => process.env[server.env]);
 const enabled = urls.every((url) => url !== undefined && url !== "");
 
+/**
+ * The oracle user can set no definer but itself, so a view's or trigger's DEFINER naming a real account can
+ * only answer 1227: the scratch rule exempts DEFINER on that ground. Every check that creates a DEFINER
+ * object (tables and views, triggers, accounts) asserts it first.
+ */
+const assertNoDefinerPrivilege = async (
+  connection: { query: (sql: string) => Promise<unknown> },
+  version: string,
+): Promise<void> => {
+  const [rows] = (await connection.query("SHOW GRANTS")) as [Record<string, string>[]];
+  const grants = rows.map((r) => Object.values(r)[0]!).join("\n");
+  for (const privilege of ["SYSTEM_USER", "SET_USER_ID", "SET_ANY_DEFINER", "SUPER", "ALL PRIVILEGES ON *.*"]) {
+    expect(grants, `${version}: the oracle user must not hold ${privilege}`).not.toContain(privilege);
+  }
+};
+
 describe.skipIf(!enabled)("the MySQL server oracle", () => {
   it("records each server's answer for every corpus row", { timeout: 600_000 }, async () => {
     const { default: mysql } = await import("mysql2/promise");
@@ -134,12 +161,16 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       for (const [i, connection] of connections.entries()) {
         const server = servers[i]!;
         const [rows] = await connection.query(
-          "SELECT @@version AS version, @@max_digest_length AS digest, @@lc_messages AS lc",
+          "SELECT @@version AS version, @@max_digest_length AS digest, @@lc_messages AS lc, @@log_bin_trust_function_creators AS trust",
         );
-        const [found] = rows as { version: string; digest: number; lc: string }[];
+        const [found] = rows as { version: string; digest: number; lc: string; trust: number }[];
         expect(found!.version.split("-")[0], `${server.env}: server version`).toBe(server.version);
         expect(Number(found!.digest), `${server.env}: max_digest_length`).toBe(config.maxDigestLength);
         expect(found!.lc, `${server.env}: lc_messages`).toBe(config.lcMessages);
+        // The trigger check creates triggers with binary logging on, which needs this (or SUPER, never granted).
+        expect(Number(found!.trust), `${server.env}: start the server with --log-bin-trust-function-creators=ON`).toBe(
+          1,
+        );
       }
 
       for (const connection of connections) await ensureQueryDatabase((sql) => connection.query(sql));
@@ -380,6 +411,9 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
           for (const text of fc.sample(ddl({ highNot }), { numRuns: GENERATED_DDL, seed: SEED })) {
             await compare(`generated DDL, ${set}`, text, mode);
           }
+          for (const text of fc.sample(fc.oneof(trigger, accounts()), { numRuns: GENERATED_ACCOUNTS, seed: SEED })) {
+            await compare(`generated trigger or account statement, ${set}`, text, mode);
+          }
           for (const text of fc.sample(createTable({ highNot: modes.includes("HIGH_NOT_PRECEDENCE" as never) }), {
             numRuns: GENERATED_TABLES,
             seed: SEED,
@@ -414,12 +448,13 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       for (const [i, connection] of connections.entries()) {
         const version = i === 0 ? "8.4" : "8.0";
         const query = (sql: string) => connection.query(sql);
+        await assertNoDefinerPrivilege(connection, version);
         try {
           await query(`DROP DATABASE IF EXISTS ${SCRATCH}`);
           await query(`CREATE DATABASE ${SCRATCH}`);
         } catch (error) {
           throw new Error(
-            `${version}: can't create the scratch database ${SCRATCH} (${(error as Error).message}); the oracle user needs \`GRANT ALL ON ${SCRATCH}.* TO …\``,
+            `${version}: can't create the scratch database ${SCRATCH} (${(error as Error).message}); the oracle user needs \`GRANT ALL ON ${SCRATCH}.* TO … WITH GRANT OPTION\` (the account check grants there)`,
           );
         }
         await query(`USE ${SCRATCH}`);
@@ -586,6 +621,328 @@ describe.skipIf(!enabled)("the MySQL server oracle", () => {
       }
       console.log(
         `[oracle] ran ${created} table statements and their printed forms (${alteredTotal} generated ALTERs ran); output not a fixpoint: ${skipped.join(", ") || "none"}; DEFINER rows skipped (1227): ${definerSkipped}`,
+      );
+      expect(failures).toEqual([]);
+    } finally {
+      await Promise.all(connections.map((connection) => connection.end()));
+    }
+  });
+
+  // The trigger check (M7b): a trigger created from a statement and from its printed form show alike in the
+  // scratch database (information_schema.TRIGGERS, which the server normalises; the body as stored, its runs of
+  // whitespace collapsed), and the server's own SHOW CREATE TRIGGER text parses and re-creates it, under the
+  // sql_mode the trigger was stored with. No check fires a trigger, and each is dropped with its table.
+  it("creates the same trigger from each statement and its printed form", { timeout: 600_000 }, async () => {
+    const { default: mysql } = await import("mysql2/promise");
+    const connections = await Promise.all(
+      urls.map((uri) => mysql.createConnection({ uri: uri as string, allowPublicKeyRetrieval: true })),
+    );
+    try {
+      const failures: string[] = [];
+      let ran = 0;
+      let definerSkipped = 0;
+      let sameErrno = 0;
+      const notFixpoint: string[] = [];
+      for (const [i, connection] of connections.entries()) {
+        const version = i === 0 ? "8.4" : "8.0";
+        const query = (sql: string) => connection.query(sql);
+        await assertNoDefinerPrivilege(connection, version);
+        await query(`DROP DATABASE IF EXISTS ${SCRATCH}`);
+        await query(`CREATE DATABASE ${SCRATCH}`);
+        await query(`USE ${SCRATCH}`);
+        const quote = (name: string) => `\`${name.replace(/`/g, "``")}\``;
+        const clean = async () => {
+          const [tables] = await connection.query(
+            "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?",
+            [SCRATCH],
+          );
+          // Dropping a table drops its triggers.
+          for (const { name } of tables as { name: string }[]) await query(`DROP TABLE ${quote(name)}`);
+        };
+        const triggers = async () => {
+          const [rows] = await connection.query(
+            "SELECT TRIGGER_NAME AS name, ACTION_TIMING AS timing, EVENT_MANIPULATION AS event, EVENT_OBJECT_TABLE AS tbl, ACTION_ORDER AS ord, ACTION_STATEMENT AS body, SQL_MODE AS mode FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ? ORDER BY tbl, timing, event, ord",
+            [SCRATCH],
+          );
+          return (rows as Record<string, unknown>[]).map((r) => ({
+            ...r,
+            body: normaliseActionStatement(String(r.body)),
+          }));
+        };
+        const run = async (text: string, mode: string, fixtures: readonly string[]) => {
+          await connection.query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
+          await clean();
+          for (const fixture of fixtures) await query(fixture);
+          try {
+            await query(text);
+          } catch (error) {
+            return { errno: (error as { errno?: number }).errno ?? -1 };
+          }
+          return { triggers: await triggers() };
+        };
+        const check = async (label: string, source: string, mode: string): Promise<boolean> => {
+          const modes = mode === "DEFAULT" ? [] : mode.split(",");
+          const stmt = createMysqlGrammar(modes).statement.parse(source);
+          const plan = triggerFixturesOf(stmt);
+          if (plan === null) return false;
+          const printed = createMysqlPrinter(modes).stmt(stmt);
+          const before = await run(source, mode, plan.fixtures);
+          const after = await run(printed, mode, plan.fixtures);
+          await clean();
+          ran++;
+          const otherDatabase = /\b(db|select)\./.test(source);
+          if (
+            before.errno !== undefined &&
+            (MISSING_FIXTURE.has(before.errno) || before.errno === MISSING_TRIGGER) &&
+            !otherDatabase
+          ) {
+            failures.push(`${version} ${label}: a fixture is missing (errno ${before.errno}): ${source}`);
+            return false;
+          }
+          if (JSON.stringify(before) !== JSON.stringify(after)) {
+            failures.push(
+              `${version} ${label}:\n  ${source}\n  ${printed}\n  ${JSON.stringify(before)}\n  ${JSON.stringify(after)}`,
+            );
+            return false;
+          }
+          if (before.errno === NO_DEFINER_PRIVILEGE) {
+            definerSkipped++;
+            return false;
+          }
+          if (before.errno !== undefined) {
+            sameErrno++;
+            return false;
+          }
+          if (stmt.kind !== "createTrigger") return true;
+          // The server's own text, read and run under the sql_mode it stored the trigger with.
+          await connection.query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
+          await clean();
+          for (const fixture of plan.fixtures) await query(fixture);
+          await query(source);
+          const [shown] = await query(`SHOW CREATE TRIGGER ${quote(stmt.name.at(-1)!)}`);
+          const row = (shown as Record<string, string>[])[0]!;
+          const text = row["SQL Original Statement"]!;
+          const storedModes = modesOfString(
+            row
+              .sql_mode!.split(",")
+              .filter((m) => MODE_NAMES.has(m))
+              .join(",") || "DEFAULT",
+          );
+          let reprinted: string;
+          try {
+            const tree = createMysqlGrammar(storedModes).statement.parse(text);
+            // The fixpoint runs only what the rules let run: the text names the oracle user as DEFINER (exempt).
+            if (namesOtherDatabase(tree) !== null || namesRealAccount(tree) !== null) {
+              failures.push(
+                `${version} ${label}: the server's output names something the check may not run:\n  ${text}`,
+              );
+              return true;
+            }
+            reprinted = createMysqlPrinter(storedModes).stmt(tree);
+          } catch (error) {
+            failures.push(
+              `${version} ${label}: the server's output doesn't parse (${(error as Error).message}):\n  ${text}`,
+            );
+            return true;
+          }
+          const again = await run(reprinted, row.sql_mode!, plan.fixtures);
+          await clean();
+          if (JSON.stringify(again) !== JSON.stringify(before)) {
+            // SHOW CREATE TRIGGER leaves FOLLOWS and PRECEDES out, so for those the server's own text, run as it
+            // is, makes another order too: reported, not a failure. Anything else is the printer's.
+            const raw = await run(text, row.sql_mode!, plan.fixtures);
+            await clean();
+            if (stmt.order !== undefined && JSON.stringify(raw) === JSON.stringify(again)) {
+              notFixpoint.push(`${version} ${label}`);
+            } else {
+              failures.push(
+                `${version} ${label}: the server's output, printed, makes another trigger:\n  ${text}\n  ${reprinted}\n  ${JSON.stringify(again)}`,
+              );
+            }
+          }
+          return true;
+        };
+
+        for (const row of ORACLE_ROWS) {
+          if (!("stmt" in row) || row.note.startsWith("keyword (")) continue;
+          const mode = modesOf(row)[0]!;
+          if (answerOf(row, version, mode)?.status !== "accepted") continue;
+          await check(`row "${row.note}"`, row.stmt, mode);
+        }
+        for (const set of Object.keys(MODE_SETS) as ModeSetName[]) {
+          const modes = MODE_SETS[set];
+          const mode = modes.length === 0 ? "DEFAULT" : modes.join(",");
+          const texts = fc.sample(trigger, { numRuns: GENERATED_TRIGGERS, seed: SEED });
+          let executed = 0;
+          for (const text of texts) if (await check(`generated trigger, ${set}`, text, mode)) executed++;
+          if (executed < texts.length * TRIGGER_FLOOR) {
+            failures.push(`${version} generated trigger, ${set}: only ${executed} of ${texts.length} ran`);
+          }
+        }
+        await query(`DROP DATABASE ${SCRATCH}`);
+      }
+      console.log(
+        `[oracle] ran ${ran} trigger statements and their printed forms; same errno on both sides: ${sameErrno}; DEFINER rows skipped (1227): ${definerSkipped}; output not a fixpoint (FOLLOWS or PRECEDES, which SHOW CREATE TRIGGER leaves out): ${notFixpoint.length}`,
+      );
+      expect(failures).toEqual([]);
+    } finally {
+      await Promise.all(connections.map((connection) => connection.end()));
+    }
+  });
+
+  // The account check (M7b): an account statement and its printed form leave the same accounts (SHOW CREATE USER,
+  // its authentication string masked, and SHOW GRANTS FOR, for every account either names). It runs only what the
+  // scratch rule lets run (`namesRealAccount`, `namesOtherDatabase`): accounts in `SCRATCH_ACCOUNTS`, levels in the
+  // scratch database. Every password a row holds is replaced by one generated at run time, never logged.
+  it("leaves the same accounts after each statement and its printed form", { timeout: 600_000 }, async () => {
+    const { default: mysql } = await import("mysql2/promise");
+    const { randomBytes } = await import("node:crypto");
+    const connections = await Promise.all(
+      urls.map((uri) => mysql.createConnection({ uri: uri as string, allowPublicKeyRetrieval: true })),
+    );
+    const password = randomBytes(12).toString("hex");
+    const mask = (text: string) => text.split(password).join("<password>");
+    try {
+      const failures: string[] = [];
+      let ran = 0;
+      let sameErrno = 0;
+      const allowlist = [...SCRATCH_ACCOUNTS];
+      for (const [i, connection] of connections.entries()) {
+        const version = i === 0 ? "8.4" : "8.0";
+        // Every error is rethrown masked: mysql2 attaches the SQL text, which may hold the run-time password.
+        const query = async (sql: string, values?: unknown[]) => {
+          try {
+            return await connection.query(sql, values);
+          } catch (error) {
+            throw maskedError(error, password);
+          }
+        };
+        await assertNoDefinerPrivilege(connection, version);
+        await query(`DROP DATABASE IF EXISTS ${SCRATCH}`);
+        await query(`CREATE DATABASE ${SCRATCH}`);
+        await query(`USE ${SCRATCH}`);
+        const account = (a: Account) => `'${a.user}'@'${a.host.replace(/'/g, "''")}'`;
+        /** Drops every allowlisted account at every host the server has. */
+        const sweep = async () => {
+          const [rows] = await query("SELECT User AS user, Host AS host FROM mysql.user WHERE User IN (?)", [
+            allowlist,
+          ]);
+          for (const a of rows as Account[]) await query(`DROP USER ${account(a)}`);
+          return (rows as Account[]).length;
+        };
+        // What an earlier run left behind would change this run's answers.
+        await sweep();
+        // A server without the grants fails here, naming the one missing.
+        const self = { user: "m7b_u", host: "%" };
+        const role = { user: "m7b_r1", host: "%" };
+        const needs: [string, string][] = [
+          [`CREATE USER ${account(self)} IDENTIFIED BY '${password}'`, "CREATE USER ON *.*"],
+          [`CREATE ROLE ${account(role)}`, "CREATE ROLE ON *.*"],
+          [`GRANT ${account(role)} TO ${account(self)}`, "ROLE_ADMIN ON *.*"],
+          [`GRANT SELECT ON ${SCRATCH}.* TO ${account(role)}`, `ALL ON ${SCRATCH}.* WITH GRANT OPTION`],
+          [`SHOW GRANTS FOR ${account(self)}`, "SELECT ON mysql.*"],
+          [`DROP ROLE ${account(role)}`, "DROP ROLE ON *.*"],
+          [`DROP USER ${account(self)}`, "CREATE USER ON *.*"],
+        ];
+        for (const [sql, grant] of needs) {
+          try {
+            await query(sql);
+          } catch (error) {
+            throw new Error(
+              `${version}: the account check needs \`GRANT ${grant} TO …\` for the oracle user (${mask((error as Error).message)})`,
+            );
+          }
+        }
+        const state = async (named: readonly Account[]) => {
+          const out: Record<string, unknown> = {};
+          for (const a of named) {
+            try {
+              const [created] = await query(`SHOW CREATE USER ${account(a)}`);
+              const [granted] = await query(`SHOW GRANTS FOR ${account(a)}`);
+              out[`${a.user}@${a.host}`] = {
+                create: Object.values((created as Record<string, string>[])[0]!)[0]!.replace(
+                  / AS '(?:[^'\\]|\\.|'')*'/g,
+                  " AS <hash>",
+                ),
+                grants: (granted as Record<string, string>[]).map((r) => Object.values(r)[0]),
+              };
+            } catch (error) {
+              out[`${a.user}@${a.host}`] = { errno: (error as { errno?: number }).errno ?? -1 };
+            }
+          }
+          return out;
+        };
+        const run = async (text: string, mode: string, plan: NonNullable<ReturnType<typeof accountFixturesOf>>) => {
+          await query("SET SESSION sql_mode = ?", [mode === "DEFAULT" ? config.defaultMode : mode]);
+          for (const a of plan.named) await query(`DROP USER IF EXISTS ${account(a)}`);
+          for (const t of plan.tables)
+            await query(`CREATE TABLE IF NOT EXISTS \`${t.replace(/`/g, "``")}\` (a INT, b INT, c INT)`);
+          for (const a of plan.users) await query(`CREATE USER ${account(a)} IDENTIFIED BY '${password}'`);
+          for (const a of plan.roles) await query(`CREATE ROLE ${account(a)}`);
+          for (const g of plan.grants) {
+            if (g.privileges !== undefined) {
+              const grant = createMysqlPrinter().stmt(g.privileges);
+              try {
+                await query(grant);
+              } catch {
+                // What can't be granted can't be revoked either: the comparison of errnos covers it.
+              }
+            }
+            for (const r of g.roles ?? []) for (const to of g.to) await query(`GRANT ${account(r)} TO ${account(to)}`);
+          }
+          let outcome: { errno?: number };
+          try {
+            await query(text);
+            outcome = {};
+          } catch (error) {
+            outcome = { errno: (error as { errno?: number }).errno ?? -1 };
+          }
+          const after = await state(plan.named);
+          for (const a of plan.named) await query(`DROP USER IF EXISTS ${account(a)}`);
+          for (const t of plan.tables) await query(`DROP TABLE IF EXISTS \`${t.replace(/`/g, "``")}\``);
+          return { ...outcome, accounts: after };
+        };
+        const check = async (label: string, source: string, mode: string) => {
+          const modes = mode === "DEFAULT" ? [] : mode.split(",");
+          const stmt = createMysqlGrammar(modes).statement.parse(source);
+          const plan = accountFixturesOf(stmt);
+          // The rows written for this check must all run: a scratch rule that refused them would pass silently.
+          if (plan === null && label.startsWith('row "account check: ')) {
+            failures.push(`${version} ${label}: the account check didn't run it`);
+          }
+          if (plan === null) return;
+          const replaced = withPassword(source, stmt, `'${password}'`, password);
+          const printed = createMysqlPrinter(modes).stmt(replaced.stmt);
+          const before = await run(replaced.text, mode, plan);
+          const after = await run(printed, mode, plan);
+          ran++;
+          const missing =
+            before.errno === MISSING_ROLE ||
+            (before.errno !== undefined && MISSING_FIXTURE.has(before.errno)) ||
+            (before.errno === ACCOUNT_FAILED && plan.strict1396);
+          if (missing) {
+            failures.push(`${version} ${label}: a fixture is missing (errno ${before.errno}): ${mask(replaced.text)}`);
+          } else if (JSON.stringify(before) !== JSON.stringify(after)) {
+            failures.push(
+              mask(
+                `${version} ${label}:\n  ${replaced.text}\n  ${printed}\n  ${JSON.stringify(before)}\n  ${JSON.stringify(after)}`,
+              ),
+            );
+          } else if (before.errno !== undefined) sameErrno++;
+        };
+
+        for (const row of ORACLE_ROWS) {
+          if (!("stmt" in row) || row.note.startsWith("keyword (")) continue;
+          const mode = modesOf(row)[0]!;
+          if (answerOf(row, version, mode)?.status !== "accepted") continue;
+          await check(`row "${row.note}"`, row.stmt, mode);
+        }
+        const left = await sweep();
+        if (left > 0) failures.push(`${version}: ${left} scratch accounts were left behind`);
+        await query(`DROP DATABASE ${SCRATCH}`);
+      }
+      console.log(
+        `[oracle] ran ${ran} account statements and their printed forms; same errno on both sides: ${sameErrno}`,
       );
       expect(failures).toEqual([]);
     } finally {
@@ -856,6 +1213,15 @@ const GENERATED_ALTERS = 100;
 const ALTER_FLOOR = 0.5;
 /** Generated DDL texts per mode set and server, for the digest check. */
 const GENERATED_DDL = 100;
+/** Generated trigger and account texts per mode set and server, for the digest check. */
+const GENERATED_ACCOUNTS = 100;
+/** Generated triggers per mode set and server, for the trigger check, and the share that must run. */
+const GENERATED_TRIGGERS = 50;
+const TRIGGER_FLOOR = 0.5;
+/** A trigger, account or role the fixtures should have made is missing (1360, 3523; 1396 where `strict1396`). */
+const MISSING_TRIGGER = 1360;
+const MISSING_ROLE = 3523;
+const ACCOUNT_FAILED = 1396;
 /** A DEFINER other than the oracle user: SET_USER_ID (8.0) or SET_ANY_DEFINER (8.4) is needed. */
 const NO_DEFINER_PRIVILEGE = 1227;
 /** Errors that mean a fixture the statement needs is missing: a failure, never a match. */
