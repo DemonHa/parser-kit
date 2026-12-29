@@ -1459,8 +1459,8 @@ internals and grammar-authoring gotchas.
     refused (`sessionChange` in oracle-corpus.ts).
   - **Notes for T9 (after T8):** `EXECUTE AS` / `REVERT` are T9's; the
     objects check's allowlist (`oracle-security.ts`'s `runnableProblems`)
-    refuses a USE in a runnable row, and should refuse EXECUTE AS, SETUSER and
-    REVERT once the parser reads them. A module's `WITH EXECUTE AS` names a
+    refuses every statement kind it doesn't list (`RUNNABLE_KINDS`), so
+    EXECUTE AS, SETUSER and REVERT stay refused unless a slice adds them. A module's `WITH EXECUTE AS` names a
     principal: if module rows ever run as the runner, hold that name to the
     allowlist too. Never send a row through `sp_executesql` (tedious's
     `execSql`): a SET there reverts when it returns, so PARSEONLY doesn't
@@ -1679,7 +1679,8 @@ internals and grammar-authoring gotchas.
     and no server-level permission or HASHED password; a login's name (its
     own, a new one, FOR LOGIN, LOGIN =) is a scratch login, a database
     principal's a scratch user or role; it is a kind the allowlist reads
-    (T8's, CREATE TABLE, views, a SELECT with no INTO; USE and anything else is
+    (T8's, CREATE TABLE and views, of which only their own names are read, not
+    a view's query or a column's type; USE, SELECT and anything else is
     refused); and its setup batches are parsed and held to the same rules,
     nothing of a refused row running (`rowProblems`). A row the allowlist refuses carries
     a `parseOnly` reason (Windows, certificate, key, credential and Entra

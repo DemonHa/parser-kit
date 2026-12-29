@@ -1478,7 +1478,13 @@ const objectsCheck = async (
       if (answerOf(row, server, "DEFAULT")?.status === "rejected") continue;
       // The allowlist reads the row and its setup as written (the scratch names, before the run's suffix);
       // nothing of a refused row runs, its setup included.
-      const refused = rowProblems(row, (text) => grammar.statements.parse(text));
+      const refused = rowProblems(row, (text) => {
+        try {
+          return grammar.statements.parse(text);
+        } catch {
+          return [];
+        }
+      });
       if (refused.length > 0) {
         failures.push(
           `${server} "${row.note}": the allowlist refuses it (${refused.join("; ")}): give it a parseOnly reason`,

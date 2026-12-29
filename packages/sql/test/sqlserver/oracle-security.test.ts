@@ -57,15 +57,11 @@ describe("the T8 rows and printer cases", () => {
   });
 
   it("run only where the allowlist admits the row and its setup, or carry a parseOnly reason", () => {
-    const problems = T8_ROWS.flatMap((row) => {
-      if (row.parseOnly !== undefined || row.expect !== "accepted") return [];
-      const own = read(row.stmt).flatMap(runnableProblems);
-      const setups = [row.setup ?? []].flat().flatMap((batch) => {
-        const tree = read(batch);
-        return tree.length === 0 ? [`its setup ${batch} doesn't parse`] : tree.flatMap(runnableProblems);
-      });
-      return [...own, ...setups].map((p) => `${row.note}: ${p}`);
-    });
+    const problems = T8_ROWS.flatMap((row) =>
+      row.parseOnly !== undefined || row.expect !== "accepted"
+        ? []
+        : rowProblems(row, read).map((p) => `${row.note}: ${p}`),
+    );
     expect(problems).toEqual([]);
   });
 
@@ -277,10 +273,12 @@ describe("the allowlist's places", () => {
       "CREATE INDEX ix ON master.dbo.t (a)",
       "DROP TABLE master.dbo.t",
       "SET NOCOUNT ON",
+      "SELECT 1",
+      "SELECT name FROM otherdb.sys.sql_logins",
     ]) {
       expect(runnableProblems(one(text)), text).not.toEqual([]);
     }
-    for (const text of ["CREATE TABLE t (a int)", "CREATE TABLE t8_s1.t (a int)", "SELECT 1"]) {
+    for (const text of ["CREATE TABLE t (a int)", "CREATE TABLE t8_s1.t (a int)"]) {
       expect(runnableProblems(one(text)), text).toEqual([]);
     }
   });

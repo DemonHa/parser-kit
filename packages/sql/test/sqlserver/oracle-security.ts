@@ -9,12 +9,15 @@
 //   (`refusedNames`), runnable or not; PARSEONLY-only rows may also grant to
 //   `public` and name `dbo` as an owner or a schema securable.
 // - A row the objects check runs, and each of its setup batches, is a
-//   statement kind the allowlist reads (T8's, CREATE TABLE, views, a SELECT
-//   with no INTO; anything else, USE included, is refused, as is a setup the
-//   parser can't read) and names only the scratch logins where a login stands,
-//   the scratch users and roles where a database principal does, and the
-//   scratch schemas and databases (`runnableProblems`, `rowProblems`): no
-//   server-level permission and no HASHED password. A row it refuses must
+//   statement kind the allowlist reads (T8's, CREATE TABLE and views; anything
+//   else, USE and SELECT included, is refused, as is a setup the parser can't
+//   read) and names only the scratch logins where a login stands, the scratch
+//   users and roles where a database principal does, and the scratch schemas
+//   and databases where a schema or database stands, a table's and a view's
+//   own names included; a view's query and a column's type aren't read (they
+//   only read, as a runner that can't reach another database)
+//   (`runnableProblems`, `rowProblems`): no server-level permission and no
+//   HASHED password. A row it refuses must
 //   carry a `parseOnly` reason. (EXECUTE AS, SETUSER and REVERT are refused
 //   as kinds the allowlist doesn't read, once the parser reads them: T9.)
 // - Committed rows hold only the placeholder password 'pw' (or the dummy hash
@@ -267,9 +270,11 @@ const has = (list: readonly string[], name: string): boolean =>
 /** Database principals: a login's name never stands for one, nor one for a login (logins are server-wide). */
 const SCRATCH_DATABASE_PRINCIPALS = [...SCRATCH_USERS, ...SCRATCH_ROLES];
 /**
- * The statement kinds the objects check may run: T8's, CREATE TABLE and views
- * (setups and CREATE SCHEMA's elements), and a SELECT with no INTO. Any other
- * kind is refused, so no statement the allowlist doesn't read runs.
+ * The statement kinds the objects check may run: T8's, and CREATE TABLE and
+ * views (setups and CREATE SCHEMA's elements). Any other kind is refused, so
+ * no statement the allowlist doesn't read runs. Of a table or view, only its
+ * own name is read: not a view's query or a column's type, which can only
+ * read (the runner, no sysadmin, can't reach another database's objects).
  */
 const RUNNABLE_KINDS = new Set([
   "createSchema",
@@ -292,7 +297,6 @@ const RUNNABLE_KINDS = new Set([
   "createTable",
   "createView",
   "alterView",
-  "select",
 ]);
 /** DROP's kinds the objects check may run (no table, view, module or index: T8's own kinds only). */
 const RUNNABLE_DROPS = new Set(["schema", "type", "sequence", "synonym", "database", "user", "role", "login"]);
@@ -307,7 +311,6 @@ export const runnableProblems = (stmt: Stmt): string[] => {
   if (kind === "drop" && !RUNNABLE_DROPS.has((stmt as { object: string }).object)) {
     problems.push(`a DROP ${(stmt as { object: string }).object.toUpperCase()}, which the allowlist doesn't read`);
   }
-  if (kind === "select" && (stmt as { into?: unknown }).into !== undefined) problems.push("a SELECT … INTO");
   for (const { place, name } of namesIn(stmt)) {
     switch (place) {
       case "login":

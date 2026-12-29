@@ -438,7 +438,9 @@ export const T8_ROWS: readonly StmtRow[] = [
   no("CREATE SEQUENCE q START WITH 1e3", "create sequence: no float", { errors: [102] }),
   no("CREATE SEQUENCE q CACHE -1", "create sequence: CACHE takes no sign", { errors: [102] }),
   refused("CREATE SEQUENCE q RESTART WITH 1", "create sequence: no RESTART (11709)", [11709]),
-  ok("CREATE SEQUENCE q SELECT 1", "create sequence: a statement after it"),
+  ok("CREATE SEQUENCE q SELECT 1", "create sequence: a statement after it", {
+    parseOnly: "a SELECT, which the objects check's allowlist doesn't read",
+  }),
   // --- alter sequence ---
   ok("ALTER SEQUENCE q RESTART", "alter sequence: RESTART", { setup: [Q] }),
   ok("ALTER SEQUENCE q RESTART WITH 5 INCREMENT BY 2", "alter sequence: RESTART WITH and INCREMENT", { setup: [Q] }),
@@ -907,7 +909,9 @@ export const T8_ROWS: readonly StmtRow[] = [
   ok("GRANT SELECT ON t TO t8_u1 REVOKE SELECT ON t FROM t8_u1", "grant: two statements with no `;`", {
     setup: [T, U1],
   }),
-  ok("GRANT SELECT ON t TO t8_u1 SELECT 1", "grant: a SELECT after it", { setup: [T, U1] }),
+  ok("GRANT SELECT ON t TO t8_u1 SELECT 1", "grant: a SELECT after it", {
+    parseOnly: "a SELECT, which the objects check's allowlist doesn't read",
+  }),
   no("GRANT FOO ON t TO t8_u1", "grant: an unknown permission", { errors: [102] }),
   no("GRANT SELECT ON FOO::t TO t8_u1", "grant: an unknown class", { errors: [102] }),
   no("GRANT SELECT ON [OBJECT]::t TO t8_u1", "grant: the class bare", { errors: [102] }),
