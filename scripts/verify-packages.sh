@@ -67,11 +67,12 @@ verify() {
 # and checked as a consumer would use it: its name (also the subpath and the
 # exported object), its type prefix (`MysqlDialect`), then the budgets in bytes
 # min+gz of /<name>/parser, /<name>, and its printer and formatter (the
-# difference). A ship PR adds its line here, and a `<name>-extras.mjs` check below only for API beyond the common shape;
-# every dialect without one must stay out of the tarball. MySQL's budgets are
-# the first multiple of 256 at or above its measured size + 1% (55,175, 73,819
-# and 18,644 bytes when it shipped, December 2026); SQLite's the same way (24,821,
-# 35,652 and 10,831 bytes when it shipped, December 2026).
+# difference). A ship PR adds its line here, plus a `<name>-extras.mjs` check
+# below for any API beyond the common shape; every dialect without a line must
+# stay out of the tarball. MySQL's budgets are the first multiple of 256 at or
+# above its measured size + 1% (55,175, 73,819 and 18,644 bytes when it
+# shipped, December 2026); SQLite's the same way (24,821, 35,652 and 10,831
+# bytes when it shipped, December 2026).
 ALL_DIALECTS="mysql sqlite sqlserver"
 SHIPPED=()
 ship() { SHIPPED+=("$*"); }
