@@ -1,5 +1,13 @@
 # @parser-kit/dbml
 
+## 0.3.1
+
+### Patch Changes
+
+- [#210](https://github.com/DemonHa/parser-kit/pull/210) [`32c3a65`](https://github.com/DemonHa/parser-kit/commit/32c3a65592d9f230d28745618bcdc3a4db12f80d) Thanks [@DemonHa](https://github.com/DemonHa)! - Load under esbuild bundles, notably Vite's dev server: `import "@parser-kit/sql/postgres"` (and the root and `/postgres/parser` entries) no longer fails with `Cannot read properties of undefined (reading 'first')`, so an `optimizeDeps.exclude` workaround is no longer needed. The fix is in `@parser-kit/core`; every SQL entry and `@parser-kit/dbml` are now checked to load and parse through an esbuild ESM bundle before each release.
+- Updated dependencies [[`32c3a65`](https://github.com/DemonHa/parser-kit/commit/32c3a65592d9f230d28745618bcdc3a4db12f80d)]:
+  - @parser-kit/core@0.3.3
+
 ## 0.3.0
 
 ### Minor Changes

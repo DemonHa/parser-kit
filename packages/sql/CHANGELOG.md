@@ -1,5 +1,15 @@
 # @parser-kit/sql
 
+## 0.7.1
+
+### Patch Changes
+
+- [#211](https://github.com/DemonHa/parser-kit/pull/211) [`041df66`](https://github.com/DemonHa/parser-kit/commit/041df660798178b4e3e233fbd10b51a8771171c5) Thanks [@DemonHa](https://github.com/DemonHa)! - Stop MySQL's `diagnose` and `diagnoseScript` from hanging on input that ends inside a versioned comment, such as `SELECT 1 /*!50100 x` or a mysqldump cut off in `/*!50100 PARTITION BY …`. Since 0.5.0 they never returned and used memory until the process ran out (`parse` and `parseScript` threw as they should). They now report "Unterminated versioned comment" once, at the comment's start as `parse` does, and keep the statements before it. `mysql.scriptLexer` likewise threw its first error on every read after it, so a grammar with error recovery built on it never finished; it now throws the error once and then ends.
+
+- [#210](https://github.com/DemonHa/parser-kit/pull/210) [`32c3a65`](https://github.com/DemonHa/parser-kit/commit/32c3a65592d9f230d28745618bcdc3a4db12f80d) Thanks [@DemonHa](https://github.com/DemonHa)! - Load under esbuild bundles, notably Vite's dev server: `import "@parser-kit/sql/postgres"` (and the root and `/postgres/parser` entries) no longer fails with `Cannot read properties of undefined (reading 'first')`, so an `optimizeDeps.exclude` workaround is no longer needed. The fix is in `@parser-kit/core`; every SQL entry and `@parser-kit/dbml` are now checked to load and parse through an esbuild ESM bundle before each release.
+- Updated dependencies [[`32c3a65`](https://github.com/DemonHa/parser-kit/commit/32c3a65592d9f230d28745618bcdc3a4db12f80d)]:
+  - @parser-kit/core@0.3.3
+
 ## 0.7.0
 
 ### Minor Changes
