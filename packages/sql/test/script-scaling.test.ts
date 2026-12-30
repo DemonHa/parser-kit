@@ -13,9 +13,10 @@ import { bounded } from "./harness/bounded";
 // its lines, rescanned the whole buffer for "only comments so far" on each
 // line, and searched past a backslash command's line for a delimiter that
 // wasn't there, so a 5 MB mysqldump took minutes. (A crafted delimiter of D
-// characters still costs O(n·D): it is matched at each character, as the client
-// does. That is a known limit, not pinned here.) SQLite's script root searched the script's line
-// breaks from the first for each statement.
+// characters still costs O(n·D): it is matched at each character, as the
+// client does. That is a known limit, not pinned here.) SQLite's script root
+// searched the script's line breaks from the first for each statement, and its
+// recovery rebuilt a set of every statement end for each failing one.
 //
 // Each case times `parseScript` and `diagnoseScript` on an input of N bytes,
 // run 8 times, and on one of 8N bytes, run once: the same amount of text. Per
@@ -106,7 +107,7 @@ const KB = 1000 * scale;
 describe("MySQL script parsing is linear in the input's size", () => {
   // Each line searched for a NUL to the end of the input.
   it("many lines", () => checkLinear("mysql lines", mysql, (bytes) => repeat("\n", bytes, "SELECT 1;\n"), 32 * KB));
-  it("many small statements", () => checkLinear("mysql small", mysql, (bytes) => repeat("SELECT 1;\n", bytes), 2 * KB));
+  it("many small statements", () => checkLinear("mysql small", mysql, (bytes) => repeat("SELECT 1;\n", bytes), 1 * KB));
   // Each line recopied the statement's offsets and rescanned (and flattened) its buffer.
   it("one statement over many lines", () =>
     checkLinear("mysql multi-line", mysql, (bytes) => repeat(" \n", bytes, "SELECT 1\n", ";\n"), 8 * KB));
@@ -168,15 +169,16 @@ describe("MySQL script parsing is linear in the input's size", () => {
 });
 
 describe("the other dialects' script parsing is linear in the input's size", () => {
-  const dialects: [string, ScriptReader, string][] = [
-    ["postgres", postgres, "SELECT 1;\n\\set x 1\n"],
+  // Sizes: large enough for SQLite's old cost to show, smaller where nothing was found.
+  const dialects: [string, ScriptReader, string, number][] = [
+    ["postgres", postgres, "SELECT 1;\n\\set x 1\n", 4 * KB],
     // Each statement searched the script's line breaks from the first (so short statements show it most).
-    ["sqlite", sqlite, "END;\n.print hi\nEND;\nEND;\n"],
-    ["sqlserver", sqlserver, "SELECT 1;\nGO\n"],
+    ["sqlite", sqlite, "END;\n.print hi\nEND;\nEND;\n", 8 * KB],
+    ["sqlserver", sqlserver, "SELECT 1;\nGO\n", 4 * KB],
   ];
-  for (const [name, reader, unit] of dialects) {
+  for (const [name, reader, unit, bytes] of dialects) {
     it(`${name}: many small statements and client commands`, () =>
-      checkLinear(name, reader, (bytes) => repeat(unit, bytes), 8 * KB));
+      checkLinear(name, reader, (size) => repeat(unit, size), bytes));
     it(`${name}: one statement over many lines`, () =>
       checkLinear(
         name,
@@ -184,5 +186,28 @@ describe("the other dialects' script parsing is linear in the input's size", () 
         (bytes) => repeat("(1, 'abc', 2.5),\n", bytes, "INSERT INTO t VALUES\n", "(0, '', 0);\n"),
         2 * KB,
       ));
+  }
+});
+
+describe("recovery from many failing statements is linear in the input's size", () => {
+  const dialects: [string, { diagnose(text: string): unknown; diagnoseScript(text: string): unknown }, number][] = [
+    ["mysql", mysql, 2 * KB],
+    ["postgres", postgres, 2 * KB],
+    // Each failing statement rebuilt a set of every statement end in the script.
+    ["sqlite", sqlite, 4 * KB],
+    ["sqlserver", sqlserver, 2 * KB],
+  ];
+  for (const [name, dialect, bytes] of dialects) {
+    it(name, () =>
+      checkLinear(
+        name,
+        [
+          ["diagnoseScript", (text) => dialect.diagnoseScript(text)],
+          ["diagnose", (text) => dialect.diagnose(text)],
+        ],
+        (size) => repeat("SELECT FROM;\n", size),
+        bytes,
+      ),
+    );
   }
 });

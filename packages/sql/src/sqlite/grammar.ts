@@ -54,7 +54,7 @@ import {
   scriptScanOf,
   separatorError,
 } from "./lexer";
-import type { DotCommand } from "./script";
+import type { DotCommand, ScriptScan } from "./script";
 import { buildQueries, type Over, type Query, startsQuery } from "./select";
 import { buildSession, SESSION_WORDS, type SessionStmt } from "./session";
 import { buildStatements, type TableStmt } from "./tables";
@@ -408,6 +408,22 @@ const breakInside = <B extends { offset: number }>(breaks: readonly B[] | undefi
   }
   const found = breaks[low];
   return found !== undefined && found.offset < end ? found : undefined;
+};
+
+/**
+ * A scan's statement ends as a set, built once per scan: rebuilding it for every statement that fails would make
+ * recovery quadratic in a script's size.
+ */
+const endSets = new WeakMap<ScriptScan, ReadonlySet<number>>();
+const NO_ENDS: ReadonlySet<number> = new Set();
+const endsOf = (scan: ScriptScan | undefined): ReadonlySet<number> => {
+  if (scan === undefined) return NO_ENDS;
+  let ends = endSets.get(scan);
+  if (ends === undefined) {
+    ends = new Set(scan.ends);
+    endSets.set(scan, ends);
+  }
+  return ends;
 };
 
 const buildGrammar = (): SqliteGrammar => {
@@ -1006,7 +1022,7 @@ const buildGrammar = (): SqliteGrammar => {
       }
       if (token === null || token.type === "dotcommand") return;
       if (from === undefined) {
-        ends = new Set(scriptScanOf(token)?.ends);
+        ends = endsOf(scriptScanOf(token));
         from = Math.max(offsetOf(token, error.start) ?? 0, start ?? 0);
       }
       try {
