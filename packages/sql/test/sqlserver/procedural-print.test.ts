@@ -5,8 +5,11 @@
 // which pins every node kind) and P4 (every variant and field read), plus the
 // spellings the printer must keep. The parity goldens are parity.test.ts's.
 
+import { stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
+import { NotPrintableError } from "../../src/shared/print/errors";
 import type { Stmt } from "../../src/sqlserver/grammar";
+import { createSqlserverPrinter } from "../../src/sqlserver/print";
 import type { ProceduralKind } from "../../src/sqlserver/procedural";
 import { type Case, familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import { MODE_SETS, type ModeSetName, sqlserverStatements } from "../sqlserver-adapter";
@@ -106,5 +109,43 @@ describe("the SQL Server procedural statements' printer, default mode", () => {
   it("P3 pins every node kind", () => {
     const seen = kindsIn(pinned.map(({ stmt }) => stmt));
     expect(Object.keys(KINDS).filter((kind) => !seen.has(kind))).toEqual([]);
+  });
+});
+
+describe("the SQL Server procedural printer's refusals (T9)", () => {
+  const d = sqlserverStatements();
+  const printer = createSqlserverPrinter();
+  const one = (text: string) => d.parse(text)[0] as Stmt;
+  const THEN = "then";
+  const set = (node: Stmt, key: string, value: unknown): Stmt => {
+    const copy = structuredClone(node) as unknown as Record<string, unknown>;
+    copy[key] = value;
+    return copy as unknown as Stmt;
+  };
+
+  it("refuses an IF without ELSE inside a WHILE before an ELSE, which it would take when read back", () => {
+    const outer = one("IF 1=1 PRINT 1 ELSE PRINT 2");
+    const loop = one("WHILE 1=0 IF 2=2 PRINT 1");
+    expect(() => printer.stmt(set(outer, THEN, loop))).toThrow(NotPrintableError);
+    // The same at the end of an ELSE IF chain that ends in such a WHILE.
+    const chain = one("IF 3=3 PRINT 3 ELSE WHILE 1=0 IF 2=2 PRINT 1");
+    expect(() => printer.stmt(set(outer, THEN, chain))).toThrow(NotPrintableError);
+    // A WHILE whose IF has its ELSE reads back as written.
+    const closed = one("IF 1=1 WHILE 1=0 IF 2=2 PRINT 1 ELSE PRINT 3 ELSE PRINT 2");
+    expect(stripSpans(one(printer.stmt(closed)))).toEqual(stripSpans(closed));
+  });
+
+  it("refuses labels and GOTO targets no spelling reads back, an empty TRY, an orientation without FROM, and SET on a member with nothing", () => {
+    const label = one("lbl: PRINT 1");
+    for (const name of ["select", "@x", "a b", "[x]", ""]) {
+      expect(() => printer.stmt(set(label, "name", name)), name).toThrow(NotPrintableError);
+      expect(() => printer.stmt(set(one("GOTO lbl"), "label", name)), name).toThrow(NotPrintableError);
+    }
+    expect(() => printer.stmt(set(one("BEGIN TRY PRINT 1 END TRY BEGIN CATCH END CATCH"), "try", []))).toThrow(
+      NotPrintableError,
+    );
+    expect(() => printer.stmt(set(one("FETCH NEXT FROM c"), "from", undefined))).toThrow(NotPrintableError);
+    const member = one("SET @x.p = 1");
+    expect(() => printer.stmt(set(set(member, "op", undefined), "value", undefined))).toThrow(NotPrintableError);
   });
 });

@@ -178,5 +178,9 @@ const printer: SqlserverPrinter = {
       .join("\n"),
 };
 
+/** A procedure's or trigger's header and `AS`, without its body: `format`'s header unit (not public). */
+export const printModuleHeader = (s: ModuleStmt, options?: SqlserverPrintOptions): string =>
+  layoutFor(options)(printModule(s, printStatement, true));
+
 /** The SQL Server printer: one for every mode. */
 export const createSqlserverPrinter = (): SqlserverPrinter => printer;

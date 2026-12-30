@@ -39,14 +39,20 @@ const nested = (s: Stmt, stmt: (s: Stmt) => Doc): Doc => {
   return stmt(s);
 };
 
-/** Whether a statement is an IF whose ELSE chain ends in an IF with no ELSE: an ELSE after it would bind there. */
+/**
+ * Whether a statement ends in an IF with no ELSE, an ELSE after it would bind
+ * there: an IF whose ELSE chain ends in one, or (T9) a WHILE whose body does,
+ * through either.
+ */
 const openIf = (s: Stmt): boolean => {
   let at: Stmt | undefined = s;
-  while (at?.kind === "if") {
-    if (at.else === undefined) return true;
-    at = at.else;
+  for (;;) {
+    if (at?.kind === "while") at = at.body;
+    else if (at?.kind === "if") {
+      if (at.else === undefined) return true;
+      at = at.else;
+    } else return false;
   }
-  return false;
 };
 
 /** A statement list inside BEGIN…END, TRY or CATCH: each on its own line with its `;`. */

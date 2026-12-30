@@ -64,9 +64,14 @@ const NOT_IN_BODY: ReadonlySet<string> = new Set([
   "createSchema",
 ]);
 
-/** `AS`, then a procedure's or trigger's statements, each on its own line with its `;`. */
-const asStatements = (body: readonly Stmt[], stmt: (s: Stmt) => Doc): Doc => {
+/**
+ * `AS`, then a procedure's or trigger's statements, each on its own line with
+ * its `;`. A trigger's body has a statement (`AS` alone is 102), unless only
+ * the header is printed (`format`'s header unit).
+ */
+const asStatements = (body: readonly Stmt[], stmt: (s: Stmt) => Doc, required = false): Doc => {
   if (!Array.isArray(body)) throw new NotPrintableError("a body that isn't a statement list");
+  if (required && body.length === 0) throw new NotPrintableError("a trigger with no statement in its body");
   return [
     "AS",
     body.map((x) => {
@@ -102,7 +107,8 @@ const head = (s: ModuleStmt, word: string): string =>
 const header = (first: Doc, ...rest: (Doc | undefined | false)[]): Doc =>
   group([first, indent(rest.filter((r): r is Doc => r !== undefined && r !== false).map((r) => [line, r]))]);
 
-export const printModule = (s: ModuleStmt, stmt: (s: Stmt) => Doc): Doc => {
+/** A module; `headerOnly` prints a procedure's or trigger's header and `AS` alone (`format`, which places the body itself). */
+export const printModule = (s: ModuleStmt, stmt: (s: Stmt) => Doc, headerOnly = false): Doc => {
   switch (s.kind) {
     case "createProcedure":
     case "alterProcedure":
@@ -114,7 +120,7 @@ export const printModule = (s: ModuleStmt, stmt: (s: Stmt) => Doc): Doc => {
           s.forReplication === true && "FOR REPLICATION",
         ),
         hardline,
-        asStatements(s.body, stmt),
+        asStatements(headerOnly ? [] : s.body, stmt),
       ];
     case "createFunction":
     case "alterFunction": {
@@ -141,7 +147,7 @@ export const printModule = (s: ModuleStmt, stmt: (s: Stmt) => Doc): Doc => {
           s.notForReplication === true && "NOT FOR REPLICATION",
         ),
         hardline,
-        asStatements(s.body, stmt),
+        asStatements(headerOnly ? [] : s.body, stmt, !headerOnly),
       ];
     default:
       throw new NotPrintableError((s as { kind: string }).kind);

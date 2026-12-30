@@ -29,7 +29,7 @@ import { collectComments } from "../../shared/lexer/comments";
 import { createSqlserverGrammar, type Stmt } from "../grammar";
 import type { ModuleStmt } from "../modules";
 import { LineTable } from "../script";
-import { createSqlserverPrinter, type SqlserverPrintOptions } from "./index";
+import { createSqlserverPrinter, printModuleHeader, type SqlserverPrintOptions } from "./index";
 
 interface Comment {
   start: number;
@@ -129,7 +129,7 @@ export const format = (text: string, options?: SqlserverPrintOptions, modes: rea
       }
       // A procedure or trigger with statements: its header, then each body statement, as a batch's.
       const end = headerEnd(offset(body[0]!.span)[0]);
-      const header = printer.statements([{ ...(stmt as ModuleStmt), body: [] } as Stmt], always);
+      const header = printModuleHeader(stmt as ModuleStmt, always);
       place(stmt, header, end, lines.position(end).row);
       for (const inner of body) {
         place(inner, printer.statements([inner], always), offset(inner.span)[1], inner.span.end.row);

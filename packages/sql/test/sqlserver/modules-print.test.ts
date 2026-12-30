@@ -162,6 +162,11 @@ describe("the SQL Server printer's module rules", () => {
     expect(stripSpans(g.script.parse(printed))).toEqual(stripSpans(batches));
   });
 
+  it("refuses a trigger with no statement in its body (a trigger's body has one: 102)", () => {
+    const [tr] = parse("CREATE TRIGGER tr ON t AFTER INSERT AS PRINT 1") as [Stmt];
+    expect(() => p.stmt({ ...(tr as ProcedureStmt), body: [] } as unknown as Stmt)).toThrow(NotPrintableError);
+  });
+
   it("refuses a view, module or schema in a body, which no spelling reads back", () => {
     const [tree] = parse("CREATE PROC p AS SELECT 1") as [ProcedureStmt];
     for (const text of ["CREATE VIEW v AS SELECT 1", "CREATE PROC q AS SELECT 1", "CREATE SCHEMA s"]) {

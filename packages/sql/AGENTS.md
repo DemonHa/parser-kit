@@ -1540,8 +1540,8 @@ internals and grammar-authoring gotchas.
     FIPS_FLAGGER (OFF or a plain `'ENTRY' | 'INTERMEDIATE' | 'FULL'`) take
     less; IDENTITY_INSERT a table of up to four parts (117) and ON / OFF;
     TRANSACTION | TRAN ISOLATION LEVEL its five levels. `SET @v = | += | … expr`
-    takes a scalar (no chained assignment, no DEFAULT, no condition); a
-    property, method or CURSOR value croaks "… not supported yet" (T9). USE
+    takes a scalar (no chained assignment, no DEFAULT, no condition; T9 reads
+    `SET @v.member …` and `SET @c = CURSOR …`, below). USE
     takes one name part, never a string or a variable. Rows:
     `test/sqlserver/script-rows.ts`. T6b adds IF / ELSE (`;`s allowed before
     ELSE, which binds the nearer IF), BEGIN…END (one or more statements, 319
@@ -1553,9 +1553,9 @@ internals and grammar-authoring gotchas.
     119 and 179 made here; `EXEC (string + @v …)`) and PRINT. Their statements
     are read by grammar.ts's `statementAt` with `nested` (a view or module
     there is 156; the list's end check takes END inside a block, and END / ELSE
-    after an error, so one mistake gives one error). Cursors, BEGIN TRAN /
-    TRY / …, `EXEC … WITH | AT | AS` and EXECUTE AS croak "… not supported
-    yet" (T9). Rows: `test/sqlserver/procedural-rows.ts`.
+    after an error, so one mistake gives one error). Rows:
+    `test/sqlserver/procedural-rows.ts`. BEGIN DIALOG / CONVERSATION and
+    BEGIN ATOMIC still croak "… not supported yet" (post-ship).
     T9 adds, each as both servers read it (`test/sqlserver/control-rows.ts`,
     swept on both before it was written):
     - **Labels** are a token: a bare name touching a single `:` (`lbl:`, not

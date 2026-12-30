@@ -1,6 +1,7 @@
-// SQL Server's SET and USE statements (T6), as both servers read them
-// (test/sqlserver/script-rows.ts). T9 adds the rest of the procedural
-// statements here. Unexported until the dialect ships.
+// SQL Server's procedural statements, as both servers read them: SET and USE
+// (T6a, test/sqlserver/script-rows.ts), IF, BEGIN…END, DECLARE, EXEC and PRINT
+// (T6b, procedural-rows.ts) and the rest (T9, control-rows.ts). Unexported
+// until the dialect ships.
 //
 // - `SET name [, name …] ON | OFF`: any option name (an unknown one is the
 //   servers' 195 check); `SET STATISTICS IO, TIME … ON | OFF` and `SET OFFSETS
@@ -19,14 +20,32 @@
 // - `IF condition statement [ELSE statement]`, `;`s allowed before ELSE, and
 //   `BEGIN statement … END`: their statements are read by grammar.ts (a view or
 //   module there is 156; IF reaches the QUOTED_IDENTIFIER switch through SET).
-// - `DECLARE @v [AS] type [= expr], …` or one `@t [AS] TABLE (…)`; cursors are T9's.
+// - `DECLARE @v [AS] type [= expr], …` or one `@t [AS] TABLE (…)` (T9: or a
+//   cursor variable, or one cursor).
 // - `EXEC[UTE] [@r =] name [;n] [[@p =] value [OUTPUT], …]` and `EXEC (string + …)`:
 //   a value is a literal (a number or money after an optional minus), a variable,
 //   DEFAULT or a bare word (any non-reserved word, statement words included: the
 //   servers read `EXEC p` ⏎ `THROW …` as an argument); a named argument can't be
 //   followed by a positional one (119) and OUTPUT takes a variable (179), checks
-//   made here. `… AT`, `… AS USER | LOGIN`, `WITH …` and EXECUTE AS are T9's.
+//   made here.
 // - `PRINT expr`.
+//
+// T9 adds, as both servers read them (test/sqlserver/control-rows.ts; the
+// details are in packages/sql/AGENTS.md):
+// - WHILE, BREAK, CONTINUE, GOTO and labels (a label is a lexer token: `lbl:`),
+//   RETURN (a value when a scalar starts after it and no statement word does)
+//   and WAITFOR DELAY | TIME;
+// - BEGIN TRY … END TRY BEGIN CATCH … END CATCH, THROW (no or three
+//   arguments; a statement word only where a statement starts, as ENABLE),
+//   RAISERROR with its options;
+// - BEGIN [DISTRIBUTED] TRAN, COMMIT, ROLLBACK, SAVE TRAN;
+// - DECLARE … CURSOR (both forms), cursor variables, `SET @c = CURSOR …`,
+//   OPEN, FETCH, CLOSE and DEALLOCATE (OPEN / CLOSE of keys croak);
+// - EXEC's `WITH RECOMPILE | RESULT SETS …`, EXEC (string)'s values, AS and AT
+//   (INSERT … EXEC refuses RESULT SETS), EXECUTE AS and REVERT;
+// - `SET @v.member (…)` and `SET @v.member op value`;
+// - body mode (`withinBody`): a module's body is read in it (modules.ts), and
+//   the SET rule switches no QUOTED_IDENTIFIER there.
 
 import { describeFound, type ParseContext, type Position, type Span, type Token } from "@parser-kit/core";
 import type { AssignOp, DataType, Expr, Stmt } from "./grammar";
