@@ -37,7 +37,7 @@ import {
   type TokenStream,
 } from "@parser-kit/core";
 import { reportComments } from "../shared/lexer/comments";
-import { createSqlserverLexer, parseTokens, type SqlserverTokenType } from "./lexer";
+import { createSqlserverLexer, type ParseToken, parseTokens, type SqlserverTokenType } from "./lexer";
 
 type Tok = Token<SqlserverTokenType>;
 
@@ -191,56 +191,19 @@ export const splitter = (text: string, lines: LineTable) => {
 
 // --- the stream ---
 
-/** Which stream and batch made each token the stream hands out. */
-const ORIGIN = new WeakMap<Tok, { stream: ScriptStream; batch: object }>();
+/**
+ * A batch as its tokens know it: each token's `origin` field (lexer.ts's
+ * `ParseToken`). `stream` is the stream that made it until that stream is
+ * closed (`withText`, when its parse ends), so a token kept after a parse
+ * reaches its batch and nothing more.
+ */
+interface BatchOrigin {
+  stream: ScriptStream | null;
+}
 
 /** The batch a token came from, or undefined for a token no script stream made. */
 export const batchOf = (token: Tok | null): object | undefined =>
-  token === null ? undefined : ORIGIN.get(token)?.batch;
-
-const shiftPosition = (p: Position, row: number, col: number): Position =>
-  p.row === 1 ? { row: p.row + row, col: p.col + col } : { row: p.row + row, col: p.col };
-
-/** `tokens` with every position moved by `row` rows (and `col` columns on its first row). */
-const shifted = (
-  tokens: TokenStream<SqlserverTokenType>,
-  row: number,
-  col: number,
-): TokenStream<SqlserverTokenType> => {
-  const seen = new WeakMap<Tok, Tok>();
-  const move = (token: Tok | null): Tok | null => {
-    if (token === null) return null;
-    let out = seen.get(token);
-    if (out === undefined) {
-      out = {
-        ...token,
-        position: {
-          start: shiftPosition(token.position.start, row, col),
-          end: shiftPosition(token.position.end, row, col),
-        },
-      };
-      seen.set(token, out);
-    }
-    return out;
-  };
-  const guard = <T>(read: () => T): T => {
-    try {
-      return read();
-    } catch (error) {
-      if (!(error instanceof ParseError)) throw error;
-      throw new ParseError(error.msg, shiftPosition(error.start, row, col), shiftPosition(error.end, row, col));
-    }
-  };
-  return {
-    next: () => guard(() => move(tokens.next())),
-    peek: () => guard(() => move(tokens.peek())),
-    eof: () => guard(() => tokens.eof()),
-    croak: (message, start, end) => {
-      throw new ParseError(message, start, end);
-    },
-    position: () => shiftPosition(tokens.position(), row, col),
-  };
-};
+  token === null ? undefined : (((token as ParseToken).origin as BatchOrigin | null) ?? undefined);
 
 /**
  * The tokens of a script, batch by batch. `oneBatch` reads the whole text as
@@ -248,23 +211,35 @@ const shifted = (
  * gets it, still switching QUOTED_IDENTIFIER where a SET says so).
  */
 export class ScriptStream implements TokenStream<SqlserverTokenType> {
-  private readonly lines: LineTable;
+  private table: LineTable | null = null;
   private readonly split: ReturnType<typeof splitter> | null;
   private slice: Slice | null;
-  private batch: object = {};
+  private batch: BatchOrigin = { stream: this };
+  /** Every batch this stream has made, for `close`. */
+  private readonly batches: BatchOrigin[] = [this.batch];
   private tokens: TokenStream<SqlserverTokenType> | null = null;
   private last: Tok | null = null;
 
+  /**
+   * `input`, when given, is a fresh input stream over exactly `text`: a
+   * one-batch stream lexes it directly rather than making its own.
+   */
   constructor(
     readonly text: string,
     private quotedIdentifier: boolean,
     oneBatch: boolean,
+    input?: InputStream,
   ) {
-    this.lines = new LineTable(text);
     this.split = oneBatch ? null : splitter(text, this.lines);
     this.slice = oneBatch ? { start: 0, end: text.length, go: null } : null;
     if (!oneBatch) this.advanceSlice();
-    else this.open(0);
+    else this.open(0, input);
+  }
+
+  /** The script's row table, built when a position is first needed. */
+  private get lines(): LineTable {
+    if (this.table === null) this.table = new LineTable(this.text);
+    return this.table;
   }
 
   /** sqlcmd's refusal of a line, held until the script root reaches it (`takeError`). */
@@ -283,7 +258,8 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
       this.tokens = null;
       return;
     }
-    this.batch = {};
+    this.batch = { stream: this };
+    this.batches.push(this.batch);
     this.open(this.slice.start);
     // A GO line's `--` comment is the script's, read by the splitter.
     const comment = this.slice.go?.comment;
@@ -292,22 +268,23 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
 
   private goComment: [number, number] | undefined;
 
-  /** Lexes the current slice from `from` (a script offset) with the current setting. */
-  private open(from: number): void {
+  /**
+   * Lexes the current slice from `from` (a script offset) with the current
+   * setting; from `input` when given (a fresh stream over the whole text, so
+   * `from` is 0 and the slice is the whole text).
+   */
+  private open(from: number, input?: InputStream): void {
     const slice = this.slice!;
-    const at = this.lines.position(from);
+    const at = from === 0 ? { row: 1, col: 0 } : this.lines.position(from);
     const base = createSqlserverLexer({ quotedIdentifier: this.quotedIdentifier }).lexer.tokenize(
-      createInputStream(this.text.slice(from, slice.end)),
+      input ?? createInputStream(this.text.slice(from, slice.end)),
     );
-    this.tokens = parseTokens(shifted(base, at.row - 1, at.col));
+    this.tokens = parseTokens(base, at.row - 1, at.col, this.batch);
     this.last = null;
   }
 
   private mark(token: Tok | null): Tok | null {
-    if (token !== null) {
-      ORIGIN.set(token, { stream: this, batch: this.batch });
-      this.last = token;
-    }
+    if (token !== null) this.last = token;
     return token;
   }
 
@@ -326,6 +303,16 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
   position(): Position {
     if (this.tokens !== null) return this.tokens.position();
     return this.lines.position(this.slice?.end ?? this.text.length);
+  }
+
+  /**
+   * Ends the stream: its batches forget it, so tokens kept after the parse
+   * (in an AST, an error, a caller's hands) don't hold the stream and its text.
+   */
+  close(): void {
+    for (const batch of this.batches) batch.stream = null;
+    this.tokens = null;
+    this.last = null;
   }
 
   /** sqlcmd's refusal of a line, once: the root reports it where the batches before it end. */
@@ -397,7 +384,7 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
  * the stream that made it; nothing for a token no script stream made.
  */
 export const switchQuotedIdentifier = (token: Tok, on: boolean): void => {
-  ORIGIN.get(token)?.stream.switchAfter(token, on);
+  (batchOf(token) as BatchOrigin | undefined)?.stream?.switchAfter(token, on);
 };
 
 /** Reads an input stream's whole text. */
@@ -427,11 +414,41 @@ export const withScript = <T>(parse: () => T): T => {
   }
 };
 
+// The text of the parse about to start (`withText`), so the next `tokenize`
+// takes it whole instead of reading its input stream a character at a time.
+let given: string | null = null;
+// The stream the `tokenize` inside `withText` made, which `withText` closes.
+let opened: ScriptStream | null = null;
+
+/**
+ * Runs `parse` (a grammar's parse of `text` through `scriptLexer`) with `text`
+ * handed to the `tokenize` it starts with (core's grammar calls it first, with
+ * a fresh input stream over `text`), and closes the stream that `tokenize`
+ * made when the parse ends, thrown or not.
+ */
+export const withText = <T>(text: string, parse: () => T): T => {
+  const outer = [given, opened] as const;
+  given = text;
+  opened = null;
+  try {
+    return parse();
+  } finally {
+    // `tokenize` sets it during `parse`, which TypeScript does not see.
+    (opened as ScriptStream | null)?.close();
+    [given, opened] = outer;
+  }
+};
+
 /** A lexer over a whole script (`oneBatch`: the whole text as one batch), starting under `quotedIdentifier`. */
 export const scriptLexer = (quotedIdentifier: boolean, oneBatch: boolean): Lexer<SqlserverTokenType> => ({
   labels: createSqlserverLexer({ quotedIdentifier }).lexer.labels,
   tokenize: (input) => {
-    const stream = new ScriptStream(readAll(input), quotedIdentifier, oneBatch);
+    const text = given;
+    given = null;
+    const stream =
+      text === null
+        ? new ScriptStream(readAll(input), quotedIdentifier, oneBatch)
+        : (opened = new ScriptStream(text, quotedIdentifier, oneBatch, oneBatch ? input : undefined));
     if (!oneBatch) active = stream;
     return stream;
   },

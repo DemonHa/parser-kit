@@ -56,7 +56,7 @@ import { lexFlags, modeKey, parsingModes, type SqlserverMode } from "./modes";
 import { drain, type EnableTrigger, type ModuleStmt, moduleAhead, moduleRules } from "./modules";
 import { type ObjectStmt, objectRules } from "./objects";
 import { inBody, type ProceduralStmt, proceduralRules } from "./procedural";
-import { activeStream, type Batch, scriptLexer, withScript } from "./script";
+import { activeStream, type Batch, scriptLexer, withScript, withText } from "./script";
 import {
   afterMatch,
   type Query,
@@ -537,6 +537,17 @@ export interface SqlserverGrammar {
 }
 
 const built = new Map<string, SqlserverGrammar>();
+
+/**
+ * `grammar` (read through `scriptLexer`) with its text handed to the lexer
+ * whole, and its stream closed when the parse ends: script.ts's `withText`.
+ */
+const textFirst = <T>(grammar: Grammar<T, SqlserverTokenType>): Grammar<T, SqlserverTokenType> => ({
+  ...grammar,
+  parse: (text) => withText(text, () => grammar.parse(text)),
+  diagnose: (text) => withText(text, () => grammar.diagnose(text)),
+  parseValue: (rule, text) => withText(text, () => grammar.parseValue(rule, text)),
+});
 
 /** The grammar for one mode list, built on first use and kept (two at most: QUOTED_IDENTIFIER ON and OFF). */
 export const createSqlserverGrammar = (modes: Iterable<string> = []): SqlserverGrammar => {
@@ -2165,8 +2176,8 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
   });
   const script: Grammar<Batch<Stmt>[], SqlserverTokenType> = {
     ...scriptGrammar,
-    parse: (text) => withScript(() => scriptGrammar.parse(text)),
-    diagnose: (text) => withScript(() => scriptGrammar.diagnose(text)),
+    parse: (text) => withScript(() => withText(text, () => scriptGrammar.parse(text))),
+    diagnose: (text) => withScript(() => withText(text, () => scriptGrammar.diagnose(text))),
   };
 
   return {
@@ -2174,8 +2185,8 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
     condition: whole(condition, "condition"),
     expr: exprRule,
     cond: condRule,
-    statement,
-    statements,
+    statement: textFirst(statement),
+    statements: textFirst(statements),
     script,
   };
 };

@@ -323,7 +323,9 @@ describe("the QUOTED_IDENTIFIER switch", () => {
   it("does nothing for a token no script stream made", () => {
     const stream = new ScriptStream("SELECT 1", true, true);
     const token = stream.next()!;
-    expect(() => switchQuotedIdentifier({ ...token }, false)).not.toThrow();
+    // A token no stream made carries no `origin` (a spread copy of the stream's own would).
+    const foreign = { type: token.type, value: token.value, position: token.position };
+    expect(() => switchQuotedIdentifier(foreign, false)).not.toThrow();
     expect(stream.next()).toMatchObject({ value: "1" });
   });
 
