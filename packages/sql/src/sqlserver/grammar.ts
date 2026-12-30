@@ -58,7 +58,7 @@ import { lexFlags, modeKey, parsingModes, type SqlserverMode } from "./modes";
 import { drain, type EnableTrigger, type ModuleStmt, moduleAhead, moduleRules } from "./modules";
 import { type ObjectStmt, objectRules } from "./objects";
 import { inBody, type ProceduralStmt, proceduralRules } from "./procedural";
-import { activeStream, type Batch, scriptLexer, withScript, withText } from "./script";
+import { activeStream, type Batch, scriptLexer, withDiagnosis, withScript, withText } from "./script";
 import {
   afterMatch,
   type Query,
@@ -2179,7 +2179,7 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
   const script: Grammar<Batch<Stmt>[], SqlserverTokenType> = {
     ...scriptGrammar,
     parse: (text) => withScript(() => withText(text, () => scriptGrammar.parse(text))),
-    diagnose: (text) => withScript(() => withText(text, () => scriptGrammar.diagnose(text))),
+    diagnose: (text) => withScript(() => withDiagnosis(text, () => scriptGrammar.diagnose(text))),
   };
 
   return {

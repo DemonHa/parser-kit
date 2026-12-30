@@ -4,6 +4,7 @@
 // printer. `// oracle: <note>` names the script row (script-rows.ts) that pins
 // the same answer on both servers' sqlcmd.
 
+import { readFileSync } from "node:fs";
 import { ParseError, stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { collectComments } from "../../src/shared/lexer/comments";
@@ -152,6 +153,193 @@ describe("the GO splitter", () => {
     const start = performance.now();
     expect(parse(text)).toHaveLength(50_000);
     expect(performance.now() - start).toBeLessThan(8_000);
+  });
+});
+
+describe("diagnoseScript past sqlcmd command lines", () => {
+  const COMMAND = "sqlcmd reads this line as one of its commands, which aren't supported";
+  const at = (row: number) => `${COMMAND} (${row}:0)`;
+  // sqlcmd runs these and reads on (sweep: both servers' sqlcmd, -x -X); `ed` is its error, and it reads on.
+  const READ_ON = [
+    ":setvar DB demo",
+    ':setvar x "a b"',
+    ":r other.sql",
+    ":on error exit",
+    ":error stderr",
+    ":connect srv",
+    ":out out.txt",
+    ":listvar",
+    ":help",
+    "!! ls",
+    ":!! ls",
+    "ed",
+    ":ed",
+    "  :SETVAR x 1 -- c",
+  ];
+  const ENDS = ["exit", "quit", ":exit", ":quit", "QUIT", "exit(SELECT 1)", "  exit -- c"];
+
+  it("reads every later batch after a `:setvar` line (the reported case)", () => {
+    const text =
+      "CREATE TABLE a (id int)\nGO\n:setvar DB demo\nCREATE TABLE b (id int)\nGO\nCREATE TABLE c (id int)\nGO\n";
+    const { ast, errors } = grammar.script.diagnose(text);
+    expect(stripSpans(ast)).toEqual(
+      stripSpans(parse("CREATE TABLE a (id int)\nGO\nCREATE TABLE b (id int)\nGO\nCREATE TABLE c (id int)\nGO\n")),
+    );
+    expect(ast.map((b) => b.statements[0]!.span.start.row)).toEqual([1, 4, 6]);
+    expect(errors.map((e) => [e.message, e.start, e.end])).toEqual([[at(3), { row: 3, col: 0 }, { row: 3, col: 15 }]]);
+    expect(errorOf(() => parse(text))).toBe(at(3));
+  });
+
+  it("reads on at the next line after a command that doesn't end the script, wherever it stands", () => {
+    for (const line of READ_ON) {
+      // the script's start, between batches, inside a batch, inside a statement, its end
+      expect(diagnose(`${line}\nSELECT 1\nGO\nSELECT 2`), line).toEqual({ batches: [1, 1], errors: [at(1)] });
+      expect(diagnose(`SELECT 1\nGO\n${line}\nSELECT 2\nGO\nSELECT 3`), line).toEqual({
+        batches: [1, 1, 1],
+        errors: [at(3)],
+      });
+      expect(diagnose(`SELECT 1\n${line}\nSELECT 2\nGO\nSELECT 3`), line).toEqual({
+        batches: [2, 1],
+        errors: [at(2)],
+      });
+      expect(diagnose(`SELECT 1,\n${line}\n2 AS b\nGO`), line).toEqual({ batches: [1], errors: [at(2)] });
+      expect(diagnose(`SELECT 1\nGO\nSELECT 2\n${line}`), line).toEqual({ batches: [1, 1], errors: [at(4)] });
+      expect(diagnose(`SELECT 1\nGO\nSELECT 2\n${line}\nGO`), line).toEqual({ batches: [1, 1], errors: [at(4)] });
+      // parseScript still refuses the line.
+      expect(
+        errorOf(() => parse(`SELECT 1\nGO\n${line}\nSELECT 2`)),
+        line,
+      ).toBe(at(3));
+    }
+  });
+
+  it("leaves a statement around a command line as sqlcmd sends it, at the script's positions", () => {
+    const text = "SELECT 1 AS a,\n:setvar x 1\n  2 AS b\nGO\nSELECT 3";
+    const { ast } = grammar.script.diagnose(text);
+    const strip = (b: Batch<Stmt>[]) => stripSpans(b);
+    expect(strip(ast)).toEqual(strip(parse("SELECT 1 AS a,\n\n  2 AS b\nGO\nSELECT 3")));
+    expect(ast[0]!.statements[0]!.span).toEqual({ start: { row: 1, col: 0 }, end: { row: 3, col: 8 } });
+    expect(ast[1]!.statements[0]!.span.start).toEqual({ row: 5, col: 0 });
+    // CRLF line ends
+    expect(diagnose("SELECT 1\r\n:setvar x 1\r\nSELECT 2\r\nGO\r\nSELECT 3\r\n")).toEqual({
+      batches: [2, 1],
+      errors: [at(2)],
+    });
+  });
+
+  it("reads a command line as sqlcmd does: no quote or comment in it carries on", () => {
+    expect(diagnose(":setvar x 'a\nSELECT 1\nGO\nSELECT 2")).toEqual({ batches: [1, 1], errors: [at(1)] });
+    expect(diagnose(':setvar x "a /* b\nSELECT 1\nGO\nSELECT 2')).toEqual({ batches: [1, 1], errors: [at(1)] });
+    expect(diagnose("!! echo [x\nSELECT 1\nGO\nSELECT 2")).toEqual({ batches: [1, 1], errors: [at(1)] });
+    // A command line's `--` comment isn't the script's.
+    expect(collectComments(() => grammar.script.diagnose(":setvar x 1 -- c\nSELECT 1 -- d")).comments).toEqual([
+      { start: { row: 2, col: 9 }, end: { row: 2, col: 13 } },
+    ]);
+    // A command-like line inside a string or a comment is SQL, in both modes.
+    for (const text of ["SELECT '\n:setvar x 1\n'\nGO", "/*\n:setvar x 1\n*/\nSELECT 1\nGO"]) {
+      expect(diagnose(text), text).toEqual({ batches: [1], errors: [] });
+      expect(parse(text), text).toHaveLength(1);
+    }
+  });
+
+  it("reports the command lines among the batches' own errors, in position order", () => {
+    expect(diagnose("SELECT FROM\n:setvar x 1\nSELECT 2\nSELECT FROM\nGO\n:r f\nSELECT 3").errors).toEqual([
+      expect.stringMatching(/\(1:7\)$/),
+      at(2),
+      expect.stringMatching(/\(4:7\)$/),
+      at(6),
+    ]);
+    expect(diagnose(":setvar a 1\n:setvar b 2\nSELECT 1\n:on error exit\nGO")).toEqual({
+      batches: [1],
+      errors: [at(1), at(2), at(4)],
+    });
+  });
+
+  it("drops the pending batch at `reset`, as sqlcmd does, and reads on", () => {
+    for (const line of ["reset", ":reset", "RESET", "  reset -- c"]) {
+      // The dropped text is never sent, so its own errors aren't reported.
+      expect(diagnose(`SELECT 1\nGO\nSELECT 2\nSELECT FROM\n${line}\nSELECT 3\nGO\nSELECT 4`), line).toEqual({
+        batches: [1, 1, 1],
+        errors: [at(5)],
+      });
+      expect(diagnose(`${line}\nSELECT 1\nGO\nSELECT 2`), line).toEqual({ batches: [1, 1], errors: [at(1)] });
+      expect(diagnose(`SELECT 1\nGO\n${line}\nSELECT 2\nGO`), line).toEqual({ batches: [1, 1], errors: [at(3)] });
+      // A batch emptied by reset is still ended by its GO; one with no GO is no batch.
+      expect(diagnose(`SELECT 1\n${line}\nGO\nSELECT 2`), line).toEqual({ batches: [0, 1], errors: [at(2)] });
+      expect(diagnose(`SELECT 1\nGO\nSELECT 2\n${line}`), line).toEqual({ batches: [1], errors: [at(4)] });
+      expect(
+        errorOf(() => parse(`SELECT 1\n${line}\nSELECT 2`)),
+        line,
+      ).toBe(at(2));
+    }
+    // A command line before the reset goes with the dropped text; its error stays.
+    expect(diagnose("SELECT 1\n:setvar x 1\nreset\nSELECT 2\nGO")).toEqual({ batches: [1], errors: [at(2), at(3)] });
+    const { ast } = grammar.script.diagnose("SELECT 1\nreset\nSELECT 2\nGO");
+    expect(ast[0]!.span).toEqual({ start: { row: 3, col: 0 }, end: { row: 4, col: 2 } });
+  });
+
+  it("ends the script at `exit`, `quit`, `:exit` and `:quit`, as they end sqlcmd's", () => {
+    for (const line of ENDS) {
+      // sqlcmd sends the batches before it; the pending one and everything after it are never read.
+      expect(diagnose(`SELECT 1\nGO\n${line}\nSELECT 2\nGO\nSELECT 3`), line).toEqual({
+        batches: [1],
+        errors: [at(3)],
+      });
+      expect(diagnose(`SELECT 1\nGO\nSELECT 2\n${line}\nGO\nSELECT 3`), line).toEqual({
+        batches: [1],
+        errors: [at(4)],
+      });
+      expect(diagnose(`${line}\nSELECT 1`), line).toEqual({ batches: [], errors: [at(1)] });
+      expect(diagnose(`SELECT 1\nGO\n${line}`), line).toEqual({ batches: [1], errors: [at(3)] });
+      expect(
+        errorOf(() => parse(`SELECT 1\nGO\n${line}\nSELECT 2`)),
+        line,
+      ).toBe(at(3));
+    }
+    // The command lines read past before it keep their errors.
+    expect(diagnose(":setvar x 1\nSELECT 1\nGO\n:r f\nexit\nSELECT 2")).toEqual({
+      batches: [1],
+      errors: [at(1), at(4), at(5)],
+    });
+  });
+
+  it("reads past many command lines in one batch in linear time", () => {
+    const text = `${":setvar x 1\nSELECT 1\n".repeat(20_000)}GO`;
+    const start = performance.now();
+    const { ast, errors } = grammar.script.diagnose(text);
+    expect(ast[0]!.statements).toHaveLength(20_000);
+    expect(errors).toHaveLength(20_000);
+    expect(performance.now() - start).toBeLessThan(8_000);
+  });
+
+  it("switches QUOTED_IDENTIFIER around a command line", () => {
+    expect(diagnose(`SET QUOTED_IDENTIFIER OFF\n:setvar x 1\nSELECT "a"\nGO\nSELECT "b"`)).toEqual({
+      batches: [2, 1],
+      errors: [at(2)],
+    });
+    expect(diagnose(`:setvar x 1\nSET QUOTED_IDENTIFIER OFF\nSELECT "a"\n:setvar y 2\nSELECT 'b'\nGO`)).toEqual({
+      batches: [3],
+      errors: [at(1), at(4)],
+    });
+  });
+
+  it("reads a whole sqlpackage deployment script, sqlcmd header and all", () => {
+    const text = readFileSync(new URL("../fixtures/sqlserver/sqlcmd/sqlpackage-deploy.sql", import.meta.url), "utf8");
+    const derived = parse(
+      readFileSync(new URL("../fixtures/sqlserver/sqlpackage-deploy.sql", import.meta.url), "utf8"),
+    );
+    for (const source of [text, text.replace(/\r?\n/g, "\r\n")]) {
+      const { ast, errors } = grammar.script.diagnose(source);
+      const commandRows = source.split("\n").flatMap((line, i) => (/^:(?:setvar|on)\b/.test(line) ? [i + 1] : []));
+      expect(commandRows.length).toBeGreaterThan(3);
+      expect(errors.map((e) => e.message)).toEqual(commandRows.map(at));
+      // Every object the derived fixture holds is read, in its batches: the
+      // derived fixture is this script without its header and its USE batches.
+      const objects = ast.filter((b) => !(b.statements.length === 1 && b.statements[0]!.kind === "use"));
+      expect(ast.length - objects.length).toBe(2);
+      expect(stripSpans(objects.slice(-derived.length))).toEqual(stripSpans(derived));
+      expect(objects.length).toBeGreaterThan(derived.length);
+    }
   });
 });
 

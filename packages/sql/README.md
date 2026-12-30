@@ -485,7 +485,7 @@ sqlserver.stringify(sqlserver.parse('select "hello" from t')); // SELECT hello F
 
 ### sqlcmd and SSMS scripts
 
-`sqlserver.parse` reads one batch, as the server receives it. `sqlserver.parseScript` reads a file as sqlcmd (and SSMS) runs it: split into batches at `GO` lines, which the server never sees. Its rules are sqlcmd 18's, held to the real client: `GO` alone on its line, in any case, with blanks, an optional count (`GO 3`) and a `--` comment; not inside a string, a bracketed name or a comment. Each batch is read as `parse` reads it. sqlcmd's `:` commands (`:setvar`, `:r`) and its `exit`, `quit`, `reset`, `ed` and `!!` lines are refused with an error.
+`sqlserver.parse` reads one batch, as the server receives it. `sqlserver.parseScript` reads a file as sqlcmd (and SSMS) runs it: split into batches at `GO` lines, which the server never sees. Its rules are sqlcmd 18's, held to the real client: `GO` alone on its line, in any case, with blanks, an optional count (`GO 3`) and a `--` comment; not inside a string, a bracketed name or a comment. Each batch is read as `parse` reads it. sqlcmd's `:` commands (`:setvar`, `:r`) and its `exit`, `quit`, `reset`, `ed` and `!!` lines are refused with an error. `diagnoseScript` reports each such line and reads on at the next line, as sqlcmd goes on after running it (so a `sqlpackage /Action:Script` file, which starts with `:setvar` lines, reads whole): `reset` also drops the pending batch's text, as sqlcmd does, and `exit`, `quit`, `:exit` and `:quit` end the script there, as they end sqlcmd's.
 
 Schema import from SSMS's "Generate Scripts" output walks the batches:
 
@@ -1070,7 +1070,7 @@ It is held to the servers: every row of its oracle corpus (about 9,500, keyword 
 - **Row sources:** OPENDATASOURCE and CHANGETABLE.
 - **CLR:** CLR types and modules (`EXTERNAL NAME`).
 - **Forms:** the implicit EXEC (a procedure name alone as a batch's first statement) and natively compiled modules' BEGIN ATOMIC.
-- **sqlcmd:** its `:` commands and `$(var)` substitution, and its `exit`, `quit`, `reset`, `ed` and `!!` lines, are refused.
+- **sqlcmd:** its `:` commands and `$(var)` substitution, and its `exit`, `quit`, `reset`, `ed` and `!!` lines, are refused (`diagnoseScript` reads on past all but `exit` and `quit`).
 - **Other platforms:** Azure SQL Database, Synapse and Fabric syntax, and SQL Server 2025's additions.
 - The parser checks syntax only: what the server refuses while compiling (an unknown table, column or type) parses.
 

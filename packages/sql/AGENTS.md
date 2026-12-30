@@ -1486,7 +1486,15 @@ internals and grammar-authoring gotchas.
     splitter refuses both and ends the script there: sqlcmd does so at a
     near-miss GO line, but runs its own commands (`exit` ends the script,
     `reset` drops the batch and goes on), which this package doesn't support
-    (sqlcmd extensions are out of v1). `ScriptStream` is the token stream
+    (sqlcmd extensions are out of v1). `diagnoseScript` (`withDiagnosis`, the
+    splitter's `recover`) reports a command line with the same error and reads
+    on at the next line, as sqlcmd does after running it: the line is blanked
+    for the lexer (`Slice.skip`, so a statement around it reads as sqlcmd sends
+    it), `reset` / `:reset` also drops the batch's text before it, and `exit`,
+    `quit`, `:exit` and `:quit` still end the script, as they end sqlcmd's (the
+    text after them is never run). Their errors join the diagnosis in position
+    order. `test/fixtures/sqlserver/sqlcmd/` holds sqlpackage's whole output,
+    header included, read by `script.test.ts` alone. `ScriptStream` is the token stream
     every statement root reads (`grammar.ts`'s `statement` and `statements`
     roots as one batch, `script` batch by batch): each batch lexed alone with
     its QUOTED_IDENTIFIER setting's tool lexer, a later batch's positions
