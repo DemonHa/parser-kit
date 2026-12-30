@@ -1076,7 +1076,7 @@ It is held to the servers: every row of its oracle corpus (about 9,500, keyword 
 
 ## Benchmarks
 
-Three bench files compare @parser-kit/sql's PostgreSQL parsing with node-sql-parser 5.1.0 in PostgreSQL mode, and a fourth (`stringify.bench.ts`) its printing with `sqlify`; `mysql.bench.ts` `sqlite.bench.ts` and `sqlserver.bench.ts` do both for MySQL, SQLite and SQL Server (below). **Every head-to-head group uses only input both parsers accept,** except the malformed-input group, whose inputs both parsers reject. `postgres.workloads.bench.ts` checks this at load time and refuses to run if either parser rejects a workload. PostgreSQL syntax that node-sql-parser rejects (`DELETE … RETURNING`, `FOR UPDATE SKIP LOCKED`, `ALTER TABLE … RENAME COLUMN`, …) is left out of the comparisons. A real application's SQL would include some of it.
+Three bench files compare @parser-kit/sql's PostgreSQL parsing with node-sql-parser 5.1.0 in PostgreSQL mode, and a fourth (`stringify.bench.ts`) its printing with `sqlify`; `mysql.bench.ts`, `sqlite.bench.ts` and `sqlserver.bench.ts` do both for MySQL, SQLite and SQL Server (below). **Every head-to-head group uses only input both parsers accept,** except the malformed-input group, whose inputs both parsers reject. `postgres.workloads.bench.ts` checks this at load time and refuses to run if either parser rejects a workload. PostgreSQL syntax that node-sql-parser rejects (`DELETE … RETURNING`, `FOR UPDATE SKIP LOCKED`, `ALTER TABLE … RENAME COLUMN`, …) is left out of the comparisons. A real application's SQL would include some of it.
 
 ### Real-world workloads (`postgres.workloads.bench.ts`)
 

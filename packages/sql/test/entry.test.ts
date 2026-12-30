@@ -754,6 +754,9 @@ describe("sqlserver", () => {
     expect(item(sqlserver.withMode(OFF).parse('SELECT "a"'))).toBe("string");
     // A string prints the same under both settings.
     expect(sqlserver.withMode(OFF).stringify(sqlserver.withMode(OFF).parse('SELECT "a"'))).toBe("SELECT 'a';");
+    // `format` reads under its object's setting.
+    expect(sqlserver.withMode(OFF).format('SELECT "a"')).toBe("SELECT 'a';\n");
+    expect(sqlserver.format('SELECT "a"')).toBe("SELECT a;\n");
   });
 
   it("parses one batch strictly, with or without semicolons, and recovers at each statement", () => {
