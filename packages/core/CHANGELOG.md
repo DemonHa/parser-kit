@@ -1,5 +1,11 @@
 # @parser-kit/core
 
+## 0.3.3
+
+### Patch Changes
+
+- [#210](https://github.com/DemonHa/parser-kit/pull/210) [`32c3a65`](https://github.com/DemonHa/parser-kit/commit/32c3a65592d9f230d28745618bcdc3a4db12f80d) Thanks [@DemonHa](https://github.com/DemonHa)! - Fix a load-time crash under esbuild bundles, notably Vite's dev server: `oneOf()` no longer checks its branches for overlapping first sets when it's defined, only when it parses (on its first parse, and again on each later one until the check passes). The definition-time check relied on a forward `lazy()` reference throwing a `ReferenceError`, but a bundler that rewrites top-level `const` to `var` makes it `undefined` instead, and the check threw `Cannot read properties of undefined (reading 'first')` while the grammar's module loaded. An overlap is still reported, now by the first parse that reaches the `oneOf` rather than by the `oneOf()` call.
+
 ## 0.3.2
 
 ### Patch Changes

@@ -4,7 +4,7 @@ description: "Parse DBML (dbdiagram.io's Database Markup Language) in JavaScript
 license: MIT
 metadata:
   package: "@parser-kit/dbml"
-  package-version: "0.3.0"
+  package-version: "0.3.1"
 ---
 
 # Using @parser-kit/dbml
