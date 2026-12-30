@@ -1174,7 +1174,7 @@ Parsing is 3.0–4.9× faster than node-sql-parser on every group, and the SQL S
 - These are [vitest bench](https://vitest.dev/guide/features.html#benchmarking) (tinybench) results: ops/s is iterations of the whole group body per second, and mean is the time per iteration. Each PostgreSQL range covers three runs; the MySQL, SQLite and SQL Server ranges, two.
 - Each workload is built once at module load. Generated inputs are deterministic (no `Math.random`), so every run parses identical text.
 - Both parsers are called the way an application would call them: `postgres.parse(sql)` against `new Parser().astify(sql, { database: "PostgreSQL" })`, with one `Parser` instance reused.
-- **Recorded on:** 2026-12-25 (SQLite: 2026-12-29; SQL Server: 2026-12-30, against `astify(sql, { database: "TransactSQL" })`; each on the same kind of machine), with Node 22.24.0, vitest 3.2.7 and node-sql-parser 5.1.0. The machine was a shared Linux cloud container with 4 vCPUs (Intel Xeon @ 2.10 GHz) and 15 GB RAM, with nothing else running.
+- **Recorded on:** 2026-12-25 (SQLite: 2026-12-29; SQL Server: 2026-12-30, against `astify(sql, { database: "TransactSQL" })`, on a similar container at 2.30 GHz; SQLite's on the same kind of machine), with Node 22.24.0, vitest 3.2.7 and node-sql-parser 5.1.0. The machine was a shared Linux cloud container with 4 vCPUs (Intel Xeon @ 2.10 GHz) and 15 GB RAM, with nothing else running.
 - **The numbers are noisy.** Absolute ops/s move between machines and runs, so compare the ratios, not raw ops/s across runs.
 
 ### Running them
