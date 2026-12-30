@@ -43,6 +43,14 @@ export default defineConfig({
         find: "@parser-kit/sql/sqlite",
         replacement: resolve(import.meta.dirname, "packages/sql/src/sqlite/index.ts"),
       },
+      {
+        find: "@parser-kit/sql/sqlserver/parser",
+        replacement: resolve(import.meta.dirname, "packages/sql/src/sqlserver/parser.ts"),
+      },
+      {
+        find: "@parser-kit/sql/sqlserver",
+        replacement: resolve(import.meta.dirname, "packages/sql/src/sqlserver/index.ts"),
+      },
       { find: "@parser-kit/sql", replacement: resolve(import.meta.dirname, "packages/sql/src/index.ts") },
       {
         find: "@parser-kit/dbml/print",

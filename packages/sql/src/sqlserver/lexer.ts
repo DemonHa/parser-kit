@@ -14,8 +14,8 @@ import { skipBlockComment, withoutComments } from "../shared/lexer/comments";
 import { readQuotedBody } from "../shared/lexer/quoted";
 import { CURRENCY_SYMBOLS, OPERATORS } from "./tokens";
 
-// The SQL Server 2022 / 2019 lexer. Unexported until the dialect ships: the
-// grammar (later slices) is its only user. It follows what the servers answer
+// The SQL Server 2022 / 2019 lexer: the grammar reads it, and the dialect's
+// `lexer` / `scriptLexer` (dialect.ts) are its public face. It follows what the servers answer
 // (the SQL Server oracle, test/sqlserver/oracle-corpus.ts, and the dialect
 // plan's spike) where that differs from Microsoft's docs or from
 // ScriptDom: `[…]` names (and `"…"` under QUOTED_IDENTIFIER ON), `'…'` and

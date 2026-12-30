@@ -72,12 +72,14 @@ verify() {
 # stay out of the tarball. MySQL's budgets are the first multiple of 256 at or
 # above its measured size + 1% (55,175, 73,819 and 18,644 bytes when it
 # shipped, December 2026); SQLite's the same way (24,821, 35,652 and 10,831
-# bytes when it shipped, December 2026).
+# bytes when it shipped, December 2026), and SQL Server's (54,059, 71,513 and
+# 17,454 bytes when it shipped, December 2026).
 ALL_DIALECTS="mysql sqlite sqlserver"
 SHIPPED=()
 ship() { SHIPPED+=("$*"); }
 ship mysql Mysql 55808 74752 18944
 ship sqlite Sqlite 25088 36096 11008
+ship sqlserver SqlServer 54784 72448 17664
 
 SHIPPED_NAMES=""
 SQL_REQUIRED=()
@@ -102,11 +104,12 @@ verify packages/core parser-kit-core "" build/esm/print/index.js build/cjs/print
 verify packages/sql parser-kit-sql "" build/esm/postgres/index.js build/cjs/postgres/index.js \
   build/esm/postgres/index.d.ts build/cjs/postgres/index.d.ts build/esm/postgres/parser.js \
   build/cjs/postgres/parser.js build/esm/postgres/parser.d.ts build/cjs/postgres/parser.d.ts "${SQL_REQUIRED[@]}"
-# Each dialect is built but not shipped until it is complete: `files` in
+# A dialect is built but not shipped until it is complete: `files` in
 # packages/sql/package.json leaves out src/<dialect> and build/*/<dialect>, one
 # pair of lines per dialect. Checked here for every unshipped dialect (those
 # without a `ship` line above), right after the sql tarball is listed (each
-# `verify` call rewrites the list).
+# `verify` call rewrites the list). Every dialect in ALL_DIALECTS ships today,
+# so the loop checks nothing until the next one is added there.
 for d in $UNSHIPPED; do
   if grep -E "^package/(src|build/[^/]+)/$d/" "$WORK/entries.txt"; then
     echo "::error::packages/sql: the unshipped $d dialect leaked into the tarball"
@@ -364,6 +367,31 @@ console.log("ESM ok: @parser-kit/sql/sqlite's complete, per-statement diagnose a
 JS
 node sqlite-extras.mjs
 
+# SQL Server's own API beyond the common shape: QUOTED_IDENTIFIER objects
+# (parse-only from /sqlserver/parser), GO-separated batches, and the setting
+# carried from batch to batch.
+cat > sqlserver-extras.mjs <<'JS'
+import { sqlserver } from "@parser-kit/sql/sqlserver";
+import { sqlserver as parser } from "@parser-kit/sql/sqlserver/parser";
+const fail = (msg) => { throw new Error(`sql/sqlserver: ${msg}`); };
+const OFF = ["QUOTED_IDENTIFIER_OFF"];
+const off = parser.withMode(OFF);
+if ("stringify" in off || "format" in off || off !== parser.withMode(OFF)) fail("/sqlserver/parser withMode is not a kept parse-only object");
+if (sqlserver.withMode(OFF).parse !== off.parse || sqlserver.withMode([]) !== sqlserver) fail("withMode objects are not shared");
+let unknown = false;
+try { sqlserver.withMode(["ANSI_QUOTES"]); } catch { unknown = true; }
+if (!unknown) fail("withMode accepts an unknown mode");
+const kind = (stmts) => stmts[0].items[0].expr.kind;
+if (kind(sqlserver.parse('SELECT "a"')) !== "name" || kind(off.parse('SELECT "a"')) !== "string") fail("QUOTED_IDENTIFIER OFF changes nothing");
+const batches = sqlserver.parseScript("SELECT 1\nGO 2\nSELECT 2");
+if (batches.length !== 2 || batches[0].kind !== "batch" || batches[0].go.count !== 2 || batches[1].go !== null) fail("parseScript does not split GO batches");
+if (sqlserver.stringifyScript(batches) !== "SELECT 1;\nGO 2\nSELECT 2;") fail("stringifyScript failed");
+const carried = sqlserver.parseScript('SET QUOTED_IDENTIFIER OFF\nGO\nSELECT "a"');
+if (kind(carried[1].statements) !== "string") fail("SET QUOTED_IDENTIFIER is not carried to the next batch");
+console.log("ESM ok: @parser-kit/sql/sqlserver's withMode, GO batches and QUOTED_IDENTIFIER");
+JS
+node sqlserver-extras.mjs
+
 # The declarations, AST types included, must resolve for a TypeScript consumer
 # from both an ES module and a CommonJS one, through the root and the subpath.
 cat > consumer.mts <<'TS'
@@ -419,19 +447,23 @@ import { $d as parser } from "@parser-kit/sql/$d/parser";
 // @ts-expect-error -- the root has no ${P} types: the dialect is subpath only
 import type { ${P}Dialect as RootDialect } from "@parser-kit/sql";
 const stmts: Stmt[] = parser.parse("SELECT 1");
-const items: ScriptItem[] = [...$d.parseScript("SELECT 1"), ...$d.diagnose("x").ast];
+const items: ScriptItem[] = [...$d.parseScript("SELECT 1"), ...$d.diagnoseScript("x").ast];
+const parsed: Stmt[] = [...$d.parse("SELECT 1"), ...$d.diagnose("x").ast];
+$([ "$d" = sqlserver ] || echo "export const mixed: ScriptItem[] = [...parsed];")
 export const dialect: ${P}Dialect = $d;
 export const parseOnly: ${P}Parser = parser;
 export const token: ${P}TokenType = "ident";
 const options: StringifyOptions = { width: 80 };
-export const text: string = $d.stringify(stmts, options) + $d.format("SELECT 1", { width: 80 } satisfies FormatOptions) + items.length;
+export const text: string = $d.stringify(stmts, options) + $d.format("SELECT 1", { width: 80 } satisfies FormatOptions) + items.length + parsed.length;
 export const isError: boolean = new NotPrintableError("x") instanceof Error;
 export type Unused = RootDialect;
 TS
   cat > "consumer-$d.cts" <<TS
 import full = require("@parser-kit/sql/$d");
 import parser = require("@parser-kit/sql/$d/parser");
-export const items: full.ScriptItem[] = [...parser.$d.parse("SELECT 1"), ...full.$d.diagnoseScript("x").ast];
+export const items: full.ScriptItem[] = [...parser.$d.parseScript("SELECT 1"), ...full.$d.diagnoseScript("x").ast];
+export const stmts: full.Stmt[] = [...parser.$d.parse("SELECT 1"), ...full.$d.diagnose("x").ast];
+$([ "$d" = sqlserver ] || echo "export const mixed: full.ScriptItem[] = [...parser.$d.parse(\"SELECT 1\"), ...full.$d.diagnoseScript(\"x\").ast];")
 export const text: string = full.$d.stringify(parser.$d.parse("SELECT 1"), { width: 80 } satisfies full.StringifyOptions) + full.$d.format("SELECT 1");
 export const dialect: full.${P}Dialect = full.$d;
 TS

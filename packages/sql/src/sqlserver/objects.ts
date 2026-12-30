@@ -1,8 +1,8 @@
 // SQL Server's object statements, as both servers read them
 // (test/sqlserver/objects-rows.ts): DROP (T6a, and T8's kinds), and T8's
 // schemas, types, sequences, synonyms, databases, users, roles, logins and
-// GRANT / DENY / REVOKE (described above each rule). Unexported until the
-// dialect ships.
+// GRANT / DENY / REVOKE (described above each rule). Its node types are
+// public through ast.ts.
 //
 // - DROP TABLE | VIEW | PROC[EDURE] | FUNCTION | TRIGGER [IF EXISTS] name, …:
 //   a table's name has at most three parts (117), a module's at most two, or

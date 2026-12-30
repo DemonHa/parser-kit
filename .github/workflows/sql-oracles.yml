@@ -314,7 +314,9 @@ jobs:
 
       # Pulls and starts both pinned images (with retries), waits until each
       # answers, logs the pull and start times, and appends
-      # SQLSERVER_ORACLE_2022 / SQLSERVER_ORACLE_2019 to $GITHUB_ENV.
+      # SQLSERVER_ORACLE_2022 / SQLSERVER_ORACLE_2019 and
+      # SQLSERVER_ORACLE_SECURITY=1 (which lets the objects check create logins
+      # and databases on these throwaway servers) to $GITHUB_ENV.
       - name: Start the servers
         run: node scripts/sqlserver-oracle.mjs --start-only
 

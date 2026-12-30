@@ -1,5 +1,7 @@
 // The SQL Server 2022 / 2019 expression grammar, and the statement roots it
-// sits under. Unexported until the dialect ships.
+// sits under. Internal: `parse`, `diagnose`, `parseScript` and
+// `diagnoseScript` (dialect.ts) are its public face, and its node types are
+// public through ast.ts.
 //
 // T-SQL has no boolean values, so a scalar expression and a search condition
 // are two grammars over one set of layers, highest first (measured on both
@@ -530,7 +532,7 @@ export interface SqlserverGrammar {
   /**
    * A script: `GO`-separated batches, as sqlcmd splits them, each read as
    * `statements` reads its text (script.ts). Its `parse` and `diagnose`
-   * (`parseScript` / `diagnoseScript` once the dialect ships) run inside
+   * (the dialect's `parseScript` / `diagnoseScript`) run inside
    * script.ts's `withScript`, which scopes the stream slot to one parse.
    */
   script: Grammar<Batch<Stmt>[], SqlserverTokenType>;

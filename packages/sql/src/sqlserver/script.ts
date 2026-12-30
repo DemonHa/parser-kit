@@ -1,6 +1,6 @@
 // SQL Server scripts: `GO`-separated batches, as sqlcmd 18 splits them, and
-// the token stream the grammar reads them through. Unexported until the
-// dialect ships.
+// the token stream the grammar reads them through. `Batch`, `GoLine` and
+// `ScriptItem` are public through ast.ts; the rest is internal.
 //
 // sqlcmd, not the server, splits a script: a line holding only `GO` (any case,
 // blanks or tabs around it), `GO n` or `GO -- comment` ends a batch, and each
@@ -37,6 +37,7 @@ import {
   type TokenStream,
 } from "@parser-kit/core";
 import { reportComments } from "../shared/lexer/comments";
+import type { Stmt } from "./grammar";
 import { createSqlserverLexer, type ParseToken, parseTokens, type SqlserverTokenType } from "./lexer";
 
 type Tok = Token<SqlserverTokenType>;
@@ -56,6 +57,9 @@ export interface Batch<S> {
   go: GoLine | null;
   span: Span;
 }
+
+/** What `parseScript` returns: the script's batches, each a list of statements. */
+export type ScriptItem = Batch<Stmt>;
 
 // --- positions ---
 

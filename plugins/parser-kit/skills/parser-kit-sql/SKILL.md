@@ -1,6 +1,6 @@
 ---
 name: parser-kit-sql
-description: "Parse, analyse, rewrite, print or format PostgreSQL, MySQL or SQLite in JavaScript/TypeScript with @parser-kit/sql: SQL or whole psql, pg_dump, mysql client, mysqldump or sqlite3 CLI (.dump) scripts to a typed, span-annotated AST, error recovery for editors, AST back to SQL, and a comment-keeping formatter. Use when the project depends on @parser-kit/sql or the user wants to adopt it for PostgreSQL, MySQL or SQLite tooling (linters, migration checks, schema import, query rewriting, SQL editors), or is moving from node-sql-parser. PostgreSQL 17, MySQL 8.4/8.0 and SQLite 3.55 (3.39+) only: SQL Server and other dialects are not supported yet."
+description: "Parse, analyse, rewrite, print or format PostgreSQL, MySQL, SQLite or SQL Server (T-SQL) in JavaScript/TypeScript with @parser-kit/sql: SQL or whole psql, pg_dump, mysql client, mysqldump, sqlite3 CLI (.dump) or sqlcmd/SSMS (GO-separated) scripts to a typed, span-annotated AST, error recovery for editors, AST back to SQL, and a comment-keeping formatter. Use when the project depends on @parser-kit/sql or the user wants to adopt it for PostgreSQL, MySQL, SQLite or SQL Server tooling (linters, migration checks, schema import, query rewriting, SQL editors), or is moving from node-sql-parser. PostgreSQL 17, MySQL 8.4/8.0, SQLite 3.55 (3.39+) and SQL Server 2022/2019 only."
 license: MIT
 metadata:
   package: "@parser-kit/sql"
@@ -9,7 +9,7 @@ metadata:
 
 # Using @parser-kit/sql
 
-A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17**, **MySQL 8.4** (since 0.5.0), with what 8.0 accepts, and **SQLite 3.55** (since 0.6.0), with what 3.39 accepts, each on its own subpath. T-SQL and the rest are not supported: don't use it for them. Everything below but the [MySQL](#mysql) and [SQLite](#sqlite) sections is PostgreSQL's, the closing Limits included (MySQL's and SQLite's limits are in their own sections); their objects have the same shape.
+A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17**, **MySQL 8.4** (since 0.5.0), with what 8.0 accepts, **SQLite 3.55** (since 0.6.0), with what 3.39 accepts, and **SQL Server 2022** (unreleased), with what 2019 accepts, each on its own subpath. Other dialects (Oracle, Azure Synapse, SQL Server 2025's additions, …) are not supported: don't use it for them. Everything below but the [MySQL](#mysql), [SQLite](#sqlite) and [SQL Server](#sql-server) sections is PostgreSQL's, the closing Limits included (the other dialects' limits are in their own sections). Their objects have the same methods; SQL Server's `parseScript` returns batches (`ScriptItem` is a `Batch` of statements), not statements.
 
 ## Read first
 
@@ -26,6 +26,8 @@ A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17
 | `@parser-kit/sql/mysql/parser` (since 0.5.0) | A parse-only `mysql` (a `MysqlParser`, whose `withMode` returns parse-only objects), the AST types, `Diagnosis`, `MysqlParser`, `MysqlTokenType` and `MysqlSqlMode`. The printer adds about 18 KB min+gz to the parser's 55 KB. |
 | `@parser-kit/sql/sqlite` (since 0.6.0) | `sqlite` (parse, print, format, `complete`) and SQLite's AST types unqualified (`Stmt`, `Expr`, `ScriptItem`, `DotCommand`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `SqliteScriptPrintOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `SqliteFormatOptions`, `SqliteDialect`, `SqliteParser`, `SqliteTokenType`, `Diagnosis` and `NotPrintableError` (the same class as `/postgres`'s). SQLite is on this subpath only, not on the root. |
 | `@parser-kit/sql/sqlite/parser` (since 0.6.0) | A parse-only `sqlite` (a `SqliteParser`), the AST types, `Diagnosis`, `SqliteParser` and `SqliteTokenType`. The printer and formatter add about 11 KB min+gz to the parser's 25 KB. |
+| `@parser-kit/sql/sqlserver` (unreleased) | `sqlserver` (parse, print, format, `withMode`) and SQL Server's AST types unqualified (`Stmt`, `Expr`, `Batch`, `GoLine`, `ScriptItem`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `SqlServerDialect`, `SqlServerParser`, `SqlServerTokenType`, `SqlServerMode`, `Diagnosis` and `NotPrintableError` (the same class as `/postgres`'s). SQL Server is on this subpath only, not on the root. |
+| `@parser-kit/sql/sqlserver/parser` (unreleased) | A parse-only `sqlserver` (a `SqlServerParser`, whose `withMode` returns parse-only objects), the AST types, `Diagnosis`, `SqlServerParser`, `SqlServerTokenType` and `SqlServerMode`. The printer and formatter add about 17 KB min+gz to the parser's 54 KB. |
 | `@parser-kit/sql` | PostgreSQL only, for compatibility: the same `postgres` object, `NotPrintableError`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType` and `Diagnosis`, with the AST types under the `Postgres` namespace (`Postgres.Stmt`). Prefer the subpaths. The printer's option and input types (`StringifyOptions`, `FormatOptions`, …) are exported from `@parser-kit/sql/postgres` only. |
 | `@parser-kit/sql/postgres/parser` | A parse-only `postgres` (a `PostgresParser`, no `stringify` / `stringifyScript` / `format`), the AST types, `Diagnosis`, `PostgresParser` and `PostgresTokenType`, but none of the printer's types, `PostgresDialect` or `NotPrintableError`. Use it in bundles that only parse: the printer and formatter add about 27 KB min+gz to the parser's 62 KB. |
 
@@ -121,6 +123,28 @@ The full list is the README's [AST conventions](https://github.com/DemonHa/parse
 - **`NotPrintableError`** is thrown for a hand-built tree that can't be printed (a `dotCommand` whose text isn't one line starting with `.`, a table with no columns); its `kind` describes what can't be printed.
 - **Not supported yet:** what only optional builds accept (`ORDER BY` / `LIMIT` on UPDATE and DELETE, `WITHIN GROUP`), a target-version option, and libSQL or SQLCipher syntax. It doesn't resolve names, so SQL that SQLite refuses only after parsing (an unknown table or function) parses.
 - **Coming from node-sql-parser's Sqlite mode:** `astify` is `sqlite.parse`, `sqlify` is `sqlite.stringify`; the AST is entirely different.
+
+## SQL Server
+
+(unreleased) `import { sqlserver } from "@parser-kit/sql/sqlserver"`. It reads T-SQL as SQL Server 2022 and what 2019 accepts: a statement parses when either server's parser takes it. Examples: [references/recipes.md](references/recipes.md#sql-server).
+
+| Call | Reads | Returns |
+|---|---|---|
+| `sqlserver.parse(sql)` / `sqlserver.diagnose(sql)` | one batch as the server gets it; `;` is optional between statements | `Stmt[]` / `{ ast, errors }`, recovering at each `;` and at the next statement's first word |
+| `sqlserver.parseScript(text)` / `sqlserver.diagnoseScript(text)` | a sqlcmd or SSMS script: batches split at `GO` lines (`GO n` keeps its count) | `ScriptItem[]` (`Batch`: `{ kind: "batch", statements, go }`) / `{ ast, errors }` |
+| `sqlserver.stringify(node, options?)` | statements (a list or one) or an expression | T-SQL |
+| `sqlserver.stringifyScript(items, options?)` / `sqlserver.format(text, options?)` | batches / a script | a script with its `GO` lines; `format` keeps every comment |
+| `sqlserver.withMode(["QUOTED_IDENTIFIER_OFF"])` | | the dialect with `"…"` read as a string (`[]` is the default, ON) |
+| `sqlserver.lexer` / `sqlserver.scriptLexer` | text | tokens; the script lexer adds `go` tokens |
+
+- **No `;` needed.** T-SQL statements end where the next statement's first word starts (`SELECT 1 SELECT 2` is two statements), as the server reads them. The printer always ends each statement with `;` (`semicolons: "between"` drops the last one in `stringify`); in `stringifyScript` and `format` every statement ends in `;`, since some statements (MERGE, one before `WITH` or `THROW`) need it.
+- **Batches.** `GO` is a client separator, never sent to the server: `parseScript` splits on it as sqlcmd does (alone on its line, any case, an optional count and `--` comment). A procedure, function, trigger, view or schema must be first in its batch, and a procedure's or trigger's body runs to the batch's end; so `stringify` refuses a module with other statements in its list (`NotPrintableError`); keep a view or schema first in its list yourself, since the printer doesn't check it.
+- **QUOTED_IDENTIFIER.** ON by default, as SSMS and drivers connect: `"x"` is a name. `withMode(["QUOTED_IDENTIFIER_OFF"])` reads it as a string. A `SET QUOTED_IDENTIFIER ON | OFF` switches how the rest of its batch and the following batches read, as the server does. Printing brackets names where they need quoting (`[order]`), so output reads the same under both settings.
+- **Names are kept as written**, with their case; brackets are dropped where the name doesn't need them. Keywords are case-insensitive.
+- **`format`** keeps every comment; no comment crosses a `GO` line, and comments inside a statement move before it (inside a procedure's or trigger's body, before its body statement).
+- **It parses, it doesn't bind.** Like `SET PARSEONLY ON`, it accepts statements that the server refuses only when compiling (an unknown table, a type mismatch).
+- **Not supported yet:** `UPDATE STATISTICS`, OPENDATASOURCE and CHANGETABLE; SERVER ROLE and APPLICATION ROLE; sqlcmd's `:` commands and `exit` / `quit` / `reset` / `ed` / `!!` lines (refused with an error); CLR types and modules (`EXTERNAL NAME`); ALTER DATABASE, and CREATE DATABASE's file and option clauses; DATABASE SCOPED CREDENTIAL, AUDIT SPECIFICATION, ENCRYPTION KEY and ALTER AUTHORIZATION; the implicit EXEC (a procedure name alone as a batch's first statement); Service Broker; BEGIN ATOMIC; OPEN / CLOSE SYMMETRIC KEY and MASTER KEY.
+- **Coming from node-sql-parser's TransactSQL mode:** `astify` is `sqlserver.parse`, `sqlify` is `sqlserver.stringify`; the AST is entirely different.
 
 ## Limits
 

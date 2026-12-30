@@ -1,7 +1,7 @@
 // SQL Server's procedural statements, as both servers read them: SET and USE
 // (T6a, test/sqlserver/script-rows.ts), IF, BEGIN…END, DECLARE, EXEC and PRINT
-// (T6b, procedural-rows.ts) and the rest (T9, control-rows.ts). Unexported
-// until the dialect ships.
+// (T6b, procedural-rows.ts) and the rest (T9, control-rows.ts). Its node
+// types are public through ast.ts.
 //
 // - `SET name [, name …] ON | OFF`: any option name (an unknown one is the
 //   servers' 195 check); `SET STATISTICS IO, TIME … ON | OFF` and `SET OFFSETS

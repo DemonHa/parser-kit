@@ -4,14 +4,14 @@ Workspace rules, commands and the plan and PR review loops are in the root
 `AGENTS.md`; this file adds what is specific to this package.
 
 A typed SQL parser built on `@parser-kit/core`. Its shipped dialects are
-PostgreSQL 17 (`gram.y` is the target), MySQL 8.4 / 8.0 and SQLite 3.55 / 3.39,
-each a dialect object of the same shape (`postgres`, `mysql`, `sqlite`): `parse` / `diagnose` (SQL as
-the server receives it), `parseScript` / `diagnoseScript` (whole scripts, as
-psql, the mysql client or the sqlite3 CLI runs them), the `lexer` / `scriptLexer` tokenizers,
-and `stringify` / `stringifyScript` / `format`. Each lives in its own
-`src/<dialect>/` directory with its own subpath exports
-(`@parser-kit/sql/<dialect>` and the parse-only `/<dialect>/parser`). SQL Server
-is being built beside them, unshipped. See `README.md` here for the user-facing guide, the coverage
+PostgreSQL 17 (`gram.y` is the target), MySQL 8.4 / 8.0, SQLite 3.55 / 3.39 and
+SQL Server 2022 / 2019, each a dialect object of the same shape (`postgres`,
+`mysql`, `sqlite`, `sqlserver`): `parse` / `diagnose` (SQL as the server
+receives it), `parseScript` / `diagnoseScript` (whole scripts, as psql, the
+mysql client, the sqlite3 CLI or sqlcmd runs them), the `lexer` / `scriptLexer`
+tokenizers, and `stringify` / `stringifyScript` / `format`. Each lives in its
+own `src/<dialect>/` directory with its own subpath exports
+(`@parser-kit/sql/<dialect>` and the parse-only `/<dialect>/parser`). See `README.md` here for the user-facing guide, the coverage
 survey and the contributor checklist, and `../core/AGENTS.md` for the kit's
 internals and grammar-authoring gotchas.
 
@@ -1081,7 +1081,8 @@ internals and grammar-authoring gotchas.
     nesting levels (3.55: `Recursion limit` at 2,500), and raises the trigger
     qualified-name check and ADD COLUMN's table lookup earlier.
 - `src/sqlserver/` — the SQL Server dialect (2022, plus what 2019 accepts),
-  unexported until it ships: the lexer, the expression grammar and printer,
+  shipped (T10) as `@parser-kit/sql/sqlserver` and
+  `@parser-kit/sql/sqlserver/parser`: the lexer, the expression grammar and printer,
   CREATE TABLE, ALTER TABLE and CREATE INDEX, and queries and views (SELECT
   with its clauses, set operations, WITH, subqueries, CREATE / ALTER VIEW;
   PIVOT / UNPIVOT, TABLESAMPLE, FOR SYSTEM_TIME, the row sources, `{oj}`, FOR
@@ -1093,6 +1094,28 @@ internals and grammar-authoring gotchas.
   statements, WHILE, labels and GOTO, RETURN, WAITFOR, TRY…CATCH, THROW,
   RAISERROR, transactions, cursors, EXEC's WITH / AT / AS forms, EXECUTE AS,
   REVERT, SET on a variable's member).
+  - The entries (T10), as MySQL's M9: `ast.ts` lists the public AST types
+    explicitly (`entry.test.ts` holds each rule file's exported types to it,
+    less a named internal list per file). `Stmt` (grammar.ts) is every
+    statement; `ScriptItem` (script.ts) is a `Batch<Stmt>`, what `parseScript`
+    returns, so unlike the other dialects a statement isn't a script item.
+    `dialect.ts` builds the parse-only object for a QUOTED_IDENTIFIER setting
+    (`parserFor`, memoised by `modeKey`; every method builds its grammar or
+    lexer on first use, so nothing is built at import, as
+    `test/sqlserver/lazy-entry.test.ts` checks); `parser.ts` exports the
+    default parse-only `sqlserver`; `index.ts` builds the full objects over
+    those with the one printer (`createSqlserverPrinter`, the same for every
+    setting) reached on first use, and the printer's option and input types
+    under `/postgres`'s names. `sqlserver.stringify` forwards to
+    `SqlserverPrinter.stringify`, which tells statements from expressions by
+    `STATEMENT_KINDS` (kept equal to `Stmt["kind"]` and disjoint from the
+    expression kinds by type checks); `stringifyScript` and `format` pass the
+    printer only `width` and `indent`, so every statement in a script ends in
+    `;`. The public type names are `SqlServer…` (`SqlServerDialect`,
+    `SqlServerParser`, `SqlServerTokenType`, `SqlServerMode`), re-exported
+    from the internal one-word `Sqlserver…` names; the factories stay
+    one-word. select.ts's OFFSET … FETCH clause is `OffsetFetch`, so the
+    cursor `FETCH` statement keeps `Fetch`.
   - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
     (ON: `"x"` is a name; OFF: a string), following what SQL Server 2019 and
     2022 answer (the oracle below, and the dialect plan's spike for what
@@ -1670,10 +1693,11 @@ internals and grammar-authoring gotchas.
     comments as a batch's (the header a unit, its inner comments before
     CREATE; a comment on AS's row trails it; one between AS and the first
     statement leads it); a function's comments move before CREATE.
-  - **Notes for T10:** the fixtures (`test/fixtures/sqlserver/`, checked by
-    `fixtures.test.ts`, the oracle's fixture check and script rows) are the
-    README's schema-import examples; modules and ENABLE / DISABLE TRIGGER are
-    in the coverage battery.
+  - The fixtures (`test/fixtures/sqlserver/`, checked by `fixtures.test.ts`,
+    the oracle's fixture check and script rows) are the longer scripts the
+    README's schema-import example points to (T10's `entry.test.ts` walks one
+    of them); modules and ENABLE / DISABLE TRIGGER are in the coverage
+    battery.
   - **From T7 (MERGE):** a nested statement reader (IF, BEGIN…END, a module
     body) gets MERGE's `;` check from the MERGE rule and its printed `;` from
     print/dml.ts (IF / ELSE and BEGIN…END add their own and print `;;`, which
@@ -1685,10 +1709,11 @@ internals and grammar-authoring gotchas.
     row through `sp_executesql` (tedious's `execSql`): a SET there reverts
     when it returns, so PARSEONLY doesn't hold and the row runs; the sessions
     use `execSqlBatch`, and `openAll()`'s canary proves PARSEONLY on each.
-  - **Notes for T10 (after T8):** the README's not-yet-supported list gains
-    SERVER ROLE, APPLICATION ROLE, CLR types, ALTER DATABASE, CREATE
-    DATABASE's file and option clauses, DATABASE SCOPED CREDENTIAL / AUDIT
-    SPECIFICATION / ENCRYPTION KEY and ALTER AUTHORIZATION.
+  - T8's post-ship statements (SERVER ROLE, APPLICATION ROLE, CLR types,
+    ALTER DATABASE, CREATE DATABASE's file and option clauses, DATABASE
+    SCOPED CREDENTIAL / AUDIT SPECIFICATION / ENCRYPTION KEY and ALTER
+    AUTHORIZATION) are on the README's "SQL Server: not yet supported" list
+    and the skill's (T10).
   - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
     that changes parsing) to the lexer flags; `tokens.ts` holds the currency
     symbols, operators and `$` words; `server-lists.ts` the reserved words
@@ -2076,10 +2101,11 @@ internals and grammar-authoring gotchas.
 
 Only `build/`, `src/` and the changelog are published (`files` in `package.json`), plus the files npm always adds; CI's Package
 job (`../../scripts/verify-packages.sh`) fails if tests, benches, goldens or
-fixtures reach the tarball. Each unshipped dialect's `src/<dialect>` and
-`build/*/<dialect>` (SQL Server's so far) are left out of
-`files` until that dialect ships, and the same job fails if any of them
-reaches the tarball: every dialect without a `ship` line in the script.
+fixtures reach the tarball. A dialect built before it ships has its
+`src/<dialect>` and `build/*/<dialect>` left out of `files` until it ships
+(none today: every dialect has shipped), and the same job fails if any of
+them reaches the tarball: every dialect in its `ALL_DIALECTS` without a `ship`
+line.
 The build's `package.json` stubs (`scripts/write-dist-pkgjson.mjs`) declare
 `sideEffects: false`, so a bare import of any entry bundles to nothing (a
 check in the same job).
@@ -2087,7 +2113,7 @@ check in the same job).
 ## Rules
 
 - **The public API is `src/index.ts` and each shipped dialect's
-  `src/<dialect>/index.ts` and `parser.ts` (PostgreSQL, MySQL, SQLite).** Removing or
+  `src/<dialect>/index.ts` and `parser.ts` (PostgreSQL, MySQL, SQLite, SQL Server).** Removing or
   renaming an export or a dialect method, or changing an AST node's shape, is
   a breaking change for npm consumers and needs a changeset that says so.
   `test/entry.test.ts` pins the exported values and the dialect objects' keys.
@@ -2098,8 +2124,9 @@ check in the same job).
   subpaths in `package.json` `exports` and `typesVersions` (and its two `files`
   negations removed), one `ship` line in `scripts/verify-packages.sh`, two
   aliases in the root `vitest.config.ts` and `test/skills/tsconfig.json`, and
-  its entries in `test/skills/coverage.test.ts`. SQLite's and SQL Server's
-  directories exist before their subpaths, which are added when each ships.
+  its entries in `test/skills/coverage.test.ts`. A dialect's directory may
+  exist before its subpaths, which are added when it ships (SQLite's and SQL
+  Server's were).
 - **New AST fields are optional and left out when absent**, so trees for input
   that doesn't use the construct stay byte-identical (see the README's AST
   conventions).

@@ -1,14 +1,15 @@
-// The SQL Server printer. Unexported until the dialect ships.
+// The SQL Server printer, public only through `sqlserver.stringify`,
+// `stringifyScript` and `format` (index.ts).
 //
 // One printer for every mode: its output reads the same under
 // QUOTED_IDENTIFIER ON and OFF (names bracketed where they need quoting,
-// strings `'…'` or `N'…'`), so `withMode` will pair each grammar instance with
+// strings `'…'` or `N'…'`), so `withMode` pairs each grammar instance with
 // this one. `statements` ends every statement with `;` by default, which is
 // valid at every T-SQL statement end and never merges two statements; a
 // MERGE's own doc ends in its `;` (its required terminator), so `stmt` prints
 // it too and `semicolons: "between"` never drops it.
 
-import type { Doc } from "@parser-kit/core/print";
+import type { Doc, Printable } from "@parser-kit/core/print";
 import { NotPrintableError } from "../../shared/print/errors";
 import { layoutFor } from "../../shared/print/layout";
 import type { Expr, Stmt } from "../grammar";
@@ -34,6 +35,9 @@ export interface SqlserverPrintOptions {
   semicolons?: "always" | "between";
 }
 
+/** What `stringify` takes: statements (one or a list) or an expression, parsed or built by hand (spans optional). */
+export type SqlserverStringifyInput = Printable<Stmt> | readonly Printable<Stmt>[] | Printable<Expr>;
+
 export interface SqlserverPrinter {
   /** An expression or a condition as SQL Server text. */
   expr(e: Expr, options?: SqlserverPrintOptions): string;
@@ -46,7 +50,96 @@ export interface SqlserverPrinter {
    * GO line (`GO` or `GO n`) when it has one.
    */
   script(batches: readonly Batch<Stmt>[], options?: SqlserverPrintOptions): string;
+  /**
+   * Statements (one or a list) as `statements` prints them, or one expression
+   * as `expr` does: `sqlserver.stringify`.
+   */
+  stringify(node: SqlserverStringifyInput, options?: SqlserverPrintOptions): string;
 }
+
+// Every statement kind, so `stringify` tells a statement from an expression.
+// The `satisfies` keeps the list equal to `Stmt["kind"]`, and the check below
+// keeps the statement and expression kinds disjoint.
+const STATEMENT_KINDS: ReadonlySet<string> = new Set(
+  Object.keys({
+    select: true,
+    setOperation: true,
+    parenQuery: true,
+    createView: true,
+    alterView: true,
+    createTable: true,
+    alterTable: true,
+    createIndex: true,
+    drop: true,
+    dropIndex: true,
+    createSchema: true,
+    alterSchema: true,
+    createType: true,
+    createSequence: true,
+    alterSequence: true,
+    createSynonym: true,
+    createDatabase: true,
+    createUser: true,
+    alterUser: true,
+    createRole: true,
+    alterRole: true,
+    createLogin: true,
+    alterLogin: true,
+    grant: true,
+    deny: true,
+    revoke: true,
+    setOnOff: true,
+    setValue: true,
+    setIdentityInsert: true,
+    setIsolation: true,
+    setVariable: true,
+    use: true,
+    if: true,
+    block: true,
+    declare: true,
+    declareTable: true,
+    exec: true,
+    execString: true,
+    print: true,
+    while: true,
+    break: true,
+    continue: true,
+    goto: true,
+    label: true,
+    return: true,
+    waitfor: true,
+    tryCatch: true,
+    throw: true,
+    raiserror: true,
+    beginTransaction: true,
+    commit: true,
+    rollback: true,
+    saveTransaction: true,
+    declareCursor: true,
+    setCursor: true,
+    openCursor: true,
+    closeCursor: true,
+    deallocateCursor: true,
+    fetch: true,
+    executeAsStatement: true,
+    revert: true,
+    setMember: true,
+    createProcedure: true,
+    alterProcedure: true,
+    createFunction: true,
+    alterFunction: true,
+    createTrigger: true,
+    alterTrigger: true,
+    enableTrigger: true,
+    insert: true,
+    update: true,
+    delete: true,
+    merge: true,
+    truncateTable: true,
+  } satisfies Record<Stmt["kind"], true>),
+);
+const disjointKinds: [Extract<Expr["kind"], Stmt["kind"]>] extends [never] ? true : false = true;
+void disjointKinds;
 
 const printStatement = (s: Stmt): Doc => {
   switch (s.kind) {
@@ -176,6 +269,14 @@ const printer: SqlserverPrinter = {
         return [...statements(b.statements, options), ...(b.go !== null ? [goLine(b)] : [])];
       })
       .join("\n"),
+  stringify: (node, options) => {
+    // The printers read no span, so a tree without spans prints as one with them.
+    if (Array.isArray(node)) return statements(node as readonly Stmt[], options).join("\n");
+    const one = node as Stmt | Expr;
+    return STATEMENT_KINDS.has(one.kind)
+      ? statements([one as Stmt], options).join("\n")
+      : layoutFor(options)(print(one as Expr));
+  },
 };
 
 /** A procedure's or trigger's header and `AS`, without its body: `format`'s header unit (not public). */
