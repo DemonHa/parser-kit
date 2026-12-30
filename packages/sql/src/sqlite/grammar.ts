@@ -54,7 +54,7 @@ import {
   scriptScanOf,
   separatorError,
 } from "./lexer";
-import type { DotCommand } from "./script";
+import type { DotCommand, ScriptScan } from "./script";
 import { buildQueries, type Over, type Query, startsQuery } from "./select";
 import { buildSession, SESSION_WORDS, type SessionStmt } from "./session";
 import { buildStatements, type TableStmt } from "./tables";
@@ -392,6 +392,38 @@ const termsOf = (e: Expr): number => (e.kind === "row" ? e.items.length : 1);
 const numberChecks = (ctx: Ctx, tok: Tok, span: Span): void => {
   const message = separatorError(tok.value);
   if (message !== null) pend(ctx, message, span);
+};
+
+/**
+ * The first of a script's breaks (`scanScript`, in offset order) strictly between `start` and `end`, found by a
+ * binary search: a scan from the first break for every statement would be quadratic in a script's size.
+ */
+const breakInside = <B extends { offset: number }>(breaks: readonly B[] | undefined, start: number, end: number) => {
+  if (breaks === undefined) return undefined;
+  let [low, high] = [0, breaks.length];
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (breaks[mid]!.offset > start) high = mid;
+    else low = mid + 1;
+  }
+  const found = breaks[low];
+  return found !== undefined && found.offset < end ? found : undefined;
+};
+
+/**
+ * A scan's statement ends as a set, built once per scan: rebuilding it for every statement that fails would make
+ * recovery quadratic in a script's size.
+ */
+const endSets = new WeakMap<ScriptScan, ReadonlySet<number>>();
+const NO_ENDS: ReadonlySet<number> = new Set();
+const endsOf = (scan: ScriptScan | undefined): ReadonlySet<number> => {
+  if (scan === undefined) return NO_ENDS;
+  let ends = endSets.get(scan);
+  if (ends === undefined) {
+    ends = new Set(scan.ends);
+    endSets.set(scan, ends);
+  }
+  return ends;
 };
 
 const buildGrammar = (): SqliteGrammar => {
@@ -990,7 +1022,7 @@ const buildGrammar = (): SqliteGrammar => {
       }
       if (token === null || token.type === "dotcommand") return;
       if (from === undefined) {
-        ends = new Set(scriptScanOf(token)?.ends);
+        ends = endsOf(scriptScanOf(token));
         from = Math.max(offsetOf(token, error.start) ?? 0, start ?? 0);
       }
       try {
@@ -1055,7 +1087,7 @@ const buildGrammar = (): SqliteGrammar => {
             // trigger (`create \vtrigger …`) and end it at a `;` in its body. The statement is read; the error
             // is reported and reading goes on after it.
             const end = offsetOf(first, stmt.span.end) ?? 0;
-            const inside = scriptScanOf(first)?.breaks.find((at) => at.offset > (start ?? 0) && at.offset < end);
+            const inside = breakInside(scriptScanOf(first)?.breaks, start ?? 0, end);
             if (inside !== undefined) {
               const at = { row: inside.row, col: 0 };
               const error = new ParseError("a statement can't run over a sqlite3 CLI line", at, at);

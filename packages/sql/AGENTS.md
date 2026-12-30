@@ -302,7 +302,15 @@ internals and grammar-authoring gotchas.
     segments (what the client sends as one query, maybe several statements),
     commands and the client's own errors, and a `blanked` copy of the text with
     every command, delimiter, dropped CR and cleared text written as spaces, so
-    a segment is one slice of it at the source's positions.
+    a segment is one slice of it at the source's positions. It is linear in
+    the input: a NUL is searched for once, not from every line to the end; a
+    backslash command's delimiter (or `*/`) only in its own line; the
+    statement's offsets grow in place; and whether the buffer holds only
+    comments is kept as lines come in, each check reading only what was added
+    since, inside a `/*!` comment's body open over many lines too
+    (`script-scaling.test.ts`). One known limit, as the client has it: the
+    delimiter is matched at each character, so a crafted delimiter of D
+    characters that nearly matches the text costs O(n·D).
   - `script.ts` (M8): `createMysqlScript(modes)` gives `parseScript` and
     `diagnoseScript` (items: statements and `clientCommand`s); each segment is
     parsed by `statements` with its positions moved to the script's
@@ -2095,6 +2103,17 @@ internals and grammar-authoring gotchas.
   sources) and `mysql/unterminated.test.ts` (open versioned comments);
   `lexer-progress.test.ts` reads every public lexer as recovery does (record
   the croak, read on) over the same cases (`unterminated-cases.ts`).
+  `script-scaling.test.ts` holds every dialect's `parseScript` and
+  `diagnoseScript` (and, on many failing statements, `diagnose`) to time
+  linear in the input's size (N bytes run 8 times against 8N bytes run once,
+  per byte under 2.5×, re-measured up to three times; one run per size keeps
+  it light beside the timed truncation files), over shapes that each made an
+  old quadratic cost show: MySQL's splitter once rescanned the rest of the
+  input or the statement so far on every line, SQLite's script root the
+  script's line breaks on every statement, and its recovery a set of every
+  statement end on every failing one. A splitter or script root must not search past the line or the
+  statement it is on, or rebuild what it has read, for each line or
+  statement.
   `format.test.ts` holds `postgres.format` to its guarantees (same items back,
   every comment kept, idempotent) over the corpora and `format-cases.ts`.
   `stringify.test.ts` round-trips the corpus, the parity lists, the accepted
