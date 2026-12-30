@@ -444,6 +444,38 @@ export const SCRIPT_ROWS: readonly ScriptRow[] = [
   ...fixtureRows(),
   script("CREATE PROC p AS\n/*\nGO\n*/\nSELECT 1\nGO", [accepted], "modules: a GO inside a comment in a body"),
   script("CREATE PROC p AS\nSELECT 'a\nGO\nb'\nGO", [accepted], "modules: a GO inside a string in a body"),
+  // T9 (S1, S2): a SET QUOTED_IDENTIFIER in a body switches nothing, after a syntax error in the body too,
+  // and through IF or TRY inside it; the same text at the top level switches.
+  script(
+    'CREATE PROC p AS SELECT 1 FROM\nSET QUOTED_IDENTIFIER OFF\nSELECT * FROM "t"\nGO\nSELECT * FROM "t"',
+    [syntax(156), accepted],
+    "modules: a SET after a syntax error in a procedure's body switches nothing",
+  ),
+  script(
+    'CREATE TRIGGER tr ON t AFTER INSERT AS SELECT 1 FROM\nSET QUOTED_IDENTIFIER OFF\nGO\nSELECT * FROM "t"',
+    [syntax(156), accepted],
+    "modules: a SET after a syntax error in a trigger's body switches nothing",
+  ),
+  script(
+    'CREATE FUNCTION f() RETURNS int AS BEGIN SELECT 1 FROM\nSET QUOTED_IDENTIFIER OFF\nRETURN 1 END\nGO\nSELECT * FROM "t"',
+    [syntax(156), accepted],
+    "modules: a SET after a syntax error in a function's body switches nothing",
+  ),
+  script(
+    'SELECT 1 FROM\nSET QUOTED_IDENTIFIER OFF\nSELECT * FROM "t"\nGO\nSELECT * FROM "t"',
+    [syntax(156, 102), syntax(102)],
+    "modules: the same SET after a syntax error at the top level switches",
+  ),
+  script(
+    'CREATE PROC p AS IF 1=0 SET QUOTED_IDENTIFIER OFF\nSELECT * FROM "t"\nGO\nSELECT * FROM "t"',
+    [accepted, accepted],
+    "modules: a SET under IF in a body switches nothing",
+  ),
+  script(
+    'CREATE PROC p AS BEGIN TRY SET QUOTED_IDENTIFIER OFF END TRY BEGIN CATCH END CATCH\nSELECT * FROM "t"\nGO\nSELECT * FROM "t"',
+    [accepted, accepted],
+    "modules: a SET in a TRY in a body switches nothing",
+  ),
 ];
 
 /** The batches sqlcmd sends of a script: the splitter's, but empty ones. */

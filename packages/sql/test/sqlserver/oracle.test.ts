@@ -61,6 +61,7 @@ import { LineTable, splitter } from "../../src/sqlserver/script";
 import type { Query, Select, TableRef, ViewStmt } from "../../src/sqlserver/select";
 import type { ColumnAttribute, CreateIndex, InlineIndex, Option } from "../../src/sqlserver/tables";
 import { condition, expression } from "./arbitraries";
+import { CONTROL_ROWS } from "./control-rows";
 import { dml as generatedDml } from "./dml-arbitraries";
 import { DML_ON_ONLY, DML_PRINTER_CASES, DML_STATEMENTS } from "./dml-corpus";
 import { DML_ROWS } from "./dml-rows";
@@ -70,6 +71,7 @@ import { CANDIDATES } from "./keyword-candidates";
 import { MODULE_ON_ONLY, MODULE_STATEMENTS } from "./module-corpus";
 import { MODULE_ROWS } from "./module-rows";
 import { T8_ROWS } from "./objects-rows";
+import { controlProblems, moduleCreatable } from "./oracle-control";
 import {
   type CondRow,
   type ExprRow,
@@ -1014,7 +1016,8 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
         try {
           let dirty = true;
           for (const row of MODULE_ROWS) {
-            if (row.expect !== "accepted") continue;
+            // T9: a parse-only row (a body naming a principal, a DDL trigger's T9 body) is never created.
+            if (row.expect !== "accepted" || !moduleCreatable(row)) continue;
             for (const mode of modesOf(row)) {
               if (answerOf(row, server, mode)?.status !== "accepted") continue;
               const grammar = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]);
@@ -1172,6 +1175,67 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
       `[oracle] ran ${ran} fixtures and their printed forms in ${((Date.now() - started) / 1000).toFixed(1)} s`,
     );
     expect(ran).toBe(sources.length * 2);
+    expect(failures).toEqual([]);
+  });
+
+  it("runs each control-flow batch and its printed form alike", { timeout: 600_000 }, async () => {
+    // T9 (oracle-control.ts): each `run: true` row the allowlist admits, and its printed form, each on a
+    // fresh session in the seeded query database under the row's mode, give the same events (messages,
+    // errors, result sets and rows, in order) and leave no transaction open.
+    const printer = createSqlserverPrinter();
+    const failures: string[] = [];
+    const counts: string[] = [];
+    const started = Date.now();
+    const names = ["v2022", "v2019"] as const;
+    await Promise.all(
+      urls.map(async (url, i) => {
+        const server = names[i]!;
+        const db = await seedQueryDatabase(url as string);
+        let compared = 0;
+        const traceOf = async (text: string, mode: OracleMode): Promise<string[]> => {
+          const session = await open(db, { byName: false });
+          try {
+            expect(await session.batch(`SET QUOTED_IDENTIFIER ${mode === "DEFAULT" ? "ON" : "OFF"}`)).toEqual([]);
+            const events = await session.trace(text);
+            const open_ = await session.query("SELECT @@TRANCOUNT");
+            if (open_.rows[0]?.[0] !== 0) events.push(`open transactions ${String(open_.rows[0]?.[0])}`);
+            return events;
+          } finally {
+            session.close();
+          }
+        };
+        try {
+          for (const row of CONTROL_ROWS) {
+            if (row.run !== true || row.expect !== "accepted") continue;
+            for (const mode of modesOf(row)) {
+              if (answerOf(row, server, mode)?.status !== "accepted") continue;
+              const grammar = createSqlserverGrammar(mode === "DEFAULT" ? [] : [mode]);
+              const tree = grammar.statements.parse(row.stmt);
+              const printed = printer.statements(tree);
+              const label = `${server} ${mode} "${row.note}"`;
+              const problems = [...controlProblems(tree), ...controlProblems(grammar.statements.parse(printed))];
+              if (problems.length > 0) {
+                failures.push(`${label}: the allowlist refuses it: ${problems.join("; ")}`);
+                continue;
+              }
+              const before = await traceOf(row.stmt, mode);
+              const after = await traceOf(printed, mode);
+              compared++;
+              if (JSON.stringify(before) !== JSON.stringify(after)) {
+                failures.push(
+                  `${label}: ${row.stmt}\n  → ${JSON.stringify(before)}\n  printed ${printed}\n  → ${JSON.stringify(after)}`,
+                );
+              }
+            }
+          }
+        } finally {
+          await dropQueryDatabase(url as string);
+        }
+        counts.push(`${server}: ${compared} rows`);
+        if (compared < 40) failures.push(`${server}: only ${compared} control-flow rows ran`);
+      }),
+    );
+    console.log(`[oracle] control flow: ${counts.join("; ")} in ${((Date.now() - started) / 1000).toFixed(1)} s`);
     expect(failures).toEqual([]);
   });
 

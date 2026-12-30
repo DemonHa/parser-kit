@@ -113,7 +113,7 @@ const printStatement = (s: Stmt): Doc => {
     case "closeCursor":
     case "deallocateCursor":
     case "fetch":
-    case "executeAs":
+    case "executeAsStatement":
     case "revert":
     case "setMember":
       return printProceduralStatement(s, printStatement);

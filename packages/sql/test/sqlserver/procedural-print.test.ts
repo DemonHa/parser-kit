@@ -47,7 +47,7 @@ const KINDS: Record<ProceduralKind, true> = {
   closeCursor: true,
   deallocateCursor: true,
   fetch: true,
-  executeAs: true,
+  executeAsStatement: true,
   revert: true,
   setMember: true,
 };

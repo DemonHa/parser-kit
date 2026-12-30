@@ -306,7 +306,7 @@ export const printProceduralStatement = (s: ProceduralStmt, stmt: (s: Stmt) => D
       if (s.into.length === 0) return head;
       return group([...head, indent([line, "INTO ", s.into.join(", ")])]);
     }
-    case "executeAs":
+    case "executeAsStatement":
       return [
         s.exec ? "EXEC AS " : "EXECUTE AS ",
         s.as === "caller" ? "CALLER" : [s.as.principal.toUpperCase(), " = ", print(s.as.name)],

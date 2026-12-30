@@ -256,7 +256,7 @@ export interface Fetch {
 
 /** `EXEC[UTE] AS CALLER | LOGIN = 'name' | USER = 'name' [WITH NO REVERT | COOKIE INTO @v]` (T9). */
 export interface ExecuteAs {
-  kind: "executeAs";
+  kind: "executeAsStatement";
   /** EXEC was written (EXECUTE otherwise). */
   exec?: true;
   as: "caller" | { principal: "login" | "user"; name: Expr };
@@ -1423,7 +1423,7 @@ export const proceduralRules = ({
       }
     }
     return {
-      kind: "executeAs",
+      kind: "executeAsStatement",
       ...(verb === "exec" && { exec: true as const }),
       as,
       ...(noRevert && { noRevert: true as const }),

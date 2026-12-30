@@ -260,14 +260,14 @@ describe("EXECUTE AS and REVERT", () => {
   it("read CALLER, LOGIN or USER, and NO REVERT or COOKIE INTO", () => {
     // oracle: execute as: LOGIN with NO REVERT
     expect(tree("EXECUTE AS LOGIN = 't8_l1' WITH NO REVERT")).toEqual({
-      kind: "executeAs",
+      kind: "executeAsStatement",
       as: { principal: "login", name: { kind: "string", value: "t8_l1" } },
       noRevert: true,
     });
     // oracle: execute as: EXEC AS USER
-    expect(tree("EXEC AS USER = 't8_u1'")).toMatchObject({ kind: "executeAs", exec: true });
+    expect(tree("EXEC AS USER = 't8_u1'")).toMatchObject({ kind: "executeAsStatement", exec: true });
     // oracle: execute as: CALLER
-    expect(tree("EXECUTE AS CALLER")).toEqual({ kind: "executeAs", as: "caller" });
+    expect(tree("EXECUTE AS CALLER")).toEqual({ kind: "executeAsStatement", as: "caller" });
     // oracle: execute as: WITH COOKIE INTO
     expect(list("DECLARE @c varbinary(8000); EXECUTE AS USER = 't8_u1' WITH COOKIE INTO @c")[1]).toMatchObject({
       cookie: "@c",

@@ -103,6 +103,8 @@ describe("GOTO and labels", () => {
     ]);
     // oracle: label: then THROW
     expect(list("lbl: THROW 50000, 'x', 1").map((s) => s.kind)).toEqual(["label", "throw"]);
+    // oracle: label: then ENABLE TRIGGER
+    expect(list("lbl: ENABLE TRIGGER tr ON t").map((s) => s.kind)).toEqual(["label", "enableTrigger"]);
   });
 
   it("keep a label's span to its colon", () => {

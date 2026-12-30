@@ -30,6 +30,13 @@ export interface Session {
    * repeated columns don't overwrite each other).
    */
   query(sql: string): Promise<{ rows: unknown[][]; errors: number[] }>;
+  /**
+   * What a batch did, in order (T9's control-flow run check): each event a
+   * line, `info <number> <state>: <text>` for PRINT and RAISERROR below 11,
+   * `error <number> <state> <severity>: <text>` for an error, `rows <n>` when a
+   * result set starts and `row <values>` for each row.
+   */
+  trace(sql: string): Promise<string[]>;
   close(): void;
 }
 
@@ -55,7 +62,14 @@ export const open = async (url: string, { byName = true }: { byName?: boolean } 
   });
   await new Promise<void>((done, fail) => connection.connect((error) => (error ? fail(error) : done())));
   let errors: number[] = [];
-  connection.on("errorMessage", (message) => errors.push(message.number));
+  let events: string[] | null = null;
+  connection.on("errorMessage", (message) => {
+    errors.push(message.number);
+    events?.push(`error ${message.number} ${message.state} ${message.class}: ${message.message}`);
+  });
+  connection.on("infoMessage", (message) => {
+    events?.push(`info ${message.number} ${message.state}: ${message.message}`);
+  });
   const run = (sql: string) =>
     new Promise<unknown[]>((done, fail) => {
       errors = [];
@@ -85,6 +99,28 @@ export const open = async (url: string, { byName = true }: { byName?: boolean } 
     async query(sql) {
       const rows = (await run(sql)) as { value: unknown }[][];
       return { rows: rows.map((columns) => columns.map((column) => column.value)), errors: [...errors] };
+    },
+    async trace(sql) {
+      events = [];
+      const out = events;
+      await new Promise<void>((done, fail) => {
+        const request = new Request(sql, (error) => {
+          // An error the server reported is an event; one with none (a timeout, a lost connection) fails.
+          if (error !== undefined && error !== null && !out.some((e) => e.startsWith("error"))) fail(error);
+          else done();
+        });
+        request.on("columnMetadata", (columns) =>
+          out.push(`rows ${Array.isArray(columns) ? columns.length : Object.keys(columns).length}`),
+        );
+        request.on("row", (columns) =>
+          out.push(
+            `row ${JSON.stringify((columns as { value: unknown }[]).map((c) => (c.value instanceof Date ? c.value.toISOString() : c.value)))}`,
+          ),
+        );
+        connection.execSqlBatch(request);
+      });
+      events = null;
+      return out;
     },
     close: () => connection.close(),
   };

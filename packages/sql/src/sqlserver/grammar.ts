@@ -2067,8 +2067,9 @@ const buildGrammar = (modes: readonly SqlserverMode[]): SqlserverGrammar => {
       return value;
     }
     if (eatPunc(ctx, ";")) state.semicolon = true;
-    // THROW stands right after a label, as after a `;` (both servers).
-    else if (value.kind === "label" && isWord(ctx.peek(), "throw")) state.semicolon = true;
+    // Any statement stands right after a label, as after a `;`: THROW and ENABLE / DISABLE TRIGGER too
+    // (both servers); what can't start one fails in statementAt.
+    else if (value.kind === "label") state.semicolon = true;
     else if (!ctx.eof() && !startsStatement(ctx) && !endsHere(ctx, state)) expected(ctx, '";" or the next statement');
     return value;
   };

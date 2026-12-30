@@ -256,10 +256,13 @@ export const MODULE_ROWS: readonly StmtRow[] = [
   no("CREATE FUNCTION f() RETURNS @t TABLE (c AS 1) AS BEGIN RETURN END", "table type: only a computed column", {
     errors: [102],
   }),
-  ok("CREATE FUNCTION f() RETURNS @t TABLE (a int, c AS a PERSISTED) AS BEGIN RETURN END", "table type: PERSISTED"),
+  ok("CREATE FUNCTION f() RETURNS @t TABLE (a int, c AS a PERSISTED) AS BEGIN RETURN END", "table type: PERSISTED", {
+    snapshot: "4936: a table-valued function's computed column can't be persisted (non-deterministic) at creation",
+  }),
   ok(
     "CREATE FUNCTION f() RETURNS @t TABLE (a int, c AS 1 PERSISTED NOT NULL) AS BEGIN RETURN END",
     "table type: PERSISTED NOT NULL over a constant",
+    { snapshot: "4936: a table-valued function's computed column can't be persisted (non-deterministic) at creation" },
   ),
   no("CREATE FUNCTION f() RETURNS @t TABLE (a int,) AS BEGIN RETURN END", "table type: a trailing comma", {
     errors: [102],
@@ -527,6 +530,7 @@ export const MODULE_ROWS: readonly StmtRow[] = [
   ok(
     "CREATE FUNCTION f() RETURNS int AS BEGIN BEGIN TRY RETURN 1 END TRY BEGIN CATCH RETURN 2 END CATCH RETURN 1 END",
     "body: TRY in a scalar function",
+    { snapshot: "443: TRY…CATCH is a side-effecting operator in a function, at creation" },
   ),
   ok(
     "CREATE FUNCTION f() RETURNS @t TABLE (a int) AS BEGIN INSERT @t VALUES (1) RETURN END",
@@ -535,6 +539,7 @@ export const MODULE_ROWS: readonly StmtRow[] = [
   ok(
     "CREATE FUNCTION f() RETURNS int AS BEGIN DECLARE @x int = 1 END",
     "body: DECLARE in a scalar function with no RETURN",
+    { snapshot: "455: a function's last statement must be a RETURN, at creation" },
   ),
   ok(
     "CREATE FUNCTION f() RETURNS TABLE AS RETURN WITH c AS (SELECT 1 a) SELECT a FROM c",
@@ -590,7 +595,9 @@ export const MODULE_ROWS: readonly StmtRow[] = [
   ),
   // --- T9: UPDATE(column), a trigger's condition ---
   ok("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(a) PRINT 1", "updated: in a trigger"),
-  ok("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE([a b]) PRINT 1", "updated: a quoted column"),
+  ok("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE([a b]) PRINT 1", "updated: a quoted column", {
+    snapshot: "207: UPDATE([a b]) names no column of t, at creation",
+  }),
   ok("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(a) AND NOT UPDATE(b) PRINT 1", "updated: AND NOT"),
   ok("CREATE TRIGGER tr ON t AFTER UPDATE AS SELECT 1 WHERE UPDATE(a)", "updated: in WHERE"),
   ok("CREATE TRIGGER tr ON t AFTER UPDATE AS SELECT CASE WHEN UPDATE(a) THEN 1 END", "updated: in CASE"),
@@ -606,4 +613,61 @@ export const MODULE_ROWS: readonly StmtRow[] = [
   no("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE('a') PRINT 1", "updated: a string", { errors: [102] }),
   check("CREATE PROC p AS IF UPDATE(a) PRINT 1", "updated: in a procedure (140)"),
   ok("CREATE TRIGGER tr ON t AFTER UPDATE AS IF COLUMNS_UPDATED() & 1 = 1 PRINT 1", "updated: COLUMNS_UPDATED"),
+  // --- T9: each body statement kind, created on both servers from its printed form (or parse-only, with the reason) ---
+  ok(
+    "CREATE PROC p @n int AS WHILE @n > 0 BEGIN SET @n -= 1; IF @n = 2 CONTINUE; IF @n = 1 BREAK; END",
+    "body: WHILE, BREAK and CONTINUE in a procedure",
+  ),
+  ok(
+    "CREATE PROC p AS DECLARE @n int = 0; again: SET @n += 1 IF @n < 3 GOTO again RETURN @n",
+    "body: GOTO and a label in a procedure",
+  ),
+  ok("CREATE PROC p AS WAITFOR DELAY '00:00:01'", "body: WAITFOR in a procedure"),
+  ok(
+    "CREATE PROC p AS DECLARE @a int; DECLARE c CURSOR LOCAL FOR SELECT a FROM t; OPEN c; FETCH NEXT FROM c INTO @a; WHILE @@FETCH_STATUS = 0 FETCH NEXT FROM c INTO @a; CLOSE c; DEALLOCATE c",
+    "body: a cursor loop in a procedure",
+  ),
+  ok(
+    "CREATE PROC p @c CURSOR VARYING OUTPUT AS SET @c = CURSOR LOCAL STATIC FOR SELECT a FROM t; OPEN @c",
+    "body: a cursor variable OUTPUT parameter",
+  ),
+  ok("CREATE PROC p AS EXEC q WITH RESULT SETS ((a int NOT NULL))", "body: EXEC WITH RESULT SETS in a procedure"),
+  ok("CREATE PROC p AS EXEC ('SELECT 1') AT srv", "body: EXEC AT in a procedure"),
+  ok(
+    "CREATE PROC p AS EXECUTE AS USER = 't8_u1'; SELECT USER_NAME(); REVERT",
+    "body: EXECUTE AS and REVERT in a procedure",
+    { parseOnly: "EXECUTE AS names a principal; the module check's database has no scratch principals" },
+  ),
+  ok("CREATE PROC p AS EXEC ('SELECT 1') AS USER = 't8_u1'", "body: EXEC AS USER in a procedure", {
+    parseOnly: "EXECUTE AS names a principal; the module check's database has no scratch principals",
+  }),
+  ok("CREATE PROC p @x xml AS SET @x.modify('delete /a')", "body: SET on a member in a procedure"),
+  ok(
+    "CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(a) BEGIN ROLLBACK TRAN; THROW 50000, 'a is fixed', 1; END",
+    "body: transactions in a DML trigger",
+  ),
+  ok(
+    "CREATE TRIGGER tr ON t AFTER INSERT AS BEGIN TRY RAISERROR ('inserted', 10, 1) END TRY BEGIN CATCH THROW END CATCH",
+    "body: RAISERROR and a TRY in a DML trigger",
+  ),
+  ok("CREATE TRIGGER tr ON DATABASE FOR CREATE_TABLE AS ROLLBACK", "body: ROLLBACK in a database trigger", {
+    parseOnly: "a database trigger's body runs when the module check drops objects between rows (resetScratch)",
+  }),
+  ok(
+    "CREATE TRIGGER tr ON DATABASE FOR DROP_TABLE AS THROW 50000, 'no drops', 1",
+    "body: THROW in a database trigger",
+    { parseOnly: "a database trigger's body runs when the module check drops objects between rows (resetScratch)" },
+  ),
+  ok(
+    "CREATE FUNCTION f() RETURNS int AS BEGIN DECLARE @a int, @s int = 0; DECLARE c CURSOR LOCAL FOR SELECT a FROM t; OPEN c; FETCH NEXT FROM c INTO @a; WHILE @@FETCH_STATUS = 0 BEGIN SET @s += @a; FETCH NEXT FROM c INTO @a; END; CLOSE c; DEALLOCATE c; RETURN @s; END",
+    "body: a cursor in a scalar function",
+  ),
+  ok(
+    "CREATE FUNCTION f(@n int) RETURNS int AS BEGIN again: SET @n -= 1 IF @n > 0 GOTO again RETURN @n END",
+    "body: a label and GOTO in a function",
+  ),
+  ok(
+    "CREATE FUNCTION f(@n int) RETURNS @r TABLE (i int) AS BEGIN WHILE @n > 0 BEGIN INSERT @r VALUES (@n); SET @n -= 1; END RETURN END",
+    "body: a WHILE filling a table-variable function",
+  ),
 ];

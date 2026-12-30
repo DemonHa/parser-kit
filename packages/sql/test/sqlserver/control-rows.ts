@@ -248,6 +248,8 @@ export const CONTROL_ROWS: readonly StmtRow[] = [
     "transactions: inside TRY",
   ),
   check("IF UPDATE(a) PRINT 1", "updated: outside a trigger (140)"),
+  ok("lbl: ENABLE TRIGGER tr ON t", "label: then ENABLE TRIGGER"),
+  ok("lbl:\nDISABLE TRIGGER tr ON t", "label: then DISABLE TRIGGER on the next line"),
   // --- cursors, EXEC's forms, EXECUTE AS, REVERT and SET on a member ---
   ok("DECLARE c CURSOR FOR SELECT 1", "cursor: the plain form"),
   ok("DECLARE c CURSOR LOCAL FAST_FORWARD READ_ONLY FOR SELECT name FROM sys.objects", "cursor: options"),
@@ -476,4 +478,173 @@ export const CONTROL_ROWS: readonly StmtRow[] = [
   ok("DECLARE @x xml; SET @x.m()", "set member: no arguments"),
   ok("DECLARE @x xml; SET @x.[modify]('delete /a')", "set member: a bracketed member"),
   ok("DECLARE @g geometry; SET @g = @g.STBuffer(1)", "set member: a value is a method"),
+  // --- the control-flow run check's rows (`run: true`: oracle-control.ts's allowlist admits them) ---
+  ok(
+    "DECLARE @i int = 0; WHILE @i < 6 BEGIN SET @i += 1; IF @i = 2 CONTINUE; IF @i = 5 BREAK; PRINT @i; END",
+    "run: WHILE with BREAK and CONTINUE",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @i int = 0, @j int; WHILE @i < 3 BEGIN SET @i += 1; SET @j = 0; WHILE @j < 2 BEGIN SET @j += 1; PRINT @i * 10 + @j; END END",
+    "run: nested WHILE",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @a int = 1, @b int = 0; IF @a = 1 IF @b = 1 PRINT 'inner' ELSE PRINT 'inner else'",
+    "run: ELSE binds the nearer IF",
+    { run: true },
+  ),
+  ok("DECLARE @x int = 2; IF @x = 1 PRINT 'one' ELSE IF @x = 2 PRINT 'two' ELSE PRINT 'other'", "run: ELSE IF chain", {
+    run: true,
+  }),
+  ok(
+    "DECLARE @x int = 3; IF @x > 2 BEGIN PRINT 'big'; SET @x = 0; END ELSE BEGIN PRINT 'small'; END PRINT @x",
+    "run: IF with blocks",
+    { run: true },
+  ),
+  ok("GOTO skip; PRINT 'never'; skip: PRINT 'after'", "run: GOTO forward", { run: true }),
+  ok("DECLARE @n int = 0; again: SET @n += 1 IF @n < 3 GOTO again PRINT @n", "run: GOTO backward loop", { run: true }),
+  ok(
+    "BEGIN TRY lbl: THROW 50001, 'from a label', 3 END TRY BEGIN CATCH PRINT ERROR_NUMBER(); PRINT ERROR_STATE() END CATCH",
+    "run: a label then THROW in TRY",
+    { run: true },
+  ),
+  ok("PRINT 'before'; RETURN; PRINT 'after'", "run: RETURN ends the batch", { run: true }),
+  ok("DECLARE @x int = 1; IF @x = 1 RETURN PRINT 'not reached'", "run: RETURN in IF", { run: true }),
+  ok("RETURN\nSELECT 1", "run: RETURN then a SELECT on the next line", { run: true }),
+  ok(
+    "BEGIN TRY SELECT 1/0 END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS n, ERROR_SEVERITY() AS s, ERROR_MESSAGE() AS m END CATCH",
+    "run: TRY CATCH a division by zero",
+    { run: true },
+  ),
+  ok(
+    "BEGIN TRY THROW 50002, N'thrown', 7 END TRY BEGIN CATCH SELECT ERROR_NUMBER(), ERROR_MESSAGE(), ERROR_STATE() END CATCH",
+    "run: THROW with arguments",
+    { run: true },
+  ),
+  ok(
+    "BEGIN TRY BEGIN TRY THROW 50003, 'inner', 1 END TRY BEGIN CATCH PRINT 'caught'; THROW; END CATCH END TRY BEGIN CATCH PRINT ERROR_MESSAGE() END CATCH",
+    "run: THROW rethrows",
+    { run: true },
+  ),
+  ok("BEGIN TRY SELECT 1/0 END TRY BEGIN CATCH END CATCH PRINT 'on'", "run: an empty CATCH", { run: true }),
+  ok(
+    "BEGIN TRY BEGIN TRY SELECT 1/0 END TRY BEGIN CATCH PRINT 'inner' END CATCH; SELECT CAST('x' AS int) END TRY BEGIN CATCH PRINT 'outer' END CATCH",
+    "run: nested TRY",
+    { run: true },
+  ),
+  ok("RAISERROR ('info %d %s', 10, 1, 42, 'x')", "run: RAISERROR informational", { run: true }),
+  ok(
+    "BEGIN TRY RAISERROR ('err', 16, 2) END TRY BEGIN CATCH SELECT ERROR_NUMBER(), ERROR_SEVERITY(), ERROR_STATE() END CATCH",
+    "run: RAISERROR caught",
+    { run: true },
+  ),
+  ok("RAISERROR ('now', 0, 1) WITH NOWAIT", "run: RAISERROR with NOWAIT", { run: true }),
+  ok("RAISERROR ('set', 1, 1) WITH SETERROR; SELECT @@ERROR", "run: RAISERROR with SETERROR", { run: true }),
+  ok("DECLARE @s varchar(20) = 'a'; SET @s += 'b'; PRINT @s + 'c'", "run: PRINT a concatenation", { run: true }),
+  ok(
+    "DECLARE @t TABLE (a int, b int); INSERT @t SELECT a, b FROM t WHERE a < 3; UPDATE @t SET b = a * 2; DELETE @t WHERE a = 1; SELECT a, b FROM @t ORDER BY a",
+    "run: a table variable",
+    { run: true },
+  ),
+  ok("CREATE TABLE #x (a int); INSERT #x SELECT a FROM u; SELECT COUNT(*) FROM #x", "run: a temp table", { run: true }),
+  ok(
+    "SELECT a, s INTO #y FROM t WHERE s IS NOT NULL; SELECT * FROM #y ORDER BY a, s",
+    "run: SELECT INTO a temp table",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @a int, @s varchar(10); DECLARE c CURSOR LOCAL FAST_FORWARD FOR SELECT a, s FROM t ORDER BY a, s; OPEN c; FETCH NEXT FROM c INTO @a, @s; WHILE @@FETCH_STATUS = 0 BEGIN PRINT CONCAT(@a, ':', @s); FETCH NEXT FROM c INTO @a, @s; END; CLOSE c; DEALLOCATE c",
+    "run: a LOCAL cursor loop",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @a int; DECLARE c CURSOR LOCAL SCROLL STATIC FOR SELECT a FROM u ORDER BY a; OPEN c; FETCH LAST FROM c INTO @a; PRINT @a; FETCH ABSOLUTE 2 FROM c INTO @a; PRINT @a; FETCH RELATIVE -1 FROM c INTO @a; PRINT @a; FETCH PRIOR FROM c INTO @a; PRINT @a; CLOSE c; DEALLOCATE c",
+    "run: a scroll cursor",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @c CURSOR, @a int; SET @c = CURSOR LOCAL FOR SELECT a FROM u ORDER BY a; OPEN @c; FETCH NEXT FROM @c INTO @a; PRINT @a; CLOSE @c; DEALLOCATE @c",
+    "run: a cursor variable",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @a int, @b int; DECLARE c CURSOR LOCAL FOR SELECT a, b FROM u ORDER BY a; OPEN c; FETCH c INTO @a, @b; FETCH FROM c INTO @a, @b; PRINT @a; CLOSE c; DEALLOCATE c",
+    "run: FETCH without INTO",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @a int; DECLARE c CURSOR LOCAL FOR SELECT a FROM t FOR UPDATE OF a; OPEN c; FETCH NEXT FROM c INTO @a; PRINT @a; CLOSE c; DEALLOCATE c",
+    "run: a cursor FOR UPDATE",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @a int; DECLARE c CURSOR LOCAL FOR SELECT a FROM t FOR READ ONLY; OPEN c; FETCH NEXT FROM c INTO @a; PRINT @a; CLOSE c; DEALLOCATE c",
+    "run: a cursor FOR READ ONLY",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @a int; DECLARE c CURSOR LOCAL FOR SELECT a FROM u WHERE a > 100; OPEN c; FETCH NEXT FROM c INTO @a; SELECT @@FETCH_STATUS; CLOSE c; DEALLOCATE c",
+    "run: @@FETCH_STATUS after the end",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @t TABLE (a int); INSERT @t VALUES (1), (2), (3); DECLARE @a int; WHILE EXISTS (SELECT * FROM @t) BEGIN SELECT TOP (1) @a = a FROM @t ORDER BY a; PRINT @a; DELETE @t WHERE a = @a; END",
+    "run: WHILE over a table variable",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @i int = 0; WHILE @i < 2 BEGIN SET @i += 1; GOTO done; PRINT 'skipped'; done: END PRINT @i",
+    "run: a label before END",
+    { run: true },
+  ),
+  ok("IF EXISTS (SELECT * FROM t WHERE a = 7) PRINT 'seven' ELSE PRINT 'no seven'", "run: IF EXISTS on the fixture", {
+    run: true,
+  }),
+  ok(
+    "DECLARE @i int = 0; WHILE @i < 4 BEGIN PRINT CASE WHEN @i % 2 = 0 THEN 'even' ELSE 'odd' END; SET @i += 1; END",
+    "run: CASE inside WHILE",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @v int; BEGIN TRY SET @v = CAST('12' AS int); SET @v = CAST('x' AS int); END TRY BEGIN CATCH PRINT CONCAT('caught ', ERROR_NUMBER()); END CATCH PRINT @v",
+    "run: TRY around a conversion",
+    { run: true },
+  ),
+  ok("PRINT 'first'; THROW 50004, 'second', 1", "run: THROW after a semicolon", { run: true }),
+  ok("PRINT 'a' RAISERROR ('b', 10, 1) PRINT 'c'", "run: RAISERROR after PRINT", { run: true }),
+  ok(
+    "SET NOCOUNT ON; SET XACT_ABORT ON; DECLARE @t TABLE (a int); INSERT @t VALUES (1); SELECT @@ROWCOUNT",
+    "run: XACT_ABORT and NOCOUNT",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @i int = 0, @j int; WHILE @i < 2 BEGIN SET @i += 1; SET @j = 0; WHILE 1 = 1 BEGIN SET @j += 1; IF @j > 2 BREAK; END PRINT @j; END",
+    "run: BREAK out of an inner WHILE",
+    { run: true },
+  ),
+  ok(
+    "DECLARE @i int = 0, @s int = 0; WHILE @i < 5 BEGIN SET @i += 1; IF @i % 2 = 1 CONTINUE; SET @s += @i; END PRINT @s",
+    "run: CONTINUE skips the rest",
+    { run: true },
+  ),
+  ok(
+    "BEGIN TRY GOTO out; PRINT 'no' END TRY BEGIN CATCH PRINT 'no' END CATCH out: PRINT 'out'",
+    "run: GOTO out of a TRY",
+    { run: true },
+  ),
+  ok("BEGIN BEGIN PRINT 1; BEGIN PRINT 2 END END PRINT 3 END", "run: a nested block", { run: true }),
+  ok("DECLARE @i int = 0; WHILE 1 = 1 BEGIN SET @i += 1; IF @i = 3 RETURN; PRINT @i; END", "run: RETURN inside WHILE", {
+    run: true,
+  }),
+  ok(
+    "DECLARE @a int, @b int; DECLARE c CURSOR LOCAL FORWARD_ONLY READ_ONLY FOR SELECT t.a, u.b FROM t JOIN u ON u.a = t.a ORDER BY t.a, u.b; OPEN c; FETCH NEXT FROM c INTO @a, @b; WHILE @@FETCH_STATUS = 0 BEGIN PRINT CONCAT(@a, '/', @b); FETCH NEXT FROM c INTO @a, @b; END CLOSE c; DEALLOCATE c",
+    "run: a cursor over a join",
+    { run: true },
+  ),
+  ok(
+    "BEGIN TRY BEGIN TRY THROW 50005, 'deep', 1 END TRY BEGIN CATCH THROW 50006, 'rethrown', 2 END CATCH END TRY BEGIN CATCH SELECT ERROR_NUMBER(), ERROR_MESSAGE() END CATCH",
+    "run: ERROR_MESSAGE of a THROW in a nested CATCH",
+    { run: true },
+  ),
 ];

@@ -174718,6 +174718,224 @@
     }
   },
   {
+    "kind": "script",
+    "sql": "CREATE PROC p AS SELECT 1 FROM\nSET QUOTED_IDENTIFIER OFF\nSELECT * FROM \"t\"\nGO\nSELECT * FROM \"t\"",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE TRIGGER tr ON t AFTER INSERT AS SELECT 1 FROM\nSET QUOTED_IDENTIFIER OFF\nGO\nSELECT * FROM \"t\"",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE FUNCTION f() RETURNS int AS BEGIN SELECT 1 FROM\nSET QUOTED_IDENTIFIER OFF\nRETURN 1 END\nGO\nSELECT * FROM \"t\"",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156
+            ]
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "SELECT 1 FROM\nSET QUOTED_IDENTIFIER OFF\nSELECT * FROM \"t\"\nGO\nSELECT * FROM \"t\"",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156,
+              102
+            ]
+          },
+          {
+            "status": "rejected",
+            "errors": [
+              102
+            ]
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "rejected",
+            "errors": [
+              156,
+              102
+            ]
+          },
+          {
+            "status": "rejected",
+            "errors": [
+              102
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE PROC p AS IF 1=0 SET QUOTED_IDENTIFIER OFF\nSELECT * FROM \"t\"\nGO\nSELECT * FROM \"t\"",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "script",
+    "sql": "CREATE PROC p AS BEGIN TRY SET QUOTED_IDENTIFIER OFF END TRY BEGIN CATCH END CATCH\nSELECT * FROM \"t\"\nGO\nSELECT * FROM \"t\"",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {},
+    "v2019": {},
+    "scripts": {
+      "v2022": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      },
+      "v2019": {
+        "batches": [
+          {
+            "status": "accepted"
+          },
+          {
+            "status": "accepted"
+          }
+        ]
+      }
+    }
+  },
+  {
     "kind": "stmt",
     "sql": "CREATE PROCEDURE p AS SELECT 1",
     "modes": [
@@ -179967,6 +180185,295 @@
   {
     "kind": "stmt",
     "sql": "CREATE TRIGGER tr ON t AFTER UPDATE AS IF COLUMNS_UPDATED() & 1 = 1 PRINT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @n int AS WHILE @n > 0 BEGIN SET @n -= 1; IF @n = 2 CONTINUE; IF @n = 1 BREAK; END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p AS DECLARE @n int = 0; again: SET @n += 1 IF @n < 3 GOTO again RETURN @n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p AS WAITFOR DELAY '00:00:01'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p AS DECLARE @a int; DECLARE c CURSOR LOCAL FOR SELECT a FROM t; OPEN c; FETCH NEXT FROM c INTO @a; WHILE @@FETCH_STATUS = 0 FETCH NEXT FROM c INTO @a; CLOSE c; DEALLOCATE c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @c CURSOR VARYING OUTPUT AS SET @c = CURSOR LOCAL STATIC FOR SELECT a FROM t; OPEN @c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p AS EXEC q WITH RESULT SETS ((a int NOT NULL))",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p AS EXEC ('SELECT 1') AT srv",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p AS EXECUTE AS USER = 't8_u1'; SELECT USER_NAME(); REVERT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p AS EXEC ('SELECT 1') AS USER = 't8_u1'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE PROC p @x xml AS SET @x.modify('delete /a')",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(a) BEGIN ROLLBACK TRAN; THROW 50000, 'a is fixed', 1; END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER INSERT AS BEGIN TRY RAISERROR ('inserted', 10, 1) END TRY BEGIN CATCH THROW END CATCH",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON DATABASE FOR CREATE_TABLE AS ROLLBACK",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON DATABASE FOR DROP_TABLE AS THROW 50000, 'no drops', 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f() RETURNS int AS BEGIN DECLARE @a int, @s int = 0; DECLARE c CURSOR LOCAL FOR SELECT a FROM t; OPEN c; FETCH NEXT FROM c INTO @a; WHILE @@FETCH_STATUS = 0 BEGIN SET @s += @a; FETCH NEXT FROM c INTO @a; END; CLOSE c; DEALLOCATE c; RETURN @s; END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@n int) RETURNS int AS BEGIN again: SET @n -= 1 IF @n > 0 GOTO again RETURN @n END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE FUNCTION f(@n int) RETURNS @r TABLE (i int) AS BEGIN WHILE @n > 0 BEGIN INSERT @r VALUES (@n); SET @n -= 1; END RETURN END",
     "modes": [
       "DEFAULT"
     ],
@@ -187853,6 +188360,40 @@
   },
   {
     "kind": "stmt",
+    "sql": "lbl: ENABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "lbl:\nDISABLE TRIGGER tr ON t",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "DECLARE c CURSOR FOR SELECT 1",
     "modes": [
       "DEFAULT"
@@ -191381,6 +191922,788 @@
   {
     "kind": "stmt",
     "sql": "DECLARE @g geometry; SET @g = @g.STBuffer(1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @i int = 0; WHILE @i < 6 BEGIN SET @i += 1; IF @i = 2 CONTINUE; IF @i = 5 BREAK; PRINT @i; END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @i int = 0, @j int; WHILE @i < 3 BEGIN SET @i += 1; SET @j = 0; WHILE @j < 2 BEGIN SET @j += 1; PRINT @i * 10 + @j; END END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int = 1, @b int = 0; IF @a = 1 IF @b = 1 PRINT 'inner' ELSE PRINT 'inner else'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @x int = 2; IF @x = 1 PRINT 'one' ELSE IF @x = 2 PRINT 'two' ELSE PRINT 'other'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @x int = 3; IF @x > 2 BEGIN PRINT 'big'; SET @x = 0; END ELSE BEGIN PRINT 'small'; END PRINT @x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "GOTO skip; PRINT 'never'; skip: PRINT 'after'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @n int = 0; again: SET @n += 1 IF @n < 3 GOTO again PRINT @n",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN TRY lbl: THROW 50001, 'from a label', 3 END TRY BEGIN CATCH PRINT ERROR_NUMBER(); PRINT ERROR_STATE() END CATCH",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT 'before'; RETURN; PRINT 'after'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @x int = 1; IF @x = 1 RETURN PRINT 'not reached'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "RETURN\nSELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN TRY SELECT 1/0 END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS n, ERROR_SEVERITY() AS s, ERROR_MESSAGE() AS m END CATCH",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN TRY THROW 50002, N'thrown', 7 END TRY BEGIN CATCH SELECT ERROR_NUMBER(), ERROR_MESSAGE(), ERROR_STATE() END CATCH",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN TRY BEGIN TRY THROW 50003, 'inner', 1 END TRY BEGIN CATCH PRINT 'caught'; THROW; END CATCH END TRY BEGIN CATCH PRINT ERROR_MESSAGE() END CATCH",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN TRY SELECT 1/0 END TRY BEGIN CATCH END CATCH PRINT 'on'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN TRY BEGIN TRY SELECT 1/0 END TRY BEGIN CATCH PRINT 'inner' END CATCH; SELECT CAST('x' AS int) END TRY BEGIN CATCH PRINT 'outer' END CATCH",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "RAISERROR ('info %d %s', 10, 1, 42, 'x')",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN TRY RAISERROR ('err', 16, 2) END TRY BEGIN CATCH SELECT ERROR_NUMBER(), ERROR_SEVERITY(), ERROR_STATE() END CATCH",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "RAISERROR ('now', 0, 1) WITH NOWAIT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "RAISERROR ('set', 1, 1) WITH SETERROR; SELECT @@ERROR",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @s varchar(20) = 'a'; SET @s += 'b'; PRINT @s + 'c'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t TABLE (a int, b int); INSERT @t SELECT a, b FROM t WHERE a < 3; UPDATE @t SET b = a * 2; DELETE @t WHERE a = 1; SELECT a, b FROM @t ORDER BY a",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TABLE #x (a int); INSERT #x SELECT a FROM u; SELECT COUNT(*) FROM #x",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SELECT a, s INTO #y FROM t WHERE s IS NOT NULL; SELECT * FROM #y ORDER BY a, s",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int, @s varchar(10); DECLARE c CURSOR LOCAL FAST_FORWARD FOR SELECT a, s FROM t ORDER BY a, s; OPEN c; FETCH NEXT FROM c INTO @a, @s; WHILE @@FETCH_STATUS = 0 BEGIN PRINT CONCAT(@a, ':', @s); FETCH NEXT FROM c INTO @a, @s; END; CLOSE c; DEALLOCATE c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int; DECLARE c CURSOR LOCAL SCROLL STATIC FOR SELECT a FROM u ORDER BY a; OPEN c; FETCH LAST FROM c INTO @a; PRINT @a; FETCH ABSOLUTE 2 FROM c INTO @a; PRINT @a; FETCH RELATIVE -1 FROM c INTO @a; PRINT @a; FETCH PRIOR FROM c INTO @a; PRINT @a; CLOSE c; DEALLOCATE c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @c CURSOR, @a int; SET @c = CURSOR LOCAL FOR SELECT a FROM u ORDER BY a; OPEN @c; FETCH NEXT FROM @c INTO @a; PRINT @a; CLOSE @c; DEALLOCATE @c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int, @b int; DECLARE c CURSOR LOCAL FOR SELECT a, b FROM u ORDER BY a; OPEN c; FETCH c INTO @a, @b; FETCH FROM c INTO @a, @b; PRINT @a; CLOSE c; DEALLOCATE c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int; DECLARE c CURSOR LOCAL FOR SELECT a FROM t FOR UPDATE OF a; OPEN c; FETCH NEXT FROM c INTO @a; PRINT @a; CLOSE c; DEALLOCATE c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int; DECLARE c CURSOR LOCAL FOR SELECT a FROM t FOR READ ONLY; OPEN c; FETCH NEXT FROM c INTO @a; PRINT @a; CLOSE c; DEALLOCATE c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int; DECLARE c CURSOR LOCAL FOR SELECT a FROM u WHERE a > 100; OPEN c; FETCH NEXT FROM c INTO @a; SELECT @@FETCH_STATUS; CLOSE c; DEALLOCATE c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @t TABLE (a int); INSERT @t VALUES (1), (2), (3); DECLARE @a int; WHILE EXISTS (SELECT * FROM @t) BEGIN SELECT TOP (1) @a = a FROM @t ORDER BY a; PRINT @a; DELETE @t WHERE a = @a; END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @i int = 0; WHILE @i < 2 BEGIN SET @i += 1; GOTO done; PRINT 'skipped'; done: END PRINT @i",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "IF EXISTS (SELECT * FROM t WHERE a = 7) PRINT 'seven' ELSE PRINT 'no seven'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @i int = 0; WHILE @i < 4 BEGIN PRINT CASE WHEN @i % 2 = 0 THEN 'even' ELSE 'odd' END; SET @i += 1; END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @v int; BEGIN TRY SET @v = CAST('12' AS int); SET @v = CAST('x' AS int); END TRY BEGIN CATCH PRINT CONCAT('caught ', ERROR_NUMBER()); END CATCH PRINT @v",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT 'first'; THROW 50004, 'second', 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "PRINT 'a' RAISERROR ('b', 10, 1) PRINT 'c'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "SET NOCOUNT ON; SET XACT_ABORT ON; DECLARE @t TABLE (a int); INSERT @t VALUES (1); SELECT @@ROWCOUNT",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @i int = 0, @j int; WHILE @i < 2 BEGIN SET @i += 1; SET @j = 0; WHILE 1 = 1 BEGIN SET @j += 1; IF @j > 2 BREAK; END PRINT @j; END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @i int = 0, @s int = 0; WHILE @i < 5 BEGIN SET @i += 1; IF @i % 2 = 1 CONTINUE; SET @s += @i; END PRINT @s",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN TRY GOTO out; PRINT 'no' END TRY BEGIN CATCH PRINT 'no' END CATCH out: PRINT 'out'",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN BEGIN PRINT 1; BEGIN PRINT 2 END END PRINT 3 END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @i int = 0; WHILE 1 = 1 BEGIN SET @i += 1; IF @i = 3 RETURN; PRINT @i; END",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "DECLARE @a int, @b int; DECLARE c CURSOR LOCAL FORWARD_ONLY READ_ONLY FOR SELECT t.a, u.b FROM t JOIN u ON u.a = t.a ORDER BY t.a, u.b; OPEN c; FETCH NEXT FROM c INTO @a, @b; WHILE @@FETCH_STATUS = 0 BEGIN PRINT CONCAT(@a, '/', @b); FETCH NEXT FROM c INTO @a, @b; END CLOSE c; DEALLOCATE c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "BEGIN TRY BEGIN TRY THROW 50005, 'deep', 1 END TRY BEGIN CATCH THROW 50006, 'rethrown', 2 END CATCH END TRY BEGIN CATCH SELECT ERROR_NUMBER(), ERROR_MESSAGE() END CATCH",
     "modes": [
       "DEFAULT"
     ],
