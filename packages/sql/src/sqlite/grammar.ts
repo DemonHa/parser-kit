@@ -394,6 +394,22 @@ const numberChecks = (ctx: Ctx, tok: Tok, span: Span): void => {
   if (message !== null) pend(ctx, message, span);
 };
 
+/**
+ * The first of a script's breaks (`scanScript`, in offset order) strictly between `start` and `end`, found by a
+ * binary search: a scan from the first break for every statement would be quadratic in a script's size.
+ */
+const breakInside = <B extends { offset: number }>(breaks: readonly B[] | undefined, start: number, end: number) => {
+  if (breaks === undefined) return undefined;
+  let [low, high] = [0, breaks.length];
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (breaks[mid]!.offset > start) high = mid;
+    else low = mid + 1;
+  }
+  const found = breaks[low];
+  return found !== undefined && found.offset < end ? found : undefined;
+};
+
 const buildGrammar = (): SqliteGrammar => {
   const lexers = createSqliteLexer();
   // The query rules (select.ts) and the DDL's column list, built below; the closures read them at parse time.
@@ -1055,7 +1071,7 @@ const buildGrammar = (): SqliteGrammar => {
             // trigger (`create \vtrigger …`) and end it at a `;` in its body. The statement is read; the error
             // is reported and reading goes on after it.
             const end = offsetOf(first, stmt.span.end) ?? 0;
-            const inside = scriptScanOf(first)?.breaks.find((at) => at.offset > (start ?? 0) && at.offset < end);
+            const inside = breakInside(scriptScanOf(first)?.breaks, start ?? 0, end);
             if (inside !== undefined) {
               const at = { row: inside.row, col: 0 };
               const error = new ParseError("a statement can't run over a sqlite3 CLI line", at, at);

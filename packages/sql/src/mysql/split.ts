@@ -153,10 +153,20 @@ const namedCommand = (text: string, delimiter: string): CommandDef | undefined =
  * `skip_over_comments_and_space`, quirks kept: the offset in `text` past leading whitespace and `/* … *\/`
  * comments (its scan for the end stops at any `*` or at any character before a `/`).
  */
-const pastComments = (text: string): number => {
+const pastComments = (text: string): number => scanComments(text).past;
+
+/**
+ * `pastComments`, and where a later scan of the text with more appended can resume: the last start of the
+ * scan's outer loop that lies more than two characters before the end. Every bound check before that point
+ * held, and they only compare with the end, so a longer text with the same start is scanned the same way up to
+ * there. `past` more than two characters before the end is final the same way: more text can't move it.
+ */
+const scanComments = (text: string): { past: number; resume: number } => {
   const end = text.length;
   let p = 0;
+  let resume = 0;
   do {
+    if (p + 2 < end) resume = p;
     while (p < end && isSpace(text[p])) p++;
     if (p + 2 < end && text[p] === "/" && text[p + 1] === "*") {
       p += 2;
@@ -164,7 +174,7 @@ const pastComments = (text: string): number => {
       if (p + 2 < end && text[p] === "*" && text[p + 1] === "/") p += 2;
     }
   } while (p < end && (isSpace(text[p]) || (p + 2 < end && text[p] === "/" && text[p + 1] === "*")));
-  return p;
+  return { past: p, resume };
 };
 
 /** Splits a script as the mysql client does, under NO_BACKSLASH_ESCAPES or not, starting with `delimiter`. */
@@ -177,6 +187,43 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
   let offsets: number[] = [];
   let inString = "";
   let mlComment = false;
+  // Whether the buffer holds only comments and whitespace, kept as lines come in: asking `pastComments(buffer)`
+  // on every line would rescan (and flatten) the whole buffer each time, quadratic in a statement's size. Once
+  // the scan stops more than two characters before the end, text that isn't a comment was found, for good;
+  // until then `scanTail` holds the buffer from the scan's resume point (`scanComments`), so each check reads
+  // only the text added since.
+  let hasText = false;
+  let scanTail = "";
+  const clearBuffer = () => {
+    buffer = "";
+    offsets = [];
+    hasText = false;
+    scanTail = "";
+  };
+  const onlyComments = (): boolean => {
+    if (hasText) return false;
+    const { past, resume } = scanComments(scanTail);
+    if (past + 2 < scanTail.length) {
+      hasText = true;
+      scanTail = "";
+      return false;
+    }
+    const done = past >= scanTail.length;
+    scanTail = scanTail.slice(resume);
+    return done;
+  };
+  // `source.indexOf(needle, from)`, remembering each needle's last answer: the search for a backslash command's
+  // end runs on past its line when the line has none, so searching afresh for each command would rescan the
+  // rest of the input every time. An answer at or after `from`, found by a search that started at or before
+  // it, is still the answer (nothing in between matched).
+  const found = new Map<string, { from: number; at: number }>();
+  const indexFrom = (needle: string, from: number): number => {
+    const last = found.get(needle);
+    if (last !== undefined && last.from <= from && (last.at < 0 || last.at >= from)) return last.at;
+    const at = source.indexOf(needle, from);
+    found.set(needle, { from, at });
+    return at;
+  };
 
   const command = (def: CommandDef, args: string, start: number, end: number) => {
     pieces.push({ kind: "command", command: def.name, args: args.trim(), start, end });
@@ -203,15 +250,13 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
       // Whitespace only: no query, but its text is no command's.
       pieces.push({ kind: "segment", ...span, sent: "", terminator });
     }
-    buffer = "";
-    offsets = [];
+    clearBuffer();
   };
   /** The buffer's text when it holds only comments and whitespace (the client drops them before a command line). */
   const dropComments = () => {
     const span = region(offsets);
     if (span !== null) pieces.push({ kind: "segment", ...span, sent: "", terminator: "end" });
-    buffer = "";
-    offsets = [];
+    clearBuffer();
   };
   /** A command found in the buffer at a delimiter or at the end (`use db;`): `go`/`ego` send it, others run on it. */
   const bufferCommand = (def: CommandDef, terminator: Segment["terminator"]) => {
@@ -233,10 +278,12 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
       const at = text.search(/[ \t]/);
       command(def, at < 0 ? "" : text.slice(at), span.start, span.end);
     }
-    buffer = "";
-    offsets = [];
+    clearBuffer();
   };
 
+  // The first NUL at or after the current line, found once (a search per line would rescan the rest of the
+  // input each time, quadratic in its size); -1 when there is none.
+  let nul = source.indexOf("\0");
   let lineStart = 0;
   for (let lineNo = 0; lineStart <= source.length; lineNo++) {
     if (lineStart === source.length && lineNo > 0) break;
@@ -255,7 +302,7 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
     }
     const nextLine = lineEnd + 1;
     if (!hasNewline && from === to) break;
-    const nul = source.indexOf("\0", from);
+    if (nul >= 0 && nul < from) nul = source.indexOf("\0", from);
     if (nul >= 0 && nul < to) {
       pieces.push({
         kind: "error",
@@ -270,7 +317,7 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
     const line = source.slice(from, to);
 
     // A command line: the buffer is empty or holds only comments, outside a comment or string.
-    if (!mlComment && !inString && (buffer === "" || pastComments(buffer) >= buffer.length)) {
+    if (!mlComment && !inString && (buffer === "" || onlyComments())) {
       const skip = pastComments(line);
       const def = namedCommand(line.slice(skip), delimiter);
       if (def !== undefined) {
@@ -325,7 +372,8 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
     let outOffsets: number[] = [];
     const flush = () => {
       buffer += out;
-      offsets = offsets.concat(outOffsets);
+      if (!hasText) scanTail += out;
+      for (const at of outOffsets) offsets.push(at);
       out = "";
       outOffsets = [];
     };
@@ -360,14 +408,14 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
         let end = i + 2;
         if (def.params) {
           if (ssComment !== "") {
-            const close = source.indexOf("*/", end);
+            const close = indexFrom("*/", end);
             end = close < 0 || close >= to ? to : close;
           } else {
             // The arguments run to the next delimiter (the new one, after `\d`), which they take.
             const args = source.slice(end, to);
             const asRead = def.name === "delimiter" ? firstArg(`\\d${args}`) : null;
             const current = asRead !== null && !asRead.includes("\\") ? asRead : delimiter;
-            const at = source.indexOf(current, end);
+            const at = indexFrom(current, end);
             end = at < 0 || at >= to ? to : at + current.length;
           }
         }
@@ -379,8 +427,7 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
         } else if (def.name === "clear") {
           const span = region(offsets);
           if (span !== null) blankRange(span.start, span.end);
-          buffer = "";
-          offsets = [];
+          clearBuffer();
           command(def, "", start, end);
         } else {
           // `quit` and `exit` stop the client, which then sends what its buffer holds, as at the end of input.
