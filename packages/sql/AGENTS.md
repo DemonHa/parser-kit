@@ -76,9 +76,9 @@ internals and grammar-authoring gotchas.
     `diagnose`'s recovery, which records a lexer error and reads on; the
     script lexer, `script.ts`, throws its first error once in the same way).
     The parse stream folds unquoted names' ASCII letters so keywords match
-    exactly, and `rawName(token)` gives a name back as written (MySQL table names can be
-    case-sensitive). Adjacent strings stay separate tokens: the grammar joins
-    them, where MySQL does. A `@@` name backticked right after `@@` is a
+    exactly, and `rawName(token)` gives a name back as written (MySQL table
+    names can be case-sensitive). Adjacent strings stay separate tokens: the
+    grammar joins them, where MySQL does. A `@@` name backticked right after `@@` is a
     `qsysvar` token (one name, never a scope: `` @@`global.x` `` names the
     variable `global.x`), and a backticked part after a dot is a `qident` token
     of its own (`` @@global.`x` `` is `sysvar global.` then `qident x`), so the
