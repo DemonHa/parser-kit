@@ -1115,8 +1115,8 @@ internals and grammar-authoring gotchas.
     The parse lexers fold bare names and `$` words' ASCII letters, and
     `rawName(token)` gives them back as written: each parse token carries its
     spelling (`raw`) and its batch (`origin`) as fields (`ParseToken`), not in
-    WeakMaps, whose per-token entries made GC most of a small parse's time. The script lexers also read
-    `GO [count]` lines as `go` tokens: `GO` first on its line (so no definition
+    WeakMaps, whose per-token entries made GC most of a small parse's time.
+    The script lexers also read `GO [count]` lines as `go` tokens: `GO` first on its line (so no definition
     treats `comment` as trivia: the `GO` reader checks that no token, comment
     included, ends on its row before it) with only spaces or tabs and a `--` comment after it. sqlcmd's own
     rules (its client errors, and its non-nesting comment scan for `GO`) are

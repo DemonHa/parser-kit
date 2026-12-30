@@ -372,9 +372,10 @@ export const sqlserverLexerDef = (
 
 /**
  * A token as the grammar reads it: bare names' and `$word`s' ASCII letters
- * folded to lower case in `value`, the spelling as written in `raw`, and the
- * script stream that made it in `origin` (script.ts; null for the parse
- * lexers). Side data lives on the token, not in WeakMaps: a WeakMap entry per
+ * folded to lower case in `value`, the spelling as written in `raw`, and in
+ * `origin` the batch it came from (script.ts's batch object, whose `stream` is
+ * the stream that made it until the parse ends; null for the parse lexers).
+ * Side data lives on the token, not in WeakMaps: a WeakMap entry per
  * token made garbage collection most of a small parse's time.
  */
 export interface ParseToken extends Token<SqlserverTokenType> {

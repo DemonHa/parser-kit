@@ -208,14 +208,18 @@ describe("the one-batch roots' direct path", () => {
     expect(tokensOf(stream).map(rawName)).toEqual(["SELECT", "Ab"]);
   });
 
-  it("leaves an outer parse's stream alone when a parse runs inside it", () => {
+  it("leaves an outer parse's stream alone when a parse runs inside it, and closes it after", () => {
     const text = "SELECT a, b";
+    let first: Tok | null = null;
     withText(text, () => {
       const stream = scriptLexer(true, true).tokenize(createInputStream(text));
-      expect(stream.next()?.value).toBe("select");
+      first = stream.next();
+      expect(first?.value).toBe("select");
       expect(grammar.statements.parse("SELECT 2")).toHaveLength(1);
       expect(tokensOf(stream).map((token) => token.value)).toEqual(["a", ",", "b"]);
+      expect((batchOf(first) as { stream: unknown }).stream).toBeInstanceOf(ScriptStream);
     });
+    expect((batchOf(first) as { stream: unknown }).stream).toBeNull();
   });
 });
 
