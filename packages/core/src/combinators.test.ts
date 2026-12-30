@@ -158,11 +158,42 @@ describe("oneOf()", () => {
     expect(parseWith(rule, "true")).toBe("any keyword");
   });
 
-  it("rejects overlapping first sets at definition time", () => {
-    expect(() => oneOf(token("var"), token("var"))).toThrow(/overlapping first sets/);
-    expect(() => oneOf(token("kw", { values: ["null"] }), token("kw", { values: ["null"] }))).toThrow(
-      /overlapping first sets/,
+  it("rejects overlapping first sets on the first parse", () => {
+    const rule = oneOf(token("var"), token("var"));
+    expect(() => parseWith(rule, "x")).toThrow(/overlapping first sets/);
+    // Every parse reports it, not only the first.
+    expect(() => parseWith(rule, "x")).toThrow(/overlapping first sets/);
+    expect(() =>
+      parseWith(oneOf(token("kw", { values: ["null"] }), token("kw", { values: ["null"] })), "null"),
+    ).toThrow(/overlapping first sets/);
+  });
+
+  it("validates on the first parse even when that parse would fail anyway", () => {
+    expect(() => parseWith(oneOf(token("var"), token("var")), "1")).toThrow(/overlapping first sets/);
+  });
+
+  it("loads when a lazy() branch's rule is still undefined at definition time", () => {
+    // A bundler that rewrites top-level `const` to `var` (esbuild, Vite's dev
+    // server) turns a forward reference into `undefined` rather than a TDZ
+    // ReferenceError; `let` without an initializer behaves the same way.
+    let later: Rule<{ type: "num"; value: string }, ToyTT> | undefined;
+    const rule = oneOf(
+      token("var"),
+      lazy(() => later!),
     );
+    later = token("num");
+    expect(parseWith(rule, "1")).toMatchObject({ type: "num", value: "1" });
+    expect(parseWith(rule, "x")).toMatchObject({ type: "var", value: "x" });
+  });
+
+  it("still reports an overlap behind a lazy() branch once it resolves", () => {
+    let later: Rule<{ type: "var"; value: string }, ToyTT> | undefined;
+    const rule = oneOf(
+      token("var"),
+      lazy(() => later!),
+    );
+    later = token("var");
+    expect(() => parseWith(rule, "x")).toThrow(/overlapping first sets/);
   });
 
   it("allows overlap when a branch is wrapped in attempt(), backtracking into later branches", () => {
@@ -508,9 +539,8 @@ describe("identifierLike()", () => {
   });
 
   it("collides with another identifierLike in the same oneOf", () => {
-    expect(() => oneOf(identifierLike("var", { exclude: ["a"] }), identifierLike("var", { exclude: ["b"] }))).toThrow(
-      /overlapping first sets/,
-    );
+    const rule = oneOf(identifierLike("var", { exclude: ["a"] }), identifierLike("var", { exclude: ["b"] }));
+    expect(() => parseWith(rule, "c")).toThrow(/overlapping first sets/);
   });
 });
 

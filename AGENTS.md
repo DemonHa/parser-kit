@@ -23,7 +23,7 @@ Run from the repo root (Node >= 18 for published code; pnpm via `corepack enable
 
 ```sh
 pnpm install
-pnpm test                         # every suite: core, sql, dbml, js-lite, the .claude hook and the agent skills
+pnpm test                         # every suite: core, sql, dbml, js-lite, the .claude hook, the agent skills and the esbuild bundle check
 pnpm types:check                  # tsc --noEmit in every package
 pnpm lint                         # biome; pnpm lint:fix to apply fixes
 pnpm build                        # packages/*/build

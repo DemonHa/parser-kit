@@ -156,7 +156,7 @@ Transitions carry `on` (the token pattern that fires it), optional `inMode` (onl
 |---|---|
 | `token(type)` / `token(type, { values })` | Match one token; `values` narrows the output to a literal union (`kw(["delete","update"])` → `value: "delete" \| "update"`) |
 | `seq(field("a", r1), skip(r2), ...)` | Sequence. `field` names an output property, `skip` consumes without output. Explicit tuple ordering — no reliance on object key order |
-| `oneOf(r1, r2, ...)` | LL(1) alternation dispatched on `first()` sets. Value-specific branches beat type-only branches; overlapping committed branches are a definition-time error |
+| `oneOf(r1, r2, ...)` | LL(1) alternation dispatched on `first()` sets. Value-specific branches beat type-only branches; overlapping committed branches are an error, raised on the oneOf's first parse |
 | `attempt(rule)` | Opts a `oneOf`/`optional` branch into full backtracking (token ring buffer rollback) for shared prefixes — `(a, b) => a` vs `(a + b)` |
 | `optional(rule)` / `optional(rule, { default })` | First-set-gated optionality — no backtracking unless the rule is `attempt`-wrapped |
 | `delimited(open, close, sep, item, { interleaved?, recover? })` | Bracketed list. `interleaved: true` = comma-style; `false` = separator-terminated lines where runs of separators and trivia collapse (blank lines, comment lines). `recover: true`: in `diagnose()` a failed item is recorded and skipped to the list's own next separator or close (nested open/close pairs counted), keeping the sibling items — strict `parse()` still throws. End of input closes an open list unless the grammar sets `strictDelimited` (below) |
@@ -379,7 +379,7 @@ Two real grammars double as the kit's genericity/integration tests and as the fa
 - **Stringify/printing**: printers are written by hand, not derived from the grammar. The separate, opt-in [`@parser-kit/core/print`](#printing-parser-kitcoreprint) entry provides the building blocks: typed exhaustive dispatch, parentheses from the same Pratt table the parser uses, and quoting from the grammar's lexical rules. The `Rule.print` / `Rule.inverse` hooks, `custom(…, { print })`, the second argument to `map(fn, inverse)` and the `Printer` type are deprecated: nothing ever called them, and they will be removed before 1.0.
 - **Tokenization is context-sensitive when you opt in**: readers dispatch on the current character, but [modes, transitions, and `LexContext`](#context-sensitive-lexing-modes--transitions) give the lexer/parser interplay that JS regex-vs-division and template literals need. A mode-free lexer stays a plain context-free tokenizer.
 - **`InputStream` ships a string implementation only** — the interface is the contract, but there's no streaming/incremental reader yet.
-- **`oneOf` validation** runs at definition time when possible; branches behind `lazy()` forward references are validated on first parse instead.
+- **`oneOf` validation** runs on the oneOf's first parse (and on each later one until it passes), never at definition, so `lazy()` forward references have resolved by then, also when a bundler such as esbuild (Vite's dev server) rewrites top-level `const` to `var`.
 - Type inference happens at construction (zod's trick) — no deep recursive conditional types. Recursive rules need exactly one explicit `Rule<T, TT>` annotation, same limitation as `z.lazy`.
 
 ## Using with AI coding agents

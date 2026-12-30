@@ -9208,9 +9208,9 @@ const REPLACEABLE_CREATE_EXPECTED = quoteList([
 
 // PLAIN_CREATE is only consulted once the lead word has missed
 // REPLACEABLE_CREATE, so a word in both would leave the plain target
-// unreachable with nothing to show for it. The `oneOf` these records replaced
-// rejected overlapping first sets at module-eval (combinators.ts `validate`);
-// records have no such check of their own, so this is it.
+// unreachable with nothing to show for it. A `oneOf` rejects overlapping first
+// sets (combinators.ts `validate`); records have no such check of their own,
+// so this is it.
 for (const key of Object.keys(PLAIN_CREATE)) {
   if (Object.hasOwn(REPLACEABLE_CREATE, key)) {
     throw new Error(`CREATE target "${key}" is in both dispatch maps - the PLAIN_CREATE entry is unreachable`);
