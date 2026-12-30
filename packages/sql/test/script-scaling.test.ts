@@ -12,7 +12,9 @@ import { bounded } from "./harness/bounded";
 // each line to the end of the input, recopied a statement's offsets on each of
 // its lines, rescanned the whole buffer for "only comments so far" on each
 // line, and searched past a backslash command's line for a delimiter that
-// wasn't there, so a 5 MB mysqldump took minutes. SQLite's script root searched the script's line
+// wasn't there, so a 5 MB mysqldump took minutes. (A crafted delimiter of D
+// characters still costs O(n·D): it is matched at each character, as the client
+// does. That is a known limit, not pinned here.) SQLite's script root searched the script's line
 // breaks from the first for each statement.
 //
 // Each case times `parseScript` and `diagnoseScript` on an input of N bytes,
@@ -119,6 +121,9 @@ describe("MySQL script parsing is linear in the input's size", () => {
     checkLinear("mysql whitespace", mysql, (bytes) => repeat("   \n", bytes, "", "SELECT 1;\n"), 4 * KB));
   it("blank lines after a comment", () =>
     checkLinear("mysql comment blank", mysql, (bytes) => repeat(" \n\n", bytes, "/* a */\n", "SELECT 1;\n"), 4 * KB));
+  // The check rescanned a versioned comment's body on each of its lines (mysqldump writes a trigger in one).
+  it("a versioned comment open over many lines", () =>
+    checkLinear("mysql versioned", mysql, (bytes) => repeat(" \n", bytes, "/*!40101 SET @a = 1\n", "*/;\n"), 8 * KB));
   it("DELIMITER and statements ended by it", () =>
     checkLinear(
       "mysql delimiter",

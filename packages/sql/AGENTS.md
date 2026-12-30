@@ -307,7 +307,10 @@ internals and grammar-authoring gotchas.
     backslash command's delimiter (or `*/`) only in its own line; the
     statement's offsets grow in place; and whether the buffer holds only
     comments is kept as lines come in, each check reading only what was added
-    since (`script-scaling.test.ts`).
+    since, inside a `/*!` comment's body open over many lines too
+    (`script-scaling.test.ts`). One known limit, as the client has it: the
+    delimiter is matched at each character, so a crafted delimiter of D
+    characters that nearly matches the text costs O(n·D).
   - `script.ts` (M8): `createMysqlScript(modes)` gives `parseScript` and
     `diagnoseScript` (items: statements and `clientCommand`s); each segment is
     parsed by `statements` with its positions moved to the script's

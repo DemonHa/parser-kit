@@ -155,26 +155,44 @@ const namedCommand = (text: string, delimiter: string): CommandDef | undefined =
  */
 const pastComments = (text: string): number => scanComments(text).past;
 
+/** Where `scanComments` stands: at an offset, and whether inside a comment's body (looking for its end). */
+interface ScanPoint {
+  at: number;
+  inBody: boolean;
+}
+
 /**
- * `pastComments`, and where a later scan of the text with more appended can resume: the last point more than
- * two characters before the end where the scan stood at the start of its outer loop or inside a run of
- * whitespace (restarting anywhere in the run skips to its end the same way). Every bound check before that point
- * held, and they only compare with the end, so a longer text with the same start is scanned the same way up to
- * there. `past` more than two characters before the end is final the same way: more text can't move it.
+ * `pastComments`, starting inside a comment's body or not, and where a later scan of the text with more appended
+ * can resume: the last point more than two characters before the end where the scan was about to read on (at
+ * the start of its outer loop, in a run of whitespace, or in a comment's body: restarting there reads on the same
+ * way). Every bound check before that point held, and they only compare with the end, so a longer text with the
+ * same start is scanned the same way up to there. `past` more than two characters before the end is final the
+ * same way: more text can't move it.
  */
-const scanComments = (text: string): { past: number; resume: number } => {
+const scanComments = (text: string, inBody = false): { past: number; resume: ScanPoint } => {
   const end = text.length;
   let p = 0;
-  let resume = 0;
+  let resume: ScanPoint = { at: 0, inBody };
   do {
-    if (p + 2 < end) resume = p;
-    while (p < end && isSpace(text[p])) {
-      p++;
-      if (p + 2 < end) resume = p;
+    if (!inBody) {
+      if (p + 2 < end) resume = { at: p, inBody: false };
+      while (p < end && isSpace(text[p])) {
+        p++;
+        if (p + 2 < end) resume = { at: p, inBody: false };
+      }
+      if (p + 2 < end && text[p] === "/" && text[p + 1] === "*") {
+        p += 2;
+        inBody = true;
+      }
     }
-    if (p + 2 < end && text[p] === "/" && text[p + 1] === "*") {
-      p += 2;
-      while (p + 2 < end && text[p] !== "*" && text[p + 1] !== "/") p++;
+    if (inBody) {
+      inBody = false;
+      // The end's search, quirk kept: it stops at any `*`, or before any `/`.
+      while (p + 2 < end) {
+        resume = { at: p, inBody: true };
+        if (text[p] === "*" || text[p + 1] === "/") break;
+        p++;
+      }
       if (p + 2 < end && text[p] === "*" && text[p + 1] === "/") p += 2;
     }
   } while (p < end && (isSpace(text[p]) || (p + 2 < end && text[p] === "/" && text[p + 1] === "*")));
@@ -195,25 +213,29 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
   // on every line would rescan (and flatten) the whole buffer each time, quadratic in a statement's size. Once
   // the scan stops more than two characters before the end, text that isn't a comment was found, for good;
   // until then `scanTail` holds the buffer from the scan's resume point (`scanComments`, which moves on through
-  // comments and whitespace), so each check reads only the text added since.
+  // whitespace and comments, a `/*!` one open over many lines included), so each check reads only the text added
+  // since.
   let hasText = false;
   let scanTail = "";
+  let scanInBody = false;
   const clearBuffer = () => {
     buffer = "";
     offsets = [];
     hasText = false;
     scanTail = "";
+    scanInBody = false;
   };
   const onlyComments = (): boolean => {
     if (hasText) return false;
-    const { past, resume } = scanComments(scanTail);
+    const { past, resume } = scanComments(scanTail, scanInBody);
     if (past + 2 < scanTail.length) {
       hasText = true;
       scanTail = "";
       return false;
     }
     const done = past >= scanTail.length;
-    scanTail = scanTail.slice(resume);
+    scanTail = scanTail.slice(resume.at);
+    scanInBody = resume.inBody;
     return done;
   };
 
