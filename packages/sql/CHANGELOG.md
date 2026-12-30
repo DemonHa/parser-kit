@@ -1,5 +1,11 @@
 # @parser-kit/sql
 
+## 0.6.1
+
+### Patch Changes
+
+- [#204](https://github.com/DemonHa/parser-kit/pull/204) [`c87d3b5`](https://github.com/DemonHa/parser-kit/commit/c87d3b584263935aec5c29ed4c329511b5f19611) Thanks [@DemonHa](https://github.com/DemonHa)! - Printing at a finite width (`stringify(…, { width: 80 })`, `stringifyScript`, `format`) is faster: a statement that fits on one line is now printed without the full layout pass, for PostgreSQL, MySQL and SQLite alike. The output is unchanged, byte for byte.
+
 ## 0.6.0
 
 ### Minor Changes
