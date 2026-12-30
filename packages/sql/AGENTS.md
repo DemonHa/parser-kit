@@ -1686,10 +1686,11 @@ internals and grammar-authoring gotchas.
     comments as a batch's (the header a unit, its inner comments before
     CREATE; a comment on AS's row trails it; one between AS and the first
     statement leads it); a function's comments move before CREATE.
-  - **Notes for T10:** the fixtures (`test/fixtures/sqlserver/`, checked by
-    `fixtures.test.ts`, the oracle's fixture check and script rows) are the
-    README's schema-import examples; modules and ENABLE / DISABLE TRIGGER are
-    in the coverage battery.
+  - The fixtures (`test/fixtures/sqlserver/`, checked by `fixtures.test.ts`,
+    the oracle's fixture check and script rows) are the longer scripts the
+    README's schema-import example points to (T10's `entry.test.ts` walks one
+    of them); modules and ENABLE / DISABLE TRIGGER are in the coverage
+    battery.
   - **From T7 (MERGE):** a nested statement reader (IF, BEGIN…END, a module
     body) gets MERGE's `;` check from the MERGE rule and its printed `;` from
     print/dml.ts (IF / ELSE and BEGIN…END add their own and print `;;`, which
@@ -1701,10 +1702,11 @@ internals and grammar-authoring gotchas.
     row through `sp_executesql` (tedious's `execSql`): a SET there reverts
     when it returns, so PARSEONLY doesn't hold and the row runs; the sessions
     use `execSqlBatch`, and `openAll()`'s canary proves PARSEONLY on each.
-  - **Notes for T10 (after T8):** the README's not-yet-supported list gains
-    SERVER ROLE, APPLICATION ROLE, CLR types, ALTER DATABASE, CREATE
-    DATABASE's file and option clauses, DATABASE SCOPED CREDENTIAL / AUDIT
-    SPECIFICATION / ENCRYPTION KEY and ALTER AUTHORIZATION.
+  - T8's post-ship statements (SERVER ROLE, APPLICATION ROLE, CLR types,
+    ALTER DATABASE, CREATE DATABASE's file and option clauses, DATABASE
+    SCOPED CREDENTIAL / AUDIT SPECIFICATION / ENCRYPTION KEY and ALTER
+    AUTHORIZATION) are on the README's "SQL Server: not yet supported" list
+    and the skill's (T10).
   - `modes.ts` maps the mode list (`QUOTED_IDENTIFIER_OFF`, the one SET option
     that changes parsing) to the lexer flags; `tokens.ts` holds the currency
     symbols, operators and `$` words; `server-lists.ts` the reserved words
