@@ -538,11 +538,15 @@ export interface SqlserverGrammar {
 
 const built = new Map<string, SqlserverGrammar>();
 
-/** `grammar` (read through `scriptLexer`) with its text handed to the lexer whole: script.ts's `withText`. */
+/**
+ * `grammar` (read through `scriptLexer`) with its text handed to the lexer
+ * whole, and its stream closed when the parse ends: script.ts's `withText`.
+ */
 const textFirst = <T>(grammar: Grammar<T, SqlserverTokenType>): Grammar<T, SqlserverTokenType> => ({
   ...grammar,
   parse: (text) => withText(text, () => grammar.parse(text)),
   diagnose: (text) => withText(text, () => grammar.diagnose(text)),
+  parseValue: (rule, text) => withText(text, () => grammar.parseValue(rule, text)),
 });
 
 /** The grammar for one mode list, built on first use and kept (two at most: QUOTED_IDENTIFIER ON and OFF). */

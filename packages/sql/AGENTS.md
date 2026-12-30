@@ -1113,7 +1113,9 @@ internals and grammar-authoring gotchas.
     where they stand. A local temp table's 116-character limit (error 193)
     holds only where it names a table, so it is the grammar's.
     The parse lexers fold bare names and `$` words' ASCII letters, and
-    `rawName(token)` gives them back as written. The script lexers also read
+    `rawName(token)` gives them back as written: each parse token carries its
+    spelling (`raw`) and its batch (`origin`) as fields (`ParseToken`), not in
+    WeakMaps, whose per-token entries made GC most of a small parse's time. The script lexers also read
     `GO [count]` lines as `go` tokens: `GO` first on its line (so no definition
     treats `comment` as trivia: the `GO` reader checks that no token, comment
     included, ends on its row before it) with only spaces or tabs and a `--` comment after it. sqlcmd's own
@@ -1460,9 +1462,12 @@ internals and grammar-authoring gotchas.
     (sqlcmd extensions are out of v1). `ScriptStream` is the token stream
     every statement root reads (`grammar.ts`'s `statement` and `statements`
     roots as one batch, `script` batch by batch): each batch lexed alone with
-    its QUOTED_IDENTIFIER setting's tool lexer, positions shifted into the
-    script's coordinates (`LineTable`), then `parseTokens` (lexer.ts: comments
-    dropped and reported, names folded); end of input at each batch end, so
+    its QUOTED_IDENTIFIER setting's tool lexer, a later batch's positions
+    shifted into the script's coordinates (`LineTable`). The one-batch roots
+    lex core's own input stream directly, with the text handed over whole by
+    `withText`, unshifted, the row table built only when a position is first
+    needed. Each batch then goes through `parseTokens` (lexer.ts: comments
+    dropped and reported, names folded), with end of input at its end, so
     every scan and recovery stops there, until the script root moves it on
     (`activeStream`, a slot `withScript` scopes to one parse), reading the GO
     line (its `--` comment reported to `collectComments`). A SET that turns
@@ -1473,8 +1478,10 @@ internals and grammar-authoring gotchas.
     module body the servers don't switch; T6b's bodies mustn't call it). Text
     already read past the SET (only after an error in the batch: an unclosed
     `(` makes a scan read on) can't be read again, so then the SET is an error
-    and the switch starts at the next batch. Each token's stream and batch are
-    in a WeakMap (`batchOf`), so nothing reaches a finished parse's stream;
+    and the switch starts at the next batch. Each token's `origin` is its batch
+    object (`batchOf`), whose `stream` `withText` nulls when the parse
+    (`parse`, `diagnose`, or the one-batch roots' `parseValue`) ends, so
+    nothing reaches a finished parse's stream;
     select.ts's `afterMatch` resets its match table when the batch changes. A
     batch is `{ kind: "batch", statements, go: { count?, span } | null, span
     }`; text after the last GO line with no statement in it is no batch. Never

@@ -74,12 +74,12 @@ const LETTER = /^[\p{L}\p{Nl}_\uff3f]$/u;
 const NAME_PART = /^[\p{L}\p{Nl}\p{M}\p{Nd}\p{Pc}\p{Cf}\uff3f@$#]$/u;
 const ASCII_LETTER = Array.from({ length: 128 }, (_, code) => LETTER.test(String.fromCharCode(code)));
 const ASCII_NAME_PART = Array.from({ length: 128 }, (_, code) => NAME_PART.test(String.fromCharCode(code)));
-const isLetter = (char: string) => {
+export const isLetter = (char: string) => {
   const code = char.charCodeAt(0);
   return char.length === 1 && code < 128 ? ASCII_LETTER[code]! : LETTER.test(char);
 };
 const isNameStart = (char: string) => char === "@" || char === "#" || isLetter(char);
-const isNamePart = (char: string) => {
+export const isNamePart = (char: string) => {
   const code = char.charCodeAt(0);
   if (char.length === 1 && code < 128) return ASCII_NAME_PART[code]!;
   return char !== "\u00ad" && char !== "\u200b" && NAME_PART.test(char);
