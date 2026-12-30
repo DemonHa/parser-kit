@@ -339,6 +339,9 @@ export const CONDITIONS: readonly string[] = [
   "'a' COLLATE Latin1_General_CS_AS = 'A'",
   "IIF(a = 1, 1, 0) = 1",
   "CASE WHEN a = 1 THEN 1 END IS NULL",
+  // UPDATE(column), a trigger's condition (T9)
+  "UPDATE(a)",
+  "NOT UPDATE([select]) AND UPDATE(b)",
   // CONTAINS and FREETEXT
   "CONTAINS(a, 'x')",
   "FREETEXT(a, N'x')",
@@ -539,6 +542,7 @@ export const MALFORMED_STATEMENTS: readonly string[] = [
  * parentheses or quoting matter.
  */
 export const PRINTER_CASES: readonly string[] = [
+  "NOT UPDATE([select]) AND UPDATE(b)",
   "1.5E-3",
   "$-5",
   "0x1F",

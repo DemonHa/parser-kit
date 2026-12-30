@@ -264,6 +264,21 @@ describe("the allowlist's places", () => {
     }
   });
 
+  it("refuses EXECUTE AS and REVERT (T9), which change the session's security context", () => {
+    for (const text of [
+      "EXECUTE AS USER = 't8_u1'",
+      "EXEC AS LOGIN = 't8_l1' WITH NO REVERT",
+      "EXECUTE AS CALLER",
+      "REVERT",
+      "DECLARE @c varbinary(8000); REVERT WITH COOKIE = @c",
+    ]) {
+      const statements = grammar.statements.parse(text);
+      const last = statements[statements.length - 1]!;
+      expect(["executeAsStatement", "revert"]).toContain(last.kind);
+      expect(runnableProblems(last), text).toEqual([`a ${last.kind} statement, which the allowlist doesn't read`]);
+    }
+  });
+
   it("refuses statement kinds it doesn't read, and other databases in table and view names", () => {
     for (const text of [
       "CREATE TABLE master.dbo.t (a int)",

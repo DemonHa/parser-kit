@@ -1088,8 +1088,11 @@ internals and grammar-authoring gotchas.
   XML / JSON / BROWSE, OPTION and WITH XMLNAMESPACES), scripts (T6a:
   GO-separated batches, DROP, SET and USE, `format`), the other DDL and
   security (T8: schemas, types, sequences, synonyms, databases, users, roles,
-  logins and GRANT / DENY / REVOKE) and DML (T7: INSERT, UPDATE, DELETE,
-  MERGE, OUTPUT, TRUNCATE TABLE) so far.
+  logins and GRANT / DENY / REVOKE), DML (T7: INSERT, UPDATE, DELETE,
+  MERGE, OUTPUT, TRUNCATE TABLE) and procedural code (T9: module bodies as
+  statements, WHILE, labels and GOTO, RETURN, WAITFOR, TRY…CATCH, THROW,
+  RAISERROR, transactions, cursors, EXEC's WITH / AT / AS forms, EXECUTE AS,
+  REVERT, SET on a variable's member).
   - `lexer.ts` reads SQL Server's tokens for each QUOTED_IDENTIFIER setting
     (ON: `"x"` is a name; OFF: a string), following what SQL Server 2019 and
     2022 answer (the oracle below, and the dialect plan's spike for what
@@ -1142,12 +1145,16 @@ internals and grammar-authoring gotchas.
     ends where the next one's first word stands (`STATEMENT_START`: `SELECT`,
     `CREATE`, `ALTER`, `WITH`, `DROP`, `SET`, `USE`, `IF`, `BEGIN`,
     `DECLARE`, `EXEC`, `EXECUTE`, `PRINT`, `GRANT`, `DENY`, `REVOKE`,
-    `INSERT`, `UPDATE`, `DELETE`, `MERGE` and `TRUNCATE` so far, WITH only
-    before a name;
+    `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `TRUNCATE`, and T9's `WHILE`,
+    `BREAK`, `CONTINUE`, `GOTO`, `RETURN`, `WAITFOR`, `RAISERROR`, `COMMIT`,
+    `ROLLBACK`, `SAVE`, `OPEN`, `CLOSE`, `DEALLOCATE`, `FETCH` and `REVERT`,
+    WITH only before a name; a label token (T9) starts one too;
     a slice that adds a statement adds its word, unless the word isn't
-    reserved: ENABLE and DISABLE TRIGGER (T6b) start a statement only where
-    one starts, as on the servers, since `SELECT 1 enable` keeps `enable` an
-    alias and both servers refuse ENABLE after a `;`-less statement), or at a `(`
+    reserved: ENABLE and DISABLE TRIGGER (T6b) and THROW (T9) start a
+    statement only where one starts (a list's start, after a `;` or after a
+    label), as on the servers, since `SELECT 1 enable` and `SELECT 1 THROW`
+    keep the word an alias and both servers refuse ENABLE or THROW after a
+    `;`-less statement, END, END CATCH or an IF branch), or at a `(`
     (a parenthesised query), so no alias may be such a word, and `diagnose`
     recovers at `;` and at those words but WITH (`RECOVERY_START`: WITH stands
     inside statements all the time; DROP and SET do too, in ALTER TABLE, so a
@@ -1533,8 +1540,8 @@ internals and grammar-authoring gotchas.
     FIPS_FLAGGER (OFF or a plain `'ENTRY' | 'INTERMEDIATE' | 'FULL'`) take
     less; IDENTITY_INSERT a table of up to four parts (117) and ON / OFF;
     TRANSACTION | TRAN ISOLATION LEVEL its five levels. `SET @v = | += | … expr`
-    takes a scalar (no chained assignment, no DEFAULT, no condition); a
-    property, method or CURSOR value croaks "… not supported yet" (T9). USE
+    takes a scalar (no chained assignment, no DEFAULT, no condition; T9 reads
+    `SET @v.member …` and `SET @c = CURSOR …`, below). USE
     takes one name part, never a string or a variable. Rows:
     `test/sqlserver/script-rows.ts`. T6b adds IF / ELSE (`;`s allowed before
     ELSE, which binds the nearer IF), BEGIN…END (one or more statements, 319
@@ -1546,70 +1553,131 @@ internals and grammar-authoring gotchas.
     119 and 179 made here; `EXEC (string + @v …)`) and PRINT. Their statements
     are read by grammar.ts's `statementAt` with `nested` (a view or module
     there is 156; the list's end check takes END inside a block, and END / ELSE
-    after an error, so one mistake gives one error). Cursors, BEGIN TRAN /
-    TRY / …, `EXEC … WITH | AT | AS` and EXECUTE AS croak "… not supported
-    yet" (T9). Rows: `test/sqlserver/procedural-rows.ts`.
-  - `modules.ts` (T6b): CREATE [OR ALTER] | ALTER PROC[EDURE], FUNCTION and
-    TRIGGER, with headers parsed and bodies opaque (`OpaqueBody`: the text from
-    the first body token to the last, as written, from the script stream's
-    `sourceBetween`; T9 gives bodies trees), and ENABLE | DISABLE TRIGGER. A
-    body runs to its batch's end (the stream's end of input), is lexed in the
-    batch's setting and never parsed, so no SET in it switches
-    QUOTED_IDENTIFIER; a function's starts with BEGIN (RETURN when inline), a
-    trigger's or function's isn't empty, `EXTERNAL NAME` (CLR) croaks. What the
-    servers answered (`test/sqlserver/module-rows.ts`): names of two parts or
-    `.p` (166), `#p` for procedures only (1074), parameters `@p [AS] type
-    [VARYING] [NULL | NOT NULL] [= value] [OUTPUT | READONLY]` (a function's no
-    OUTPUT 181, cursor 5306, DEFAULT, VARYING), duplicates 134, options per kind
-    (195 / 487 for another, 1039 twice, 1052, 10796), trigger events (1034,
-    1098; DDL event names are the servers' 1084 / 1095 checks), 1094 for a
-    schema on a database or server trigger. Table types (`tables.ts`'s
-    `tableTypeItems`, a `TableRules` member: T4's items, then a pass refusing
-    SPARSE, FILESTREAM, named constraints, foreign keys, NOT FOR REPLICATION,
-    PERSISTED and a trailing comma). An error in a module drains the batch
-    (`drain`) first, so recovery never starts inside a body, except where the
-    servers read on (probed: a name with a database part, 166, and a module
-    inside IF / BEGIN…END, 156: a SET in the would-be body switches there).
-    111 for a module after a statement, beside the view's in `oneOrEmpty`. The
-    printer writes no `;` after a module, refuses one not alone in its list or
-    nested in IF / BEGIN…END, writes the header then `AS` then the body as
-    written (on AS's line when sqlcmd would read its first line as a command,
-    by `splitter` from a clean state: print/ reads script.ts there), and, in a
-    script, refuses a body holding a later GO or command line (read through a
-    one-batch root). `format` doesn't place comments inside a body again.
-  - **Notes for T9** (bodies as statements, the rest of the procedural
-    statements): replace `OpaqueBody` with statement lists in every module kind
-    (the modules golden's bodies move from text to trees; P1 checks them); a
-    function body is then one BEGIN…END or one RETURN and an optional `;` (156
-    after it: `MODULE_BODY_ROWS`, `pending T9`, become `stmt` rows); the
-    croaks above ("… not supported yet") are T9's; `drain` keeps recovery out
-    of bodies until they parse; an implicit EXEC (a batch's first statement a
-    bare procedure name) is still refused; THROW and other non-reserved
-    statement words follow ENABLE's rule (not in `STATEMENT_START`), and an
-    EXEC's bare-word argument already takes them; the `GO:` label row's
-    `strict` can move once labels parse. Whether a body's span starts right
-    after AS is open: a comment between AS and the first body token moves
-    before CREATE under `format`.
+    after an error, so one mistake gives one error). Rows:
+    `test/sqlserver/procedural-rows.ts`. BEGIN DIALOG / CONVERSATION and
+    BEGIN ATOMIC still croak "… not supported yet" (post-ship).
+    T9 adds, each as both servers read it (`test/sqlserver/control-rows.ts`,
+    swept on both before it was written):
+    - **Labels** are a token: a bare name touching a single `:` (`lbl:`, not
+      `lbl::`, `lbl :` or `[lbl]:`; lexer.ts's `label`, value with its `:`,
+      `labelName` without), a statement of their own wherever one starts,
+      after a `;`-less statement too (`SELECT 1 lbl: …`), never an alias or a
+      name; a reserved word is none (`select:` 102), `GO:` is one; after a
+      label any statement may follow, THROW and ENABLE included. JSON_OBJECT
+      (2022) reads a label as a one-word key, the word read as the expression
+      reader reads it. GOTO takes a bare name (`GOTO [lbl]` 102); a missing or
+      repeated label is the servers' 133 / 132.
+    - **WHILE** condition statement; BREAK / CONTINUE (135 / 136 outside a
+      WHILE are the servers'). **RETURN** takes a value when the next token
+      starts a scalar and isn't a reserved statement word (`RETURN SELECT 1`
+      is two statements; `RETURN` ⏎ `THROW 5, 'x', 1` reads `throw` as its
+      value and fails, as on both servers). **WAITFOR** DELAY | TIME and a
+      string or a variable (RECEIVE / GET CONVERSATION GROUP croak).
+    - **TRY…CATCH**: a TRY of at least one statement, a CATCH of any, `END
+      TRY` then `BEGIN CATCH` with no `;` between (102). **THROW**: none or
+      three arguments, the number and state a number (an optional minus) or a
+      variable, the message a string or a variable (no expression, money,
+      binary or NULL: 102 / 156; bare THROW outside CATCH is the servers'
+      10704). **RAISERROR** (message, severity, state [, argument …]) [WITH
+      LOG | NOWAIT | SETERROR, …]: literals or variables only, options any
+      order and repeated; another WITH word is the servers' 195.
+    - **Transactions**: BEGIN [DISTRIBUTED] TRAN | TRANSACTION [name | @v]
+      [WITH MARK ['description']] (a string name is 102; a name on the next
+      line is the name, `throw` included), COMMIT [TRAN | TRANSACTION [name] |
+      WORK] [WITH (DELAYED_DURABILITY = ON | OFF)], ROLLBACK [TRAN |
+      TRANSACTION [name] | WORK] (no WITH: 319), SAVE TRAN | TRANSACTION
+      name; TRAN, TRANSACTION and WORK kept as written.
+    - **Cursors**: DECLARE name [INSENSITIVE] [SCROLL] CURSOR [options] FOR
+      query [FOR UPDATE [OF columns] | FOR READ ONLY], alone in its DECLARE;
+      the options any order (conflicts are the servers' 1048 / 1049; an
+      unknown word their 155, a check made here); FOR UPDATE read by token
+      checks, never a recovering rule; FOR XML, INTO, an assignment and FOR
+      BROWSE in its query are the servers' (6819, 154, 16907). `DECLARE @c
+      CURSOR` (a cursor variable, in a list, no value) and `SET @c = CURSOR
+      …`. OPEN / CLOSE / DEALLOCATE [GLOBAL] name | @c (GLOBAL is the scope
+      only before a name: `OPEN global` names a cursor; SYMMETRIC / MASTER
+      after OPEN or CLOSE are keys, which croak, so the printer brackets a
+      cursor so named); FETCH [[NEXT | PRIOR | FIRST | LAST | ABSOLUTE n |
+      RELATIVE n] FROM] [GLOBAL] cursor [INTO @v, …] (an orientation needs
+      FROM; FROM kept as written; `FETCH next` names a cursor; after a
+      query's `OFFSET n ROWS` with no `;` a FETCH is that query's clause,
+      156, as on both servers).
+    - **EXEC's forms**: `WITH RECOMPILE | RESULT SETS UNDEFINED | NONE |
+      ((name type [COLLATE c] [NULL | NOT NULL], …) | AS OBJECT name | AS TYPE
+      name | AS FOR XML, …)`, each once; `EXEC (string [, value …]) [AS LOGIN
+      | USER = 'name'] [AT server | AT DATA_SOURCE name] [WITH RESULT SETS …]`
+      (values only with AT, RECOMPILE never). INSERT … EXEC reads the same
+      rule with `insert`: RESULT SETS there is 102 on both servers.
+      **EXECUTE AS** CALLER | LOGIN | USER = 'name' | @v [WITH NO REVERT |
+      COOKIE INTO @v] (SELF and OWNER 102; a bare name is the servers' 128, a
+      check made here) and **REVERT** [WITH COOKIE = value], dispatched in
+      grammar.ts before the EXEC rule (so `INSERT … EXECUTE AS` is 156 there).
+      The statement's kind is `executeAsStatement` (`executeAs` is T6b's
+      module option).
+    - **SET on a member**: `SET @v.member(arguments)` or `SET @v.member op
+      value`, the member of one or more parts.
+    - `UPDATE(column)` (grammar.ts) is a condition (one name part), a
+      trigger's; outside a trigger it is the servers' 140.
+  - `modules.ts` (T6b, T9): CREATE [OR ALTER] | ALTER PROC[EDURE], FUNCTION
+    and TRIGGER, headers (T6b) and bodies (T9), and ENABLE | DISABLE TRIGGER.
+    A procedure's or trigger's body is its statements after AS, to the
+    batch's end (a procedure's may be empty, a trigger's not: `AS ;` is 102);
+    a function's is one plain BEGIN…END (a scalar or table-variable function;
+    BEGIN TRY / TRAN is 102) or `RETURN query` (inline: a view's query, or a
+    WITH-led query in parentheses, `parenthesized`, which only an inline
+    RETURN takes), after an optional AS, then any `;`s and the batch's end
+    (156). Every body is read in body mode (`withinBody`, procedural.ts): a
+    SET QUOTED_IDENTIFIER or ANSI_DEFAULTS there never switches (probed on
+    both servers: not after a syntax error in the body either, S1, while the
+    same text at the top level switches; not under IF or TRY), and CREATE
+    VIEW, PROCEDURE, FUNCTION, TRIGGER and SCHEMA are 156 there (never 111;
+    the list's `body` flag; END and ELSE stay errors there, as in a batch:
+    `CREATE PROC p AS SELECT 1 END` is 102). An error in a header (CREATE to
+    AS) drains the batch (`drain`), so `diagnose` never resumes inside the
+    body, except where the servers read on (a name with a database part, 166;
+    a module inside IF / BEGIN…END, 156); an error in a procedure's or
+    trigger's body is recovered from inside the body (grammar.ts's `bodyList`,
+    still in body mode); one in a function's BEGIN…END, which has no recovery
+    of its own, drains. What the servers answered for headers
+    (`test/sqlserver/module-rows.ts`): names of two parts or `.p` (166), `#p`
+    for procedures only (1074), parameters `@p [AS] type [VARYING] [NULL |
+    NOT NULL] [= value] [OUTPUT | READONLY]` (a function's no OUTPUT 181,
+    cursor 5306, DEFAULT, VARYING), duplicates 134, options per kind (195 /
+    487 for another, 1039 twice, 1052, 10796), trigger events (1034, 1098; DDL
+    event names are the servers' 1084 / 1095 checks), 1094 for a schema on a
+    database or server trigger. Table types (`tables.ts`'s `tableTypeItems`,
+    a `TableRules` member: T4's items, then a pass refusing SPARSE,
+    FILESTREAM, named constraints, foreign keys, NOT FOR REPLICATION and a
+    trailing comma, and (T9) items with no column that isn't computed, 102;
+    PERSISTED stands, as both servers take it in DECLARE's and RETURNS' table
+    types). 111 for a module after a statement, beside the view's in
+    `oneOrEmpty`. The checks left to the servers in bodies: RETURN's value
+    where none belongs (178) or none where one does (1075), 154 (USE), 443 /
+    444 (side effects in a function, at creation), 140 (UPDATE() outside a
+    trigger). The printer writes no `;` after a module, refuses one not alone
+    in its list or nested in IF / BEGIN…END, writes the header, then `AS` on
+    a line of its own, then each body statement on its own line with its `;`
+    (a MERGE's own, never doubled) at column 0, or the function's BEGIN…END
+    or `RETURN query`; a view, module or schema in a body is
+    NotPrintableError. `format` places a procedure's or trigger's body
+    comments as a batch's (the header a unit, its inner comments before
+    CREATE; a comment on AS's row trails it; one between AS and the first
+    statement leads it); a function's comments move before CREATE.
   - **Notes for T10:** the fixtures (`test/fixtures/sqlserver/`, checked by
     `fixtures.test.ts`, the oracle's fixture check and script rows) are the
     README's schema-import examples; modules and ENABLE / DISABLE TRIGGER are
     in the coverage battery.
-  - **Notes for T9 and T10 (from T7):** INSERT's source reads procedural.ts's
-    EXEC rule, so EXEC's T9 forms (`WITH RESULT SETS`, `AT`) reach it there
-    too. A nested statement reader (IF,
-    BEGIN…END, a module body) gets MERGE's `;` check from the MERGE rule and
-    its printed `;` from print/dml.ts (a reader that adds its own prints
-    `;;`, which reads back alike). FOR
-    UPDATE in a cursor makes `update` a recovery stop inside DECLARE CURSOR.
-  - **Notes for T9 (after T8):** `EXECUTE AS` / `REVERT` are T9's; the
-    objects check's allowlist (`oracle-security.ts`'s `runnableProblems`)
-    refuses every statement kind it doesn't list (`RUNNABLE_KINDS`), so
-    EXECUTE AS, SETUSER and REVERT stay refused unless a slice adds them. A module's `WITH EXECUTE AS` names a
-    principal: if module rows ever run as the runner, hold that name to the
-    allowlist too. Never send a row through `sp_executesql` (tedious's
-    `execSql`): a SET there reverts when it returns, so PARSEONLY doesn't
-    hold and the row runs (T8 found this probing by hand); the sessions use
-    `execSqlBatch`, and `openAll()`'s canary proves PARSEONLY on each.
+  - **From T7 (MERGE):** a nested statement reader (IF, BEGIN…END, a module
+    body) gets MERGE's `;` check from the MERGE rule and its printed `;` from
+    print/dml.ts (IF / ELSE and BEGIN…END add their own and print `;;`, which
+    reads back alike; a module body doesn't double it).
+  - **From T8:** the objects check's allowlist (`oracle-security.ts`'s
+    `runnableProblems`) refuses every statement kind it doesn't list
+    (`RUNNABLE_KINDS`): EXECUTE AS and REVERT (T9) stay refused
+    (`oracle-security.test.ts`), as SETUSER will once it parses. Never send a
+    row through `sp_executesql` (tedious's `execSql`): a SET there reverts
+    when it returns, so PARSEONLY doesn't hold and the row runs; the sessions
+    use `execSqlBatch`, and `openAll()`'s canary proves PARSEONLY on each.
   - **Notes for T10 (after T8):** the README's not-yet-supported list gains
     SERVER ROLE, APPLICATION ROLE, CLR types, ALTER DATABASE, CREATE
     DATABASE's file and option clauses, DATABASE SCOPED CREDENTIAL / AUDIT
@@ -1676,6 +1744,13 @@ internals and grammar-authoring gotchas.
   from sqlpackage's `/Action:Script`; each parses, prints and parses back to
   the same tree, LF and CRLF, keeps its comments through `format`, and stays in
   a scratch database: `outsideScratch`).
+  T9 adds `control.test.ts` (WHILE, labels and GOTO, RETURN, WAITFOR,
+  TRY…CATCH, THROW, RAISERROR and transactions: trees, messages, boundaries,
+  500-deep nesting) and `cursors.test.ts` (cursors, EXEC's forms, EXECUTE AS,
+  REVERT, SET on a member) with `control-rows.ts` (their oracle rows, spread
+  into `procedural-rows.ts`), and `oracle-control.ts` with
+  `oracle-control.test.ts` (the control-flow run check's allowlist, without a
+  server). The module and procedural goldens hold T9's kinds.
   T7 adds `dml.test.ts` (DML trees, spans, messages, boundaries, recovery
   and long inputs) and `dml-print.test.ts` (P1–P4, the family golden
   `../stringify.sqlserver.dml.golden.sql`, the spellings and the trees no
@@ -1684,8 +1759,7 @@ internals and grammar-authoring gotchas.
   `../sqlserver-adapter.ts` gives the runners an
   expression, a condition, a statements and a scripts adapter per mode (the
   scripts adapter's `parse` / `diagnose` are `parseScript` / `diagnoseScript`;
-  every adapter's `format` is print/format.ts's, and `bodiesWithoutComments`
-  normalises module bodies for format's same-tree check); the coverage battery
+  every adapter's `format` is print/format.ts's); the coverage battery
   measures through the scripts adapter. And the server oracle.
   `oracle-corpus.ts` lists the rows. `sql` rows are whole batches the parser
   doesn't read yet (the sentinels and `lexer-rows.ts`'s lexer rows; a row that
@@ -1838,6 +1912,20 @@ internals and grammar-authoring gotchas.
   (sorted). DML TOP, UPDATE … FROM and a MERGE UPDATE may pick different
   rows on two runs, so those compare errors, counts and plans only. The
   query check's floors apply.
+  T9's module rows give each body statement kind a module created on both
+  servers from its printed form; a row whose body holds EXECUTE AS (the
+  module check's database has no scratch principals) or a DDL trigger whose
+  T9 body would run when the check drops objects between rows carries a
+  `parseOnly` reason, and the module check never creates it
+  (`moduleCreatable`). T9 adds the control-flow run check: each `run: true`
+  row (`control-rows.ts`) that `oracle-control.ts`'s allowlist admits, for
+  the tree and its printed form alike (control flow over variables, table
+  variables, `#temp` tables, the fixture's `t` and `u` and LOCAL cursors; no
+  EXEC, transaction, WAITFOR, EXECUTE AS / REVERT, GLOBAL cursor, volatile
+  call or remote source), runs on a fresh session in the seeded query
+  database, beside its printed form, under its mode, and the two must give
+  the same events (`Session.trace`: messages, errors, result sets and rows,
+  in order) and leave no transaction open; at least 40 rows run per server.
   Every session that sends rows under PARSEONLY first proves it holds
   (`openAll()`'s canary: a CREATE ROLE under PARSEONLY must leave no role).
   The sessions send whole batches (`execSqlBatch`); never send a row through

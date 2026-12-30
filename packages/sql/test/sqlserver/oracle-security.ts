@@ -18,8 +18,9 @@
 //   only read, as a runner that can't reach another database)
 //   (`runnableProblems`, `rowProblems`): no server-level permission and no
 //   HASHED password. A row it refuses must
-//   carry a `parseOnly` reason. (EXECUTE AS, SETUSER and REVERT are refused
-//   as kinds the allowlist doesn't read, once the parser reads them: T9.)
+//   carry a `parseOnly` reason. EXECUTE AS and REVERT (T9) are refused as
+//   kinds the allowlist doesn't read (oracle-security.test.ts pins it), as
+//   SETUSER will be once the parser reads it.
 // - Committed rows hold only the placeholder password 'pw' (or the dummy hash
 //   0x0200) (`passwordProblems`). `prepare` replaces each placeholder with the
 //   run's password and gives logins and databases a run suffix, token by

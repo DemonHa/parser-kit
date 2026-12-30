@@ -1,6 +1,7 @@
-// SQL Server's SET and USE statements (T6), as both servers read them
-// (test/sqlserver/script-rows.ts). T9 adds the rest of the procedural
-// statements here. Unexported until the dialect ships.
+// SQL Server's procedural statements, as both servers read them: SET and USE
+// (T6a, test/sqlserver/script-rows.ts), IF, BEGIN…END, DECLARE, EXEC and PRINT
+// (T6b, procedural-rows.ts) and the rest (T9, control-rows.ts). Unexported
+// until the dialect ships.
 //
 // - `SET name [, name …] ON | OFF`: any option name (an unknown one is the
 //   servers' 195 check); `SET STATISTICS IO, TIME … ON | OFF` and `SET OFFSETS
@@ -19,19 +20,38 @@
 // - `IF condition statement [ELSE statement]`, `;`s allowed before ELSE, and
 //   `BEGIN statement … END`: their statements are read by grammar.ts (a view or
 //   module there is 156; IF reaches the QUOTED_IDENTIFIER switch through SET).
-// - `DECLARE @v [AS] type [= expr], …` or one `@t [AS] TABLE (…)`; cursors are T9's.
+// - `DECLARE @v [AS] type [= expr], …` or one `@t [AS] TABLE (…)` (T9: or a
+//   cursor variable, or one cursor).
 // - `EXEC[UTE] [@r =] name [;n] [[@p =] value [OUTPUT], …]` and `EXEC (string + …)`:
 //   a value is a literal (a number or money after an optional minus), a variable,
 //   DEFAULT or a bare word (any non-reserved word, statement words included: the
 //   servers read `EXEC p` ⏎ `THROW …` as an argument); a named argument can't be
 //   followed by a positional one (119) and OUTPUT takes a variable (179), checks
-//   made here. `… AT`, `… AS USER | LOGIN`, `WITH …` and EXECUTE AS are T9's.
+//   made here.
 // - `PRINT expr`.
+//
+// T9 adds, as both servers read them (test/sqlserver/control-rows.ts; the
+// details are in packages/sql/AGENTS.md):
+// - WHILE, BREAK, CONTINUE, GOTO and labels (a label is a lexer token: `lbl:`),
+//   RETURN (a value when a scalar starts after it and no statement word does)
+//   and WAITFOR DELAY | TIME;
+// - BEGIN TRY … END TRY BEGIN CATCH … END CATCH, THROW (no or three
+//   arguments; a statement word only where a statement starts, as ENABLE),
+//   RAISERROR with its options;
+// - BEGIN [DISTRIBUTED] TRAN, COMMIT, ROLLBACK, SAVE TRAN;
+// - DECLARE … CURSOR (both forms), cursor variables, `SET @c = CURSOR …`,
+//   OPEN, FETCH, CLOSE and DEALLOCATE (OPEN / CLOSE of keys croak);
+// - EXEC's `WITH RECOMPILE | RESULT SETS …`, EXEC (string)'s values, AS and AT
+//   (INSERT … EXEC refuses RESULT SETS), EXECUTE AS and REVERT;
+// - `SET @v.member (…)` and `SET @v.member op value`;
+// - body mode (`withinBody`): a module's body is read in it (modules.ts), and
+//   the SET rule switches no QUOTED_IDENTIFIER there.
 
-import { describeFound, type ParseContext, type Span, type Token } from "@parser-kit/core";
+import { describeFound, type ParseContext, type Position, type Span, type Token } from "@parser-kit/core";
 import type { AssignOp, DataType, Expr, Stmt } from "./grammar";
-import { rawName, type SqlserverTokenType } from "./lexer";
+import { labelName, rawName, type SqlserverTokenType } from "./lexer";
 import { switchQuotedIdentifier } from "./script";
+import type { Query } from "./select";
 import { RESERVED } from "./server-lists";
 import type { TableItem } from "./tables";
 
@@ -53,7 +73,28 @@ export type ProceduralStmt =
   | DeclareTable
   | Exec
   | ExecString
-  | Print;
+  | Print
+  | While<Stmt>
+  | Break
+  | Continue
+  | Goto
+  | Label
+  | Return
+  | Waitfor
+  | TryCatch<Stmt>
+  | Throw
+  | Raiserror
+  | BeginTransaction
+  | Commit
+  | Rollback
+  | SaveTransaction
+  | DeclareCursor
+  | SetCursor
+  | CursorStatement
+  | Fetch
+  | ExecuteAs
+  | Revert
+  | SetMember;
 
 /** `IF condition then [ELSE else]`. */
 export interface If<S> {
@@ -71,10 +112,222 @@ export interface Block<S> {
   span: Span;
 }
 
+/** `WHILE condition body` (T9). */
+export interface While<S> {
+  kind: "while";
+  condition: Expr;
+  body: S;
+  span: Span;
+}
+
+/** `BREAK` (T9). */
+export interface Break {
+  kind: "break";
+  span: Span;
+}
+
+/** `CONTINUE` (T9). */
+export interface Continue {
+  kind: "continue";
+  span: Span;
+}
+
+/** `GOTO label` (T9): the label as written. */
+export interface Goto {
+  kind: "goto";
+  label: string;
+  span: Span;
+}
+
+/** `name:`, a label (T9): a statement of its own; the name as written, without its `:`. */
+export interface Label {
+  kind: "label";
+  name: string;
+  span: Span;
+}
+
+/** `RETURN [value]` (T9). */
+export interface Return {
+  kind: "return";
+  value?: Expr;
+  span: Span;
+}
+
+/** `WAITFOR DELAY | TIME value` (T9): a string or a variable. */
+export interface Waitfor {
+  kind: "waitfor";
+  mode: "delay" | "time";
+  value: Expr;
+  span: Span;
+}
+
+/** `BEGIN TRY … END TRY BEGIN CATCH … END CATCH` (T9): a TRY of at least one statement; a CATCH may be empty. */
+export interface TryCatch<S> {
+  kind: "tryCatch";
+  try: S[];
+  catch: S[];
+  span: Span;
+}
+
+/** `THROW [error, message, state]` (T9): each a literal or a variable. */
+export interface Throw {
+  kind: "throw";
+  arguments?: { error: Expr; message: Expr; state: Expr };
+  span: Span;
+}
+
+/** `RAISERROR (message, severity, state [, argument …]) [WITH option, …]` (T9); options as written, repeats kept. */
+export interface Raiserror {
+  kind: "raiserror";
+  message: Expr;
+  severity: Expr;
+  state: Expr;
+  arguments: Expr[];
+  options: ("log" | "nowait" | "seterror")[];
+  span: Span;
+}
+
+/** A transaction's or savepoint's name: a name as written, or a variable. */
+export type TransactionName = { name: string } | { variable: string };
+
+/** `BEGIN [DISTRIBUTED] TRAN | TRANSACTION [name [WITH MARK ['description']]]` (T9). */
+export interface BeginTransaction {
+  kind: "beginTransaction";
+  distributed?: true;
+  word: "tran" | "transaction";
+  name?: TransactionName;
+  mark?: { description?: Expr };
+  span: Span;
+}
+
+/** `COMMIT [TRAN | TRANSACTION [name] | WORK] [WITH (DELAYED_DURABILITY = ON | OFF)]` (T9). */
+export interface Commit {
+  kind: "commit";
+  word?: "tran" | "transaction" | "work";
+  name?: TransactionName;
+  delayedDurability?: boolean;
+  span: Span;
+}
+
+/** `ROLLBACK [TRAN | TRANSACTION [name] | WORK]` (T9). */
+export interface Rollback {
+  kind: "rollback";
+  word?: "tran" | "transaction" | "work";
+  name?: TransactionName;
+  span: Span;
+}
+
+/** `SAVE TRAN | TRANSACTION name` (T9). */
+export interface SaveTransaction {
+  kind: "saveTransaction";
+  word: "tran" | "transaction";
+  name: TransactionName;
+  span: Span;
+}
+
+/** A cursor's query and options (T9), as DECLARE … CURSOR and `SET @c = CURSOR` hold them. */
+export interface CursorDefinition {
+  /** The T-SQL options after CURSOR (LOCAL, SCROLL, STATIC …), lower case, in source order. */
+  options: string[];
+  query: Query;
+  /** `FOR UPDATE [OF columns]` (columns of one or more parts) or `FOR READ ONLY`. */
+  forUpdate?: { columns: string[][] } | "readOnly";
+}
+
+/** `DECLARE name [INSENSITIVE] [SCROLL] CURSOR [options] FOR query [FOR …]` (T9). */
+export interface DeclareCursor extends CursorDefinition {
+  kind: "declareCursor";
+  name: string;
+  /** The ISO words before CURSOR, lower case, in source order. */
+  iso: ("insensitive" | "scroll")[];
+  span: Span;
+}
+
+/** `SET @c = CURSOR [options] FOR query [FOR …]` (T9). */
+export interface SetCursor extends CursorDefinition {
+  kind: "setCursor";
+  variable: string;
+  span: Span;
+}
+
+/** A cursor named by a statement: `[GLOBAL] name` or a cursor variable. */
+export type CursorRef = { global?: true; name: string } | { variable: string };
+
+/** `OPEN | CLOSE | DEALLOCATE cursor` (T9). */
+export interface CursorStatement {
+  kind: "openCursor" | "closeCursor" | "deallocateCursor";
+  cursor: CursorRef;
+  span: Span;
+}
+
+/** `FETCH [[orientation] FROM] cursor [INTO @v, …]` (T9). */
+export interface Fetch {
+  kind: "fetch";
+  orientation?: "next" | "prior" | "first" | "last" | "absolute" | "relative";
+  /** ABSOLUTE's and RELATIVE's row: a number (an optional minus) or a variable. */
+  offset?: Expr;
+  /** FROM was written (kept: `FETCH c` and `FETCH FROM c` both stand). */
+  from?: true;
+  cursor: CursorRef;
+  into: string[];
+  span: Span;
+}
+
+/** `EXEC[UTE] AS CALLER | LOGIN = 'name' | USER = 'name' [WITH NO REVERT | COOKIE INTO @v]` (T9). */
+export interface ExecuteAs {
+  kind: "executeAsStatement";
+  /** EXEC was written (EXECUTE otherwise). */
+  exec?: true;
+  as: "caller" | { principal: "login" | "user"; name: Expr };
+  noRevert?: true;
+  cookie?: string;
+  span: Span;
+}
+
+/** `REVERT [WITH COOKIE = value]` (T9). */
+export interface Revert {
+  kind: "revert";
+  cookie?: Expr;
+  span: Span;
+}
+
+/** `SET @v.member (arguments)` (a method) or `SET @v.member op value` (a property): T9. */
+export interface SetMember {
+  kind: "setMember";
+  variable: string;
+  /** The member's dotted path (one or more parts), as written. */
+  member: string[];
+  arguments?: Expr[];
+  op?: AssignOp;
+  value?: Expr;
+  span: Span;
+}
+
+/** One column of a result set: `name type [COLLATE c] [NULL | NOT NULL]`. */
+export interface ResultColumn {
+  name: string;
+  type: DataType;
+  collate?: string;
+  nullable?: boolean;
+  span: Span;
+}
+
+/** One result set of `WITH RESULT SETS (…)`. */
+export type ResultSet =
+  | { kind: "columns"; columns: ResultColumn[]; span: Span }
+  | { kind: "asObject" | "asType"; name: string[]; span: Span }
+  | { kind: "asForXml"; span: Span };
+
+/** One of EXEC's `WITH` options. */
+export type ExecOption =
+  | { kind: "recompile"; span: Span }
+  | { kind: "resultSets"; sets: "undefined" | "none" | ResultSet[]; span: Span };
+
 /** One variable of a DECLARE: `@v type [= value]` (`AS` dropped). */
 export interface DeclaredVariable {
   name: string;
-  type: DataType;
+  /** A data type, or a cursor variable (T9: no value). */
+  type: DataType | { kind: "cursor" };
   value?: Expr;
   span: Span;
 }
@@ -117,6 +370,8 @@ export interface Exec {
   procedure: string[] | { variable: string };
   number?: string;
   arguments: ExecArgument[];
+  /** `WITH RECOMPILE | RESULT SETS …, …` (T9). */
+  options?: ExecOption[];
   span: Span;
 }
 
@@ -124,6 +379,14 @@ export interface Exec {
 export interface ExecString {
   kind: "execString";
   parts: Expr[];
+  /** Values after the string (T9: `EXEC ('… ?', value) AT server` only). */
+  arguments?: ExecArgument[];
+  /** `AS LOGIN | USER = 'name'` (T9). */
+  as?: { principal: "login" | "user"; name: Expr };
+  /** `AT server` or `AT DATA_SOURCE name` (T9). */
+  at?: { dataSource?: true; name: string };
+  /** `WITH RESULT SETS …` (T9; RECOMPILE is 102 here). */
+  options?: ExecOption[];
   span: Span;
 }
 
@@ -255,6 +518,29 @@ const OWN_FORMS: ReadonlySet<string> = new Set([
 /** The largest LOCK_TIMEOUT (102 past an int on the servers). */
 const INT_MAX = 2147483647;
 
+// --- module bodies (T9) ---
+
+/**
+ * The parse contexts reading a module's body now (modules.ts): a SET there
+ * never switches QUOTED_IDENTIFIER, as on both servers.
+ */
+const bodies = new WeakMap<object, number>();
+
+/** Runs `read` in body mode for `ctx` (nesting counts). */
+export const withinBody = <T>(ctx: Ctx, read: () => T): T => {
+  bodies.set(ctx, (bodies.get(ctx) ?? 0) + 1);
+  try {
+    return read();
+  } finally {
+    const depth = bodies.get(ctx)! - 1;
+    if (depth === 0) bodies.delete(ctx);
+    else bodies.set(ctx, depth);
+  }
+};
+
+/** Whether `ctx` is reading a module's body. */
+export const inBody = (ctx: Ctx): boolean => bodies.has(ctx);
+
 // --- the rules ---
 
 export interface ProceduralDeps {
@@ -266,10 +552,12 @@ export interface ProceduralDeps {
   dataType: (ctx: Ctx) => DataType;
   /** A table type's `( items )`, the cursor on `(` (tables.ts). */
   tableTypeItems: (ctx: Ctx) => TableItem[];
-  /** One statement where IF or BEGIN…END holds one (grammar.ts: no view or module there). */
+  /** One statement where IF or WHILE holds one (grammar.ts: no view or module there). */
   nestedStatement: (ctx: Ctx) => Stmt;
-  /** BEGIN…END's statements up to END (grammar.ts), the cursor after BEGIN. */
-  nestedList: (ctx: Ctx) => Stmt[];
+  /** BEGIN…END's statements up to END (grammar.ts, which consumes END), the cursor after BEGIN; `empty` allows none. */
+  nestedList: (ctx: Ctx, empty?: boolean) => Stmt[];
+  /** A statement's own query (select.ts), as a cursor's FOR reads it. */
+  query: (ctx: Ctx) => Query;
 }
 
 export interface ProceduralRules {
@@ -279,14 +567,24 @@ export interface ProceduralRules {
   use(ctx: Ctx): Use;
   /** IF, the cursor on IF. */
   if(ctx: Ctx): If<Stmt>;
-  /** BEGIN…END, the cursor on BEGIN. */
-  block(ctx: Ctx): Block<Stmt>;
+  /** BEGIN…END, BEGIN TRY…END CATCH or BEGIN [DISTRIBUTED] TRAN, the cursor on BEGIN. */
+  block(ctx: Ctx): Block<Stmt> | TryCatch<Stmt> | BeginTransaction;
   /** DECLARE, the cursor on DECLARE. */
-  declare(ctx: Ctx): Declare | DeclareTable;
-  /** EXEC or EXECUTE, the cursor on it. */
-  exec(ctx: Ctx): Exec | ExecString;
+  declare(ctx: Ctx): Declare | DeclareTable | DeclareCursor;
+  /** EXEC or EXECUTE, the cursor on it; `insert` for INSERT … EXEC (no RESULT SETS: 102). */
+  exec(ctx: Ctx, insert?: boolean): Exec | ExecString;
+  /** EXEC[UTE] AS or REVERT, the cursor on EXEC, EXECUTE or REVERT. */
+  context(ctx: Ctx): ExecuteAs | Revert;
+  /** OPEN, CLOSE, DEALLOCATE or FETCH, the cursor on it. */
+  cursor(ctx: Ctx): CursorStatement | Fetch;
   /** PRINT, the cursor on PRINT. */
   print(ctx: Ctx): Print;
+  /** WHILE, the cursor on WHILE. */
+  while(ctx: Ctx): While<Stmt>;
+  /** BREAK, CONTINUE, GOTO, a label, RETURN, WAITFOR, THROW or RAISERROR, the cursor on its first token. */
+  simple(ctx: Ctx): Break | Continue | Goto | Label | Return | Waitfor | Throw | Raiserror;
+  /** COMMIT, ROLLBACK or SAVE, the cursor on it. */
+  transaction(ctx: Ctx): Commit | Rollback | SaveTransaction;
 }
 
 /** A variable's name token: `@v`, and `@@v` (a system-variable token), which DECLARE and parameters take as a name. */
@@ -348,6 +646,7 @@ export const proceduralRules = ({
   tableTypeItems,
   nestedStatement,
   nestedList,
+  query,
 }: ProceduralDeps): ProceduralRules => {
   /** ON or OFF, the switch made where it ends when `switches` says which setting it sets. */
   const onOff = (ctx: Ctx, switches?: "quoted_identifier"): boolean => {
@@ -355,7 +654,8 @@ export const proceduralRules = ({
     if (!isWord(tok, "on", "off")) return expected(ctx, "ON or OFF");
     ctx.next();
     const on = tok!.value === "on";
-    if (switches !== undefined) switchQuotedIdentifier(tok!, on);
+    // Never inside a module's body (T9): the servers switch nothing there, even after an error.
+    if (switches !== undefined && !inBody(ctx)) switchQuotedIdentifier(tok!, on);
     return on;
   };
 
@@ -446,11 +746,16 @@ export const proceduralRules = ({
     const tok = ctx.peek();
     if (tok?.type === "variable") {
       ctx.next();
-      if (isPunc(ctx.peek(), ".")) return ctx.croak("SET on a variable's property or method is not supported yet");
+      if (isPunc(ctx.peek(), ".")) return setMember(ctx, start, tok.value);
       const op = ctx.peek();
       if (op?.type !== "op" || !ASSIGN.has(op.value)) return expected(ctx, '"=" or a compound assignment');
       ctx.next();
-      if (isWord(ctx.peek(), "cursor")) return ctx.croak("SET @variable = CURSOR is not supported yet");
+      if (isWord(ctx.peek(), "cursor")) {
+        // `+= CURSOR` is 156 on both servers.
+        if (op.value !== "=") return expected(ctx, "an expression");
+        ctx.next();
+        return { kind: "setCursor", variable: tok.value, ...cursorDefinition(ctx), span: ctx.spanFrom(start) };
+      }
       const valueExpr = expression(ctx);
       return {
         kind: "setVariable",
@@ -558,22 +863,57 @@ export const proceduralRules = ({
     return { kind: "if", condition: cond, then, else: otherwise, span: ctx.spanFrom(start) };
   };
 
-  /** BEGIN's other statements (T9's): BEGIN TRAN, TRY, … */
+  /** BEGIN's statements no slice reads yet (Service Broker, native compilation). */
   const BEGIN_LATER: Readonly<Record<string, string>> = {
-    tran: "BEGIN TRANSACTION",
-    transaction: "BEGIN TRANSACTION",
-    distributed: "BEGIN DISTRIBUTED TRANSACTION",
-    try: "BEGIN TRY",
-    catch: "BEGIN CATCH",
     dialog: "BEGIN DIALOG",
     conversation: "BEGIN CONVERSATION",
     atomic: "BEGIN ATOMIC",
   };
 
-  const block = (ctx: Ctx): Block<Stmt> => {
+  /** `BEGIN [DISTRIBUTED] TRAN | TRANSACTION …`, the cursor on TRAN, TRANSACTION or DISTRIBUTED. */
+  const beginTransaction = (ctx: Ctx, start: Position): BeginTransaction => {
+    const distributed = eatWordHere(ctx, "distributed");
+    const word = tranWord(ctx);
+    if (word === undefined) return expected(ctx, "TRAN or TRANSACTION");
+    const name = transactionName(ctx);
+    let mark: BeginTransaction["mark"];
+    if (isWord(ctx.peek(), "with") && isWord(ctx.peekAhead(1), "mark")) {
+      ctx.next();
+      ctx.next();
+      const tok = ctx.peek();
+      mark =
+        tok?.type === "string" || tok?.type === "nstring" || tok?.type === "variable"
+          ? { description: simpleValue(ctx, "a description") }
+          : {};
+    }
+    return {
+      kind: "beginTransaction",
+      ...(distributed && { distributed: true as const }),
+      word,
+      ...(name !== undefined && { name }),
+      ...(mark !== undefined && { mark }),
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  /** `BEGIN TRY … END TRY BEGIN CATCH … END CATCH`, the cursor on TRY. */
+  const tryCatch = (ctx: Ctx, start: Position): TryCatch<Stmt> => {
+    ctx.next();
+    const tried = nestedList(ctx);
+    expectWordHere(ctx, "try");
+    expectWordHere(ctx, "begin");
+    expectWordHere(ctx, "catch");
+    const caught = nestedList(ctx, true);
+    expectWordHere(ctx, "catch");
+    return { kind: "tryCatch", try: tried, catch: caught, span: ctx.spanFrom(start) };
+  };
+
+  const block = (ctx: Ctx): Block<Stmt> | TryCatch<Stmt> | BeginTransaction => {
     const start = ctx.position();
     ctx.next();
     const tok = ctx.peek();
+    if (isWord(tok, "try")) return tryCatch(ctx, start);
+    if (isWord(tok, "tran", "transaction", "distributed")) return beginTransaction(ctx, start);
     if (tok?.type === "ident" && Object.hasOwn(BEGIN_LATER, tok.value)) {
       return ctx.croak(`${BEGIN_LATER[tok.value]} is not supported yet`);
     }
@@ -581,24 +921,253 @@ export const proceduralRules = ({
     return { kind: "block", statements, span: ctx.spanFrom(start) };
   };
 
+  // --- WHILE, the jumps, RETURN, WAITFOR, THROW and RAISERROR (T9) ---
+
+  const whileStatement = (ctx: Ctx): While<Stmt> => {
+    const start = ctx.position();
+    ctx.next();
+    const cond = condition(ctx);
+    const body = nestedStatement(ctx);
+    return { kind: "while", condition: cond, body, span: ctx.spanFrom(start) };
+  };
+
+  /**
+   * A literal (a number or money after an optional minus, a string, a binary)
+   * or a variable: what THROW, RAISERROR and WAITFOR take (an operator or a
+   * call there is 102 on both servers).
+   */
+  const simpleValue = (ctx: Ctx, what: string): Expr => {
+    const tok = ctx.peek();
+    if (tok?.type === "string" || tok?.type === "nstring") {
+      ctx.next();
+      return {
+        kind: "string",
+        value: tok.value,
+        ...(tok.type === "nstring" && { national: true }),
+        span: tok.position,
+      };
+    }
+    if (tok?.type === "variable") {
+      ctx.next();
+      return { kind: "variable", name: tok.value, span: tok.position };
+    }
+    if (tok?.type === "binary") {
+      ctx.next();
+      return { kind: "hex", value: tok.value, span: tok.position };
+    }
+    const start = ctx.position();
+    const negative = isOp(tok, "-");
+    if (negative) ctx.next();
+    const lit = ctx.peek();
+    let literal: Expr;
+    if (lit?.type === "number") literal = { kind: "number", raw: lit.value, span: lit.position };
+    else if (lit?.type === "money") literal = { kind: "money", raw: lit.value, span: lit.position };
+    else return expected(ctx, negative ? "a number" : what);
+    ctx.next();
+    return negative ? { kind: "unary", op: "-", operand: literal, span: ctx.spanFrom(start) } : literal;
+  };
+
+  /** One of THROW's arguments: a variable, or a number (an optional minus) or a string as `kind` says. */
+  const throwValue = (ctx: Ctx, kind: "number" | "string", what: string): Expr => {
+    const tok = ctx.peek();
+    if (tok?.type === "variable") return simpleValue(ctx, what);
+    if (
+      kind === "string" ? tok?.type === "string" || tok?.type === "nstring" : tok?.type === "number" || isOp(tok, "-")
+    ) {
+      const value = simpleValue(ctx, what);
+      if (value.kind === "unary" && value.operand.kind !== "number") return expected(ctx, "a number");
+      return value;
+    }
+    return expected(ctx, what);
+  };
+
+  /** Whether RETURN takes a value starting at `tok`: anything that starts a scalar, statement words aside. */
+  const startsReturnValue = (tok: Tok | null): boolean => {
+    if (tok === null) return false;
+    switch (tok.type) {
+      case "ident":
+        return !isReserved(tok) || RETURN_WORDS.has(tok.value);
+      case "punc":
+        return tok.value === "(" || tok.value === "{";
+      case "op":
+        return tok.value === "-" || tok.value === "+" || tok.value === "~";
+      case "label":
+      case "comment":
+      case "go":
+        return false;
+      default:
+        return true;
+    }
+  };
+
+  const simple = (ctx: Ctx): Break | Continue | Goto | Label | Return | Waitfor | Throw | Raiserror => {
+    const start = ctx.position();
+    const tok = ctx.next()!;
+    if (tok.type === "label") {
+      // A reserved word is no label (`select:` is 102 on both servers).
+      if (RESERVED.has(labelName(tok).toUpperCase())) {
+        return ctx.croak(`Expected a statement but found "${tok.value}"`, tok.position.start, tok.position.end);
+      }
+      return { kind: "label", name: labelName(tok, true), span: tok.position };
+    }
+    switch (tok.value) {
+      case "break":
+        return { kind: "break", span: tok.position };
+      case "continue":
+        return { kind: "continue", span: tok.position };
+      case "goto": {
+        const target = ctx.peek();
+        // A bare name (`GOTO [lbl]` is 102 on both servers).
+        if (target?.type !== "ident" || isReserved(target)) return expected(ctx, "a label");
+        ctx.next();
+        return { kind: "goto", label: rawName(target), span: ctx.spanFrom(start) };
+      }
+      case "return": {
+        if (!startsReturnValue(ctx.peek())) return { kind: "return", span: tok.position };
+        const value = expression(ctx);
+        return { kind: "return", value, span: ctx.spanFrom(start) };
+      }
+      case "waitfor": {
+        const mode = ctx.peek();
+        if (isPunc(mode, "(")) return ctx.croak("WAITFOR (RECEIVE | GET CONVERSATION GROUP …) is not supported yet");
+        if (!isWord(mode, "delay", "time")) return expected(ctx, "DELAY or TIME");
+        ctx.next();
+        const value = ctx.peek();
+        if (value?.type !== "string" && value?.type !== "nstring" && value?.type !== "variable") {
+          return expected(ctx, "a string or a variable");
+        }
+        return {
+          kind: "waitfor",
+          mode: mode!.value as "delay" | "time",
+          value: simpleValue(ctx, "a string"),
+          span: ctx.spanFrom(start),
+        };
+      }
+      case "throw": {
+        if (!startsThrowArgument(ctx.peek())) return { kind: "throw", span: tok.position };
+        // Each a variable, or a number (after an optional minus) / a string for the message: no money,
+        // binary or NULL (102 / 156 on both servers).
+        const error = throwValue(ctx, "number", "an error number");
+        expectPunc(ctx, ",");
+        const message = throwValue(ctx, "string", "a message");
+        expectPunc(ctx, ",");
+        const state = throwValue(ctx, "number", "a state");
+        return { kind: "throw", arguments: { error, message, state }, span: ctx.spanFrom(start) };
+      }
+      default: {
+        // RAISERROR (message, severity, state [, argument …]) [WITH LOG | NOWAIT | SETERROR, …]
+        expectPunc(ctx, "(");
+        const message = simpleValue(ctx, "a message");
+        expectPunc(ctx, ",");
+        const severity = simpleValue(ctx, "a severity");
+        expectPunc(ctx, ",");
+        const state = simpleValue(ctx, "a state");
+        const args: Expr[] = [];
+        while (isPunc(ctx.peek(), ",")) {
+          ctx.next();
+          args.push(simpleValue(ctx, "an argument"));
+        }
+        expectPunc(ctx, ")");
+        const options: Raiserror["options"] = [];
+        // A WITH after RAISERROR is always its options, as both servers read it (`WITH c AS (…)` is 195).
+        if (isWord(ctx.peek(), "with")) {
+          ctx.next();
+          for (;;) {
+            const option = ctx.peek();
+            if (!isWord(option, "log", "nowait", "seterror")) return expected(ctx, "LOG, NOWAIT or SETERROR");
+            ctx.next();
+            options.push(option!.value as "log" | "nowait" | "seterror");
+            if (!isPunc(ctx.peek(), ",")) break;
+            ctx.next();
+          }
+        }
+        return { kind: "raiserror", message, severity, state, arguments: args, options, span: ctx.spanFrom(start) };
+      }
+    }
+  };
+
+  // --- transactions (T9) ---
+
+  /** TRAN or TRANSACTION, if the cursor is on one (consumed). */
+  const tranWord = (ctx: Ctx): "tran" | "transaction" | undefined => {
+    const tok = ctx.peek();
+    if (!isWord(tok, "tran", "transaction")) return undefined;
+    ctx.next();
+    return tok!.value as "tran" | "transaction";
+  };
+
+  /** A transaction's or savepoint's name, if one stands at the cursor: a name (not reserved) or a variable. */
+  const transactionName = (ctx: Ctx): TransactionName | undefined => {
+    const tok = ctx.peek();
+    if (tok?.type === "variable") {
+      ctx.next();
+      return { variable: tok.value };
+    }
+    if (!isNameToken(tok)) return undefined;
+    ctx.next();
+    return { name: nameText(tok!) };
+  };
+
+  const transaction = (ctx: Ctx): Commit | Rollback | SaveTransaction => {
+    const start = ctx.position();
+    const verb = ctx.next()!.value;
+    if (verb === "save") {
+      const word = tranWord(ctx);
+      if (word === undefined) return expected(ctx, "TRAN or TRANSACTION");
+      const name = transactionName(ctx);
+      if (name === undefined) return expected(ctx, "a savepoint name");
+      return { kind: "saveTransaction", word, name, span: ctx.spanFrom(start) };
+    }
+    let word: Commit["word"] = tranWord(ctx);
+    let name: TransactionName | undefined;
+    if (word !== undefined) name = transactionName(ctx);
+    else if (eatWordHere(ctx, "work")) word = "work";
+    const head = { ...(word !== undefined && { word }), ...(name !== undefined && { name }) };
+    if (verb === "rollback") return { kind: "rollback", ...head, span: ctx.spanFrom(start) };
+    let delayedDurability: boolean | undefined;
+    // WITH ( starts COMMIT's option; WITH before a name is the next statement's CTE (319 without `;`).
+    if (isWord(ctx.peek(), "with") && isPunc(ctx.peekAhead(1), "(")) {
+      ctx.next();
+      ctx.next();
+      expectWordHere(ctx, "delayed_durability");
+      if (!isOp(ctx.peek(), "=")) return expected(ctx, '"="');
+      ctx.next();
+      const value = ctx.peek();
+      if (!isWord(value, "on", "off")) return expected(ctx, "ON or OFF");
+      ctx.next();
+      delayedDurability = value!.value === "on";
+      expectPunc(ctx, ")");
+    }
+    return {
+      kind: "commit",
+      ...head,
+      ...(delayedDurability !== undefined && { delayedDurability }),
+      span: ctx.spanFrom(start),
+    };
+  };
+
   // --- DECLARE ---
 
-  const declare = (ctx: Ctx): Declare | DeclareTable => {
+  const declare = (ctx: Ctx): Declare | DeclareTable | DeclareCursor => {
     const start = ctx.position();
     ctx.next();
     const variables: DeclaredVariable[] = [];
     for (;;) {
       const vstart = ctx.position();
       const tok = ctx.peek();
-      if (
-        isWord(ctx.peekAhead(1), "cursor") ||
-        (isWord(ctx.peekAhead(1), "as") && isWord(ctx.peekAhead(2), "cursor"))
-      ) {
-        return ctx.croak("DECLARE … CURSOR is not supported yet");
-      }
+      // `DECLARE name [INSENSITIVE] [SCROLL] CURSOR …`: a cursor, alone in its DECLARE (102 / 156 in a list).
+      if (variables.length === 0 && isNameToken(tok) && cursorAhead(ctx)) return declareCursor(ctx, start);
       if (!isVariableName(tok)) return expected(ctx, "a variable");
       ctx.next();
       eatWordHere(ctx, "as");
+      if (isWord(ctx.peek(), "cursor")) {
+        // A cursor variable: no value, no options (102 / 156 on both servers).
+        ctx.next();
+        variables.push({ name: tok!.value, type: { kind: "cursor" }, span: ctx.spanFrom(vstart) });
+        if (!isPunc(ctx.peek(), ",")) break;
+        ctx.next();
+        continue;
+      }
       if (isWord(ctx.peek(), "table")) {
         // A table variable stands alone in its DECLARE (102 after a list, or with `, …` after it).
         if (variables.length > 0) return expected(ctx, "a data type");
@@ -619,7 +1188,377 @@ export const proceduralRules = ({
     return { kind: "declare", variables, span: ctx.spanFrom(start) };
   };
 
+  // --- SET on a variable's member (T9) ---
+
+  /** `SET @v.member(args)` or `SET @v.member op value`, the cursor on the first `.`. */
+  const setMember = (ctx: Ctx, start: Position, variable: string): SetMember => {
+    const member: string[] = [];
+    while (isPunc(ctx.peek(), ".")) {
+      ctx.next();
+      const tok = ctx.peek();
+      if (!isNameToken(tok)) return expected(ctx, "a member name");
+      member.push(nameText(ctx.next()!));
+    }
+    if (isPunc(ctx.peek(), "(")) {
+      ctx.next();
+      const args: Expr[] = [];
+      if (!isPunc(ctx.peek(), ")")) {
+        do args.push(expression(ctx));
+        while (isPunc(ctx.peek(), ",") && ctx.next() !== null);
+      }
+      expectPunc(ctx, ")");
+      // A method takes no assignment after it (102 on both servers).
+      return { kind: "setMember", variable, member, arguments: args, span: ctx.spanFrom(start) };
+    }
+    const op = ctx.peek();
+    if (op?.type !== "op" || !ASSIGN.has(op.value)) return expected(ctx, '"=", a compound assignment or "("');
+    ctx.next();
+    const value = expression(ctx);
+    return { kind: "setMember", variable, member, op: op.value as AssignOp, value, span: ctx.spanFrom(start) };
+  };
+
+  // --- cursors (T9) ---
+
+  /** The T-SQL cursor options (any order: conflicts are the servers' 1048 / 1049 checks, left to them). */
+  const CURSOR_OPTIONS: ReadonlySet<string> = new Set([
+    "local",
+    "global",
+    "forward_only",
+    "scroll",
+    "static",
+    "keyset",
+    "dynamic",
+    "fast_forward",
+    "read_only",
+    "scroll_locks",
+    "optimistic",
+    "type_warning",
+  ]);
+
+  /** Whether `name [INSENSITIVE] [SCROLL] CURSOR` starts at the cursor (on the name). */
+  const cursorAhead = (ctx: Ctx): boolean => {
+    let at = 1;
+    while (isWord(ctx.peekAhead(at), "insensitive", "scroll")) at++;
+    return isWord(ctx.peekAhead(at), "cursor");
+  };
+
+  /** A column list after FOR UPDATE OF: names of one or more parts. */
+  const columnPaths = (ctx: Ctx): string[][] => {
+    const out: string[][] = [];
+    do {
+      const parts: string[] = [];
+      for (;;) {
+        const tok = ctx.peek();
+        if (!isNameToken(tok)) return expected(ctx, "a column name");
+        parts.push(nameText(ctx.next()!));
+        if (!isPunc(ctx.peek(), ".")) break;
+        ctx.next();
+      }
+      out.push(parts);
+    } while (isPunc(ctx.peek(), ",") && ctx.next() !== null);
+    return out;
+  };
+
+  /**
+   * The options, FOR, the query and its FOR UPDATE / FOR READ ONLY, the cursor
+   * after CURSOR. FOR UPDATE is read by token checks here, never by a
+   * recovering rule (UPDATE is a recovery point: T7's note).
+   */
+  const cursorDefinition = (ctx: Ctx): CursorDefinition => {
+    const options: string[] = [];
+    for (;;) {
+      const tok = ctx.peek();
+      if (isWord(tok, "for")) break;
+      // An unknown option is the servers' 155, a check made here.
+      if (tok?.type !== "ident" || !CURSOR_OPTIONS.has(tok.value)) return expected(ctx, "a cursor option or FOR");
+      ctx.next();
+      options.push(tok.value);
+    }
+    ctx.next();
+    const q = query(ctx);
+    let forUpdate: CursorDefinition["forUpdate"];
+    if (isWord(ctx.peek(), "for") && isWord(ctx.peekAhead(1), "update")) {
+      ctx.next();
+      ctx.next();
+      forUpdate = { columns: eatWordHere(ctx, "of") ? columnPaths(ctx) : [] };
+    } else if (isWord(ctx.peek(), "for") && isWord(ctx.peekAhead(1), "read") && isWord(ctx.peekAhead(2), "only")) {
+      ctx.next();
+      ctx.next();
+      ctx.next();
+      forUpdate = "readOnly";
+    }
+    return { options, query: q, ...(forUpdate !== undefined && { forUpdate }) };
+  };
+
+  const declareCursor = (ctx: Ctx, start: Position): DeclareCursor => {
+    const name = nameText(ctx.next()!);
+    const iso: DeclareCursor["iso"] = [];
+    while (isWord(ctx.peek(), "insensitive", "scroll")) iso.push(ctx.next()!.value as "insensitive" | "scroll");
+    ctx.next();
+    return { kind: "declareCursor", name, iso, ...cursorDefinition(ctx), span: ctx.spanFrom(start) };
+  };
+
+  /** `[GLOBAL] name | @variable`: GLOBAL is the scope only when a name follows it (`OPEN global` names a cursor). */
+  const cursorRef = (ctx: Ctx): CursorRef => {
+    const tok = ctx.peek();
+    if (tok?.type === "variable") {
+      ctx.next();
+      return { variable: tok.value };
+    }
+    const global = isWord(tok, "global") && isNameToken(ctx.peekAhead(1));
+    if (global) ctx.next();
+    const name = ctx.peek();
+    // `GLOBAL @c` is 102 on both servers.
+    if (!isNameToken(name)) return expected(ctx, "a cursor");
+    ctx.next();
+    return { ...(global && { global: true as const }), name: nameText(name!) };
+  };
+
+  const FETCH_ORIENTATIONS: ReadonlySet<string> = new Set(["next", "prior", "first", "last", "absolute", "relative"]);
+
+  const cursor = (ctx: Ctx): CursorStatement | Fetch => {
+    const start = ctx.position();
+    const verb = ctx.next()!.value;
+    const next = ctx.peek();
+    // OPEN / CLOSE of keys (encryption, post-ship): SYMMETRIC and MASTER are keywords after them (102 alone).
+    if ((verb === "open" || verb === "close") && isWord(next, "symmetric", "master")) {
+      return ctx.croak(`${verb.toUpperCase()} ${next!.value.toUpperCase()} KEY is not supported yet`);
+    }
+    if (verb === "close" && isWord(next, "all") && isWord(ctx.peekAhead(1), "symmetric")) {
+      return ctx.croak("CLOSE ALL SYMMETRIC KEYS is not supported yet");
+    }
+    if (verb !== "fetch") {
+      const kind = verb === "open" ? "openCursor" : verb === "close" ? "closeCursor" : "deallocateCursor";
+      return { kind, cursor: cursorRef(ctx), span: ctx.spanFrom(start) };
+    }
+    let orientation: Fetch["orientation"];
+    let offset: Expr | undefined;
+    // An orientation word needs FROM after it (`FETCH NEXT c` is 102); a word before FROM is one.
+    if (orientationAhead(ctx) || (isWord(next, "absolute", "relative") && isWord(ctx.peekAhead(1), "from"))) {
+      ctx.next();
+      orientation = next!.value as Fetch["orientation"];
+      if (orientation === "absolute" || orientation === "relative") {
+        const tok = ctx.peek();
+        // A number (an optional minus) or a variable: no money, binary or string (102); none is 153.
+        if (tok?.type === "variable") offset = simpleValue(ctx, "a row number");
+        else if (tok?.type === "number" || (isOp(tok, "-") && ctx.peekAhead(1)?.type === "number")) {
+          offset = simpleValue(ctx, "a row number");
+        } else return expected(ctx, "a row number");
+      }
+      if (!isWord(ctx.peek(), "from")) return expected(ctx, "FROM");
+    }
+    const from = eatWordHere(ctx, "from");
+    const ref = cursorRef(ctx);
+    const into: string[] = [];
+    if (eatWordHere(ctx, "into")) {
+      do {
+        const tok = ctx.peek();
+        if (tok?.type !== "variable") return expected(ctx, "a variable");
+        into.push(ctx.next()!.value);
+      } while (isPunc(ctx.peek(), ",") && ctx.next() !== null);
+    }
+    return {
+      kind: "fetch",
+      ...(orientation !== undefined && { orientation }),
+      ...(offset !== undefined && { offset }),
+      ...(from && { from: true as const }),
+      cursor: ref,
+      into,
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  /**
+   * Whether the word at the cursor is FETCH's orientation: FROM follows it, or
+   * a row number ABSOLUTE's or RELATIVE's (else it names the cursor: `FETCH
+   * next`; `FETCH NEXT c` is then 102, as on both servers).
+   */
+  const orientationAhead = (ctx: Ctx): boolean => {
+    const tok = ctx.peek();
+    if (tok?.type !== "ident" || !FETCH_ORIENTATIONS.has(tok.value)) return false;
+    const after = ctx.peekAhead(1);
+    if (isWord(after, "from")) return true;
+    return (
+      isWord(tok, "absolute", "relative") &&
+      after !== null &&
+      (after.type === "number" || after.type === "variable" || isOp(after, "-") || isWord(after, "from"))
+    );
+  };
+
+  // --- EXECUTE AS and REVERT (T9) ---
+
+  const context = (ctx: Ctx): ExecuteAs | Revert => {
+    const start = ctx.position();
+    const verb = ctx.next()!.value;
+    if (verb === "revert") {
+      let cookie: Expr | undefined;
+      // WITH COOKIE = value; WITH and anything else is the next statement's CTE (156 on both servers).
+      if (isWord(ctx.peek(), "with") && isWord(ctx.peekAhead(1), "cookie")) {
+        ctx.next();
+        ctx.next();
+        if (!isOp(ctx.peek(), "=")) return expected(ctx, '"="');
+        ctx.next();
+        const tok = ctx.peek();
+        cookie = tok?.type === "sysvar" ? (argValue(ctx) as Expr) : simpleValue(ctx, "a cookie");
+      }
+      return { kind: "revert", ...(cookie !== undefined && { cookie }), span: ctx.spanFrom(start) };
+    }
+    ctx.next(); // AS
+    let as: ExecuteAs["as"];
+    if (eatWordHere(ctx, "caller")) as = "caller";
+    else {
+      const who = ctx.peek();
+      if (!isWord(who, "login", "user")) return expected(ctx, "CALLER, LOGIN or USER");
+      ctx.next();
+      if (!isOp(ctx.peek(), "=")) return expected(ctx, '"="');
+      ctx.next();
+      const name = ctx.peek();
+      // A string or a variable; a bare name is the servers' 128, a check made here.
+      if (name?.type !== "string" && name?.type !== "nstring" && name?.type !== "variable") {
+        return expected(ctx, "a principal's name as a string or a variable");
+      }
+      as = { principal: who!.value as "login" | "user", name: simpleValue(ctx, "a name") };
+    }
+    let noRevert = false;
+    let cookie: string | undefined;
+    if (isWord(ctx.peek(), "with") && isWord(ctx.peekAhead(1), "no", "cookie")) {
+      ctx.next();
+      if (eatWordHere(ctx, "no")) {
+        expectWordHere(ctx, "revert");
+        noRevert = true;
+      } else {
+        ctx.next();
+        expectWordHere(ctx, "into");
+        const tok = ctx.peek();
+        if (tok?.type !== "variable") return expected(ctx, "a variable");
+        cookie = ctx.next()!.value;
+      }
+    }
+    return {
+      kind: "executeAsStatement",
+      ...(verb === "exec" && { exec: true as const }),
+      as,
+      ...(noRevert && { noRevert: true as const }),
+      ...(cookie !== undefined && { cookie }),
+      span: ctx.spanFrom(start),
+    };
+  };
+
   // --- EXEC ---
+
+  /** `name type [COLLATE c] [NULL | NOT NULL]`, one result column. */
+  const resultColumn = (ctx: Ctx): ResultColumn => {
+    const start = ctx.position();
+    const tok = ctx.peek();
+    if (!isNameToken(tok)) return expected(ctx, "a column name");
+    ctx.next();
+    const type = dataType(ctx);
+    let collate: string | undefined;
+    if (eatWordHere(ctx, "collate")) {
+      const c = ctx.peek();
+      if (c?.type !== "ident") return expected(ctx, "a collation name");
+      collate = rawName(ctx.next()!);
+    }
+    let nullable: boolean | undefined;
+    if (eatWordHere(ctx, "null")) nullable = true;
+    else if (isWord(ctx.peek(), "not") && isWord(ctx.peekAhead(1), "null")) {
+      ctx.next();
+      ctx.next();
+      nullable = false;
+    }
+    return {
+      name: nameText(tok!),
+      type,
+      ...(collate !== undefined && { collate }),
+      ...(nullable !== undefined && { nullable }),
+      span: ctx.spanFrom(start),
+    };
+  };
+
+  /** A dotted name of up to `max` parts (117 past them, a check made here). */
+  const dottedName = (ctx: Ctx, max: number, what: string): string[] => {
+    const start = ctx.position();
+    const parts: string[] = [];
+    for (;;) {
+      if (!isNameToken(ctx.peek())) return expected(ctx, what);
+      parts.push(nameText(ctx.next()!));
+      if (!isPunc(ctx.peek(), ".")) break;
+      ctx.next();
+    }
+    if (parts.length > max)
+      ctx.croak(`A ${what.replace(/^an? /, "")} has at most ${max} parts here`, start, ctx.lastEnd());
+    return parts;
+  };
+
+  /** One result set inside `RESULT SETS (…)`. */
+  const resultSet = (ctx: Ctx): ResultSet => {
+    const start = ctx.position();
+    if (eatWordHere(ctx, "as")) {
+      if (eatWordHere(ctx, "object"))
+        return { kind: "asObject", name: dottedName(ctx, 4, "an object name"), span: ctx.spanFrom(start) };
+      if (eatWordHere(ctx, "type"))
+        return { kind: "asType", name: dottedName(ctx, 2, "a type name"), span: ctx.spanFrom(start) };
+      expectWordHere(ctx, "for");
+      expectWordHere(ctx, "xml");
+      return { kind: "asForXml", span: ctx.spanFrom(start) };
+    }
+    expectPunc(ctx, "(");
+    const columns: ResultColumn[] = [];
+    do columns.push(resultColumn(ctx));
+    while (isPunc(ctx.peek(), ",") && ctx.next() !== null);
+    expectPunc(ctx, ")");
+    return { kind: "columns", columns, span: ctx.spanFrom(start) };
+  };
+
+  /** `RESULT SETS UNDEFINED | NONE | (set, …)`, the cursor on RESULT. */
+  const resultSets = (ctx: Ctx): ExecOption => {
+    const start = ctx.position();
+    ctx.next();
+    expectWordHere(ctx, "sets");
+    let sets: "undefined" | "none" | ResultSet[];
+    if (eatWordHere(ctx, "undefined")) sets = "undefined";
+    else if (eatWordHere(ctx, "none")) sets = "none";
+    else {
+      expectPunc(ctx, "(");
+      sets = [];
+      do sets.push(resultSet(ctx));
+      while (isPunc(ctx.peek(), ",") && ctx.next() !== null);
+      expectPunc(ctx, ")");
+    }
+    return { kind: "resultSets", sets, span: ctx.spanFrom(start) };
+  };
+
+  /**
+   * EXEC's `WITH` options, the cursor on WITH: RECOMPILE and RESULT SETS, each
+   * once (102 twice), RECOMPILE only for a procedure call (`string` refuses
+   * it), RESULT SETS never in INSERT … EXEC (102 on both servers).
+   */
+  const execOptions = (ctx: Ctx, string: boolean, insert: boolean): ExecOption[] => {
+    ctx.next();
+    const out: ExecOption[] = [];
+    for (;;) {
+      const tok = ctx.peek();
+      if (!string && isWord(tok, "recompile") && !out.some((o) => o.kind === "recompile")) {
+        ctx.next();
+        out.push({ kind: "recompile", span: tok!.position });
+      } else if (!insert && isWord(tok, "result") && !out.some((o) => o.kind === "resultSets")) {
+        out.push(resultSets(ctx));
+      } else {
+        const allowed = [
+          ...(!string && !out.some((o) => o.kind === "recompile") ? ["RECOMPILE"] : []),
+          ...(!insert && !out.some((o) => o.kind === "resultSets") ? ["RESULT SETS"] : []),
+        ];
+        return expected(ctx, allowed.length > 0 ? allowed.join(" or ") : "the end of EXEC's options");
+      }
+      if (!isPunc(ctx.peek(), ",")) break;
+      ctx.next();
+    }
+    return out;
+  };
+
+  /** Whether EXEC's own WITH starts at the cursor: WITH and RECOMPILE or RESULT (else a CTE's WITH: 319). */
+  const execWithAhead = (ctx: Ctx): boolean =>
+    isWord(ctx.peek(), "with") && isWord(ctx.peekAhead(1), "recompile", "result");
 
   /** A procedure's name: up to four parts, empty ones kept (`..p`); five is 117, a check made here. */
   const procedureName = (ctx: Ctx): string[] => {
@@ -638,7 +1577,7 @@ export const proceduralRules = ({
     return parts;
   };
 
-  const execString = (ctx: Ctx, start: ReturnType<Ctx["position"]>): ExecString => {
+  const execString = (ctx: Ctx, start: ReturnType<Ctx["position"]>, insert: boolean): ExecString => {
     ctx.next();
     const parts: Expr[] = [];
     for (;;) {
@@ -658,18 +1597,65 @@ export const proceduralRules = ({
       if (!isOp(ctx.peek(), "+")) break;
       ctx.next();
     }
+    // Values after the string, for AT's `?` markers (102 without AT, checked below).
+    const args: ExecArgument[] = [];
+    const argsStart = ctx.position();
+    while (isPunc(ctx.peek(), ",")) {
+      ctx.next();
+      const astart = ctx.position();
+      const value = argValue(ctx);
+      const output = isWord(ctx.peek(), "output", "out");
+      if (output) ctx.next();
+      args.push({ value, ...(output && { output: true as const }), span: ctx.spanFrom(astart) });
+    }
     if (!isPunc(ctx.peek(), ")")) return expected(ctx, '")"');
     ctx.next();
-    if (isWord(ctx.peek(), "at", "as"))
-      return ctx.croak(`EXECUTE (…) ${ctx.peek()!.value.toUpperCase()} is not supported yet`);
-    return { kind: "execString", parts, span: ctx.spanFrom(start) };
+    let as: ExecString["as"];
+    if (isWord(ctx.peek(), "as")) {
+      ctx.next();
+      const who = ctx.peek();
+      if (!isWord(who, "login", "user")) return expected(ctx, "LOGIN or USER");
+      ctx.next();
+      if (!isOp(ctx.peek(), "=")) return expected(ctx, '"="');
+      ctx.next();
+      const name = ctx.peek();
+      // A string only (a variable is 102 here).
+      if (name?.type !== "string" && name?.type !== "nstring") return expected(ctx, "a principal's name as a string");
+      as = { principal: who!.value as "login" | "user", name: simpleValue(ctx, "a name") };
+    }
+    let at: ExecString["at"];
+    if (isWord(ctx.peek(), "at")) {
+      ctx.next();
+      const dataSource = isWord(ctx.peek(), "data_source") && isNameToken(ctx.peekAhead(1));
+      if (dataSource) ctx.next();
+      const name = ctx.peek();
+      // One name part (a string or a dotted name is 102).
+      if (!isNameToken(name)) return expected(ctx, "a linked server's name");
+      ctx.next();
+      if (isPunc(ctx.peek(), ".")) return expected(ctx, "the end of AT");
+      at = { ...(dataSource && { dataSource: true as const }), name: nameText(name!) };
+    }
+    if (args.length > 0 && at === undefined) {
+      ctx.croak("EXECUTE (…) takes values only with AT", argsStart, ctx.lastEnd());
+    }
+    const options = execWithAhead(ctx) ? execOptions(ctx, true, insert) : undefined;
+    return {
+      kind: "execString",
+      parts,
+      ...(args.length > 0 && { arguments: args }),
+      ...(as !== undefined && { as }),
+      ...(at !== undefined && { at }),
+      ...(options !== undefined && { options }),
+      span: ctx.spanFrom(start),
+    };
   };
 
-  const exec = (ctx: Ctx): Exec | ExecString => {
+  const exec = (ctx: Ctx, insert = false): Exec | ExecString => {
     const start = ctx.position();
     ctx.next();
-    if (isWord(ctx.peek(), "as")) return ctx.croak("EXECUTE AS is not supported yet");
-    if (isPunc(ctx.peek(), "(")) return execString(ctx, start);
+    // EXECUTE AS is grammar.ts's (dispatched before this rule); after INSERT it is 156 on both servers.
+    if (isWord(ctx.peek(), "as")) return expected(ctx, "a procedure name");
+    if (isPunc(ctx.peek(), "(")) return execString(ctx, start, insert);
     let result: string | undefined;
     // `@r =` (and `@@r =`, a name too: both servers read it so).
     if (isVariableName(ctx.peek()) && isOp(ctx.peekAhead(1), "=")) {
@@ -723,15 +1709,14 @@ export const proceduralRules = ({
       }
     }
     // EXEC's own WITH options (RECOMPILE, RESULT SETS …); WITH before a CTE's name starts a statement.
-    if (isWord(ctx.peek(), "with") && isWord(ctx.peekAhead(1), "recompile", "result")) {
-      return ctx.croak("EXECUTE … WITH is not supported yet");
-    }
+    const options = execWithAhead(ctx) ? execOptions(ctx, false, insert) : undefined;
     return {
       kind: "exec",
       ...(result !== undefined && { result }),
       procedure,
       ...(number !== undefined && { number }),
       arguments: args,
+      ...(options !== undefined && { options }),
       span: ctx.spanFrom(start),
     };
   };
@@ -745,7 +1730,20 @@ export const proceduralRules = ({
     return { kind: "print", value, span: ctx.spanFrom(start) };
   };
 
-  return { set, use, if: ifStatement, block, declare, exec, print };
+  return {
+    set,
+    use,
+    if: ifStatement,
+    block,
+    declare,
+    exec,
+    print,
+    while: whileStatement,
+    simple,
+    transaction,
+    context,
+    cursor,
+  };
 };
 
 /** Whether an EXEC argument starts at `tok`: a value, a name or a sign (a reserved word other than NULL / DEFAULT ends the call). */
@@ -754,6 +1752,36 @@ const startsArgument = (tok: Tok | null): boolean => {
   if (isWord(tok, "null", "default")) return true;
   if (isNameToken(tok)) return true;
   return ["string", "nstring", "variable", "sysvar", "binary", "number", "money"].includes(tok.type) || isOp(tok, "-");
+};
+
+/** Reserved words that start a RETURN's value (a scalar): NULL, CASE, the conversions, the niladic words and the reserved calls. */
+const RETURN_WORDS: ReadonlySet<string> = new Set([
+  "null",
+  "case",
+  "cast",
+  "convert",
+  "coalesce",
+  "nullif",
+  "left",
+  "right",
+  "current_timestamp",
+  "current_user",
+  "session_user",
+  "system_user",
+  "user",
+]);
+
+/** Whether THROW's arguments start at `tok` (THROW alone otherwise: the next statement, or the list's end). */
+const startsThrowArgument = (tok: Tok | null): boolean =>
+  tok !== null && (["number", "money", "string", "nstring", "variable", "binary"].includes(tok.type) || isOp(tok, "-"));
+
+const expectWordHere = (ctx: Ctx, word: string): void => {
+  if (!eatWordHere(ctx, word)) expected(ctx, word.toUpperCase());
+};
+
+const expectPunc = (ctx: Ctx, value: string): void => {
+  if (!isPunc(ctx.peek(), value)) expected(ctx, `"${value}"`);
+  ctx.next();
 };
 
 const eatWordHere = (ctx: Ctx, word: string): boolean => {

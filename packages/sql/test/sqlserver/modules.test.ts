@@ -1,5 +1,6 @@
-// SQL Server modules (T6b): procedure, function and trigger headers with opaque
-// bodies, and ENABLE / DISABLE TRIGGER: trees, spans and messages. What both
+// SQL Server modules: procedure, function and trigger headers (T6b) and bodies
+// (T9: statement trees, body mode, drain against recovery), and ENABLE /
+// DISABLE TRIGGER: trees, spans and messages. What both
 // servers answer is module-rows.ts's and procedural-rows.ts's (acceptance.test.ts
 // holds the parser to them); the printer is modules-print.test.ts's; 111, the
 // QUOTED_IDENTIFIER switch and recovery across batches are script.test.ts's.
@@ -33,7 +34,7 @@ describe("procedures", () => {
       ],
       options: [{ kind: "moduleOption", name: "recompile" }],
       forReplication: true,
-      body: { kind: "opaqueBody", text: "SELECT 1" },
+      body: [{ kind: "select", items: [{ kind: "expr", expr: { kind: "number", raw: "1" } }] }],
     });
     expect(tree("CREATE PROCEDURE p @a int AS SELECT 1")).toEqual(tree("CREATE PROC p (@a AS int) AS SELECT 1"));
     // oracle: procedure: CREATE OR ALTER
@@ -85,39 +86,114 @@ describe("procedures", () => {
   });
 });
 
-describe("opaque bodies", () => {
-  it("run to the batch's end, as written: comments, `;`s and line ends kept", () => {
-    const body = (one("CREATE PROC p AS\r\nSELECT 1; -- one\r\n/* two */ SELECT 2;") as ProcedureStmt).body;
-    expect(body.text).toBe("SELECT 1; -- one\r\n/* two */ SELECT 2;");
-    expect(body.span).toEqual({ start: { row: 2, col: 0 }, end: { row: 3, col: 19 } });
+describe("bodies (T9)", () => {
+  it("read a procedure's or trigger's statements to the batch's end", () => {
+    const proc = one("CREATE PROC p AS\r\nSELECT 1; -- one\r\n/* two */ SELECT 2;") as ProcedureStmt;
+    expect(proc.body.map((s) => s.kind)).toEqual(["select", "select"]);
+    expect(proc.body[0]!.span).toEqual({ start: { row: 2, col: 0 }, end: { row: 2, col: 8 } });
     // oracle: procedure: the body runs to the batch's end
     expect(grammar.statements.parse("CREATE PROC p AS BEGIN SELECT 1 END SELECT 2")).toHaveLength(1);
+    expect(tree("CREATE TRIGGER tr ON t AFTER INSERT AS IF UPDATE(a) PRINT 'x' RETURN")).toMatchObject({
+      body: [{ kind: "if" }, { kind: "return" }],
+    });
   });
 
-  it("are lexed, so a broken token is still an error, but never parsed", () => {
-    // oracle: body: a misspelt statement in a procedure's body (pending T9)
-    expect(one("CREATE PROC p AS SELEC 1")).toMatchObject({ body: { text: "SELEC 1" } });
+  it("refuse what the servers refuse in a body's statements", () => {
+    // oracle: body: a misspelt statement in a procedure's body
+    expect(errorOf("CREATE PROC p AS SELEC 1")).toBe('Expected a statement but found "selec" (1:17)');
     expect(errorOf("CREATE PROC p AS SELECT 'a")).toBe("Unterminated string (1:24)");
+    // oracle: body: a stray END in a procedure's body
+    expect(errorOf("CREATE PROC p AS SELECT 1 END")).toBe('Expected ";" or the next statement but found "end" (1:26)');
+    // oracle: body: a stray ELSE in a procedure's body
+    expect(errorOf("CREATE PROC p AS SELECT 1 ELSE PRINT 1")).toBe(
+      'Expected ";" or the next statement but found "else" (1:26)',
+    );
+    // oracle: body: a stray END in a trigger's body
+    expect(errorOf("CREATE TRIGGER tr ON t AFTER INSERT AS PRINT 1 END")).toMatch(/but found "end"/);
+  });
+
+  it("refuse a view, module or schema in a body as the servers do (156), never 111", () => {
+    // oracle: body: a view first in a procedure's body
+    expect(errorOf("CREATE PROC p AS CREATE VIEW v AS SELECT 1")).toBe(
+      "CREATE VIEW can't stand inside a module's body (1:17)",
+    );
+    // oracle: body: a view after a statement in a procedure's body
+    expect(errorOf("CREATE PROC p AS SELECT 1 CREATE VIEW v AS SELECT 1")).toBe(
+      "CREATE VIEW can't stand inside a module's body (1:26)",
+    );
+    // oracle: body: a procedure after a statement in a procedure's body
+    expect(errorOf("CREATE PROC p AS SELECT 1 CREATE PROC q AS SELECT 1")).toBe(
+      "CREATE PROCEDURE can't stand inside a module's body (1:26)",
+    );
+    // oracle: body: a schema after a statement in a procedure's body
+    expect(errorOf("CREATE PROC p AS SELECT 1 CREATE SCHEMA s")).toBe(
+      "CREATE SCHEMA can't stand inside a module's body (1:26)",
+    );
+    // oracle: body: a view after a statement in BEGIN…END
+    expect(errorOf("BEGIN SELECT 1 CREATE VIEW v AS SELECT 1 END")).toBe(
+      "CREATE VIEW can't stand inside IF or BEGIN…END (1:15)",
+    );
+    // oracle: body: a schema after a statement in BEGIN…END
+    expect(errorOf("BEGIN SELECT 1 CREATE SCHEMA s END")).toBe(
+      "CREATE SCHEMA can't stand inside IF or BEGIN…END (1:15)",
+    );
+    // oracle: check: body: USE in a procedure (154)
+    expect(tree("CREATE PROC p AS USE master")).toMatchObject({ body: [{ kind: "use" }] });
   });
 
   it("can be empty only for a procedure", () => {
     // oracle: procedure: an empty body
-    expect(one("CREATE PROC p AS")).toMatchObject({ body: { text: "" } });
+    expect(one("CREATE PROC p AS")).toMatchObject({ body: [] });
+    expect(one("CREATE PROC p AS ;")).toMatchObject({ body: [] });
+    // oracle: body: a trigger's `;`s alone
+    expect(errorOf("CREATE TRIGGER tr ON t AFTER INSERT AS ;;")).toMatch(/^Expected a statement/);
+    // oracle: body: a trigger's `;` then a statement
+    expect(one("CREATE TRIGGER tr ON t AFTER INSERT AS ; SELECT 1")).toMatchObject({ body: [{ kind: "select" }] });
     // oracle: trigger: an empty body
-    expect(errorOf("CREATE TRIGGER tr ON t AFTER INSERT AS")).toBe("Expected a body but found end of input (1:38)");
+    expect(errorOf("CREATE TRIGGER tr ON t AFTER INSERT AS")).toBe(
+      "Expected a statement but found end of input (1:38)",
+    );
   });
 
-  it("start as their function's kind says: BEGIN, or RETURN for an inline function", () => {
+  it("read a function's one BEGIN…END or RETURN query, an optional `;`, then nothing", () => {
+    // oracle: function: no AS
+    expect(tree("CREATE FUNCTION f() RETURNS int BEGIN RETURN 1 END")).toMatchObject({
+      body: { kind: "block", statements: [{ kind: "return", value: { kind: "number", raw: "1" } }] },
+    });
+    // oracle: function: inline, parenthesised
+    expect(tree("CREATE FUNCTION f() RETURNS TABLE AS RETURN (SELECT 1 a)")).toMatchObject({
+      body: { kind: "returnQuery", query: { kind: "parenQuery" } },
+    });
+    // oracle: function: an inline body with WITH
+    expect(tree("CREATE FUNCTION f() RETURNS TABLE AS RETURN WITH c AS (SELECT 1 a) SELECT a FROM c")).toMatchObject({
+      body: { kind: "returnQuery", query: { with: [{ name: "c" }] } },
+    });
+    // oracle: function: an inline body with WITH in parentheses
+    expect(tree("CREATE FUNCTION f() RETURNS TABLE AS RETURN (WITH c AS (SELECT 1 a) SELECT a FROM c)")).toMatchObject({
+      body: { kind: "returnQuery", parenthesized: true, query: { with: [{ name: "c" }] } },
+    });
+    // oracle: function: two `;`s after the body
+    expect(tree("CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END;;")).toMatchObject({ body: { kind: "block" } });
+    // oracle: function: a `;` after END
+    expect(tree("CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END;")).toMatchObject({ body: { kind: "block" } });
     // oracle: function: a scalar body not BEGIN
     expect(errorOf("CREATE FUNCTION f() RETURNS int AS SELECT 1")).toBe('Expected BEGIN but found "select" (1:35)');
     // oracle: function: an inline body not RETURN
     expect(errorOf("CREATE FUNCTION f() RETURNS TABLE AS BEGIN RETURN END")).toBe(
       'Expected RETURN but found "begin" (1:37)',
     );
-    // oracle: function: no AS
-    expect(one("CREATE FUNCTION f() RETURNS int BEGIN RETURN 1 END")).toMatchObject({
-      body: { text: "BEGIN RETURN 1 END" },
-    });
+    // oracle: function: BEGIN TRY as a body
+    expect(errorOf("CREATE FUNCTION f() RETURNS int AS BEGIN TRY RETURN 1 END TRY BEGIN CATCH END CATCH")).toBe(
+      "A function's body is one plain BEGIN…END (1:35)",
+    );
+    // oracle: body: a statement after a function's END
+    expect(errorOf("CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END; SELECT 1")).toBe(
+      'Expected the end of the batch after the function\'s body but found "select" (1:55)',
+    );
+    // oracle: body: a statement after an inline function's query
+    expect(errorOf("CREATE FUNCTION f() RETURNS TABLE AS RETURN SELECT 1 a SELECT 2")).toMatch(
+      /^Expected the end of the batch after the function's body/,
+    );
   });
 
   it("can't be reached from the expression roots", () => {
@@ -185,10 +261,18 @@ describe("functions", () => {
     expect(errorOf("CREATE FUNCTION f() RETURNS @t TABLE (a int SPARSE) AS BEGIN RETURN END")).toBe(
       "A table type takes no SPARSE (1:44)",
     );
-    // oracle: table type: PERSISTED
+    // oracle: table type: only computed columns, PERSISTED
     expect(errorOf("CREATE FUNCTION f() RETURNS @t TABLE (c AS 1 PERSISTED) AS BEGIN RETURN END")).toBe(
-      "A table type takes no PERSISTED (1:38)",
+      "A table type needs a column with a data type (1:37)",
     );
+    // oracle: table type: only a computed column
+    expect(errorOf("CREATE FUNCTION f() RETURNS @t TABLE (c AS 1) AS BEGIN RETURN END")).toBe(
+      "A table type needs a column with a data type (1:37)",
+    );
+    // oracle: table type: PERSISTED
+    expect(one("CREATE FUNCTION f() RETURNS @t TABLE (a int, c AS a PERSISTED) AS BEGIN RETURN END")).toMatchObject({
+      returns: { items: [{ kind: "column" }, { kind: "computedColumn", persisted: true }] },
+    });
     // oracle: table type: a trailing comma
     expect(errorOf("CREATE FUNCTION f() RETURNS @t TABLE (a int,) AS BEGIN RETURN END")).toBe(
       'Expected a column name but found ")" (1:44)',

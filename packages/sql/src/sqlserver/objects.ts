@@ -767,13 +767,9 @@ export const objectRules = ({ dataType, view }: ObjectDeps): ObjectRules => {
       };
     }
     if (!eatWords(ctx, "as", "table")) expected(ctx, "FROM or AS TABLE");
-    const open = ctx.position();
     // A table type's items, as a function's RETURNS @t TABLE and DECLARE's @t TABLE read them (tables.ts).
+    // It also refuses items with no column that isn't computed (102 on the servers).
     const table = tables.tableTypeItems(ctx, true);
-    if (!table.some((item) => item.kind === "column")) {
-      // 102 on the servers: a table type needs a column that isn't computed.
-      ctx.croak("A table type needs a column with a data type", open, ctx.position());
-    }
     const options = tables.withList(ctx, TABLE_OPTIONS);
     return { kind: "createType", name, table, options, span: ctx.spanFrom(start) };
   };

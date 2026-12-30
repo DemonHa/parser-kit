@@ -16,7 +16,7 @@ import type { ModuleStmt } from "../modules";
 import type { Batch } from "../script";
 import { printDmlStatement } from "./dml";
 import { print } from "./expr";
-import { bodyBreaksScript, printEnableTrigger, printModule } from "./modules";
+import { printEnableTrigger, printModule } from "./modules";
 import { printObjectStatement } from "./objects";
 import { printProceduralStatement } from "./procedural";
 import { query, view } from "./query";
@@ -93,6 +93,29 @@ const printStatement = (s: Stmt): Doc => {
     case "exec":
     case "execString":
     case "print":
+    case "while":
+    case "break":
+    case "continue":
+    case "goto":
+    case "label":
+    case "return":
+    case "waitfor":
+    case "tryCatch":
+    case "throw":
+    case "raiserror":
+    case "beginTransaction":
+    case "commit":
+    case "rollback":
+    case "saveTransaction":
+    case "declareCursor":
+    case "setCursor":
+    case "openCursor":
+    case "closeCursor":
+    case "deallocateCursor":
+    case "fetch":
+    case "executeAsStatement":
+    case "revert":
+    case "setMember":
       return printProceduralStatement(s, printStatement);
     case "createProcedure":
     case "alterProcedure":
@@ -100,7 +123,7 @@ const printStatement = (s: Stmt): Doc => {
     case "alterFunction":
     case "createTrigger":
     case "alterTrigger":
-      return printModule(s);
+      return printModule(s, printStatement);
     case "enableTrigger":
       return printEnableTrigger(s);
     case "insert":
@@ -150,14 +173,14 @@ const printer: SqlserverPrinter = {
     batches
       .flatMap((b) => {
         if (b.kind !== "batch") throw new NotPrintableError((b as { kind: string }).kind);
-        // A body read through a one-batch root may hold a line sqlcmd would split or run.
-        for (const s of b.statements) {
-          if (isModule(s) && bodyBreaksScript(s)) throw new NotPrintableError(`${s.kind} with a GO line in its body`);
-        }
         return [...statements(b.statements, options), ...(b.go !== null ? [goLine(b)] : [])];
       })
       .join("\n"),
 };
+
+/** A procedure's or trigger's header and `AS`, without its body: `format`'s header unit (not public). */
+export const printModuleHeader = (s: ModuleStmt, options?: SqlserverPrintOptions): string =>
+  layoutFor(options)(printModule(s, printStatement, true));
 
 /** The SQL Server printer: one for every mode. */
 export const createSqlserverPrinter = (): SqlserverPrinter => printer;

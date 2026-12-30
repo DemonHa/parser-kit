@@ -1,5 +1,6 @@
-// The SQL Server modules' printer (T6b: procedures, functions and triggers
-// with opaque bodies, and ENABLE / DISABLE TRIGGER) through the shared runners
+// The SQL Server modules' printer (procedures, functions and triggers: T6b's
+// headers, T9's bodies as statements, BEGIN…END or RETURN query; and ENABLE /
+// DISABLE TRIGGER) through the shared runners
 // (harness/): P1 (parses back to the same tree) and P2 (idempotent) at every
 // width under each QUOTED_IDENTIFIER setting, P3 (the width-80 family golden,
 // which pins every node kind) and P4 (every variant and field read), plus the
@@ -9,7 +10,7 @@ import { stripSpans } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { NotPrintableError } from "../../src/shared/print/errors";
 import { createSqlserverGrammar, type Stmt } from "../../src/sqlserver/grammar";
-import type { ModuleKind, ProcedureStmt } from "../../src/sqlserver/modules";
+import type { FunctionStmt, ModuleKind, ProcedureStmt } from "../../src/sqlserver/modules";
 import { createSqlserverPrinter } from "../../src/sqlserver/print";
 import { type Case, familyGolden, idempotent, parsesBack, printedCoverage, WIDTHS } from "../harness/round-trip";
 import { MODE_SETS, type ModeSetName, sqlserverStatements } from "../sqlserver-adapter";
@@ -26,7 +27,7 @@ const KINDS: Record<ModuleKind, true> = {
   createTrigger: true,
   alterTrigger: true,
   enableTrigger: true,
-  opaqueBody: true,
+  returnQuery: true,
 };
 
 const casesOf = (set: ModeSetName): Case<Stmt>[] => {
@@ -107,9 +108,9 @@ describe("the SQL Server printer's module rules", () => {
   const proc = parse("CREATE PROC p AS SELECT 1")[0]!;
   const select = parse("SELECT 1")[0]!;
 
-  it("prints a module with no `;`, whatever `semicolons` says", () => {
-    expect(p.statements([proc])).toBe("CREATE PROCEDURE p\nAS\nSELECT 1");
-    expect(p.statements([proc], { semicolons: "between" })).toBe("CREATE PROCEDURE p\nAS\nSELECT 1");
+  it("prints a module with no `;` after it, whatever `semicolons` says (its body statements take theirs)", () => {
+    expect(p.statements([proc])).toBe("CREATE PROCEDURE p\nAS\nSELECT 1;");
+    expect(p.statements([proc], { semicolons: "between" })).toBe("CREATE PROCEDURE p\nAS\nSELECT 1;");
   });
 
   it("refuses a module that isn't alone in its list (111 before it, its body after it)", () => {
@@ -142,28 +143,48 @@ describe("the SQL Server printer's module rules", () => {
     expect(stripSpans(parse(p.stmt(closed))[0])).toEqual(stripSpans(closed));
   });
 
-  it("keeps a body's text byte for byte, CRLF and comments included", () => {
-    const text = "CREATE PROC p AS\r\nSELECT 1 -- c\r\n/* d */ SELECT 2";
-    const [tree] = parse(text) as [ProcedureStmt];
-    expect(tree.body.text).toBe("SELECT 1 -- c\r\n/* d */ SELECT 2");
-    expect(p.stmt(tree)).toBe("CREATE PROCEDURE p\nAS\nSELECT 1 -- c\r\n/* d */ SELECT 2");
+  it("prints a procedure's body as its statements after AS, each with its `;` (a MERGE's own once)", () => {
+    const [tree] = parse("CREATE PROC p AS\r\nSELECT 1 -- c\r\n/* d */ SELECT 2") as [ProcedureStmt];
+    expect(tree.body.map((s) => s.kind)).toEqual(["select", "select"]);
+    expect(p.stmt(tree)).toBe("CREATE PROCEDURE p\nAS\nSELECT 1;\nSELECT 2;");
+    const [merge] = parse("CREATE PROC p AS MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE; PRINT 1") as [
+      ProcedureStmt,
+    ];
+    expect(p.stmt(merge)).toBe("CREATE PROCEDURE p\nAS\nMERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE;\nPRINT 1;");
+    const [empty] = parse("CREATE PROC p AS") as [ProcedureStmt];
+    expect(p.stmt(empty)).toBe("CREATE PROCEDURE p\nAS");
   });
 
-  it("puts a body's first line on AS's line when sqlcmd would read it as GO there", () => {
+  it("prints labels named like sqlcmd's commands, which no line read as a command, in a script", () => {
+    const text = "CREATE PROC p AS\nGO:\nquit:\nreset: RETURN\nGO\n";
+    const batches = g.script.parse(text);
+    const printed = p.script(batches);
+    expect(printed).toBe("CREATE PROCEDURE p\nAS\nGO:;\nquit:;\nreset:;\nRETURN;\nGO");
+    expect(stripSpans(g.script.parse(printed))).toEqual(stripSpans(batches));
+  });
+
+  it("refuses a trigger with no statement in its body (a trigger's body has one: 102)", () => {
+    const [tr] = parse("CREATE TRIGGER tr ON t AFTER INSERT AS PRINT 1") as [Stmt];
+    expect(() => p.stmt({ ...(tr as ProcedureStmt), body: [] } as unknown as Stmt)).toThrow(NotPrintableError);
+  });
+
+  it("refuses a view, module or schema in a body, which no spelling reads back", () => {
     const [tree] = parse("CREATE PROC p AS SELECT 1") as [ProcedureStmt];
-    const goFirst = { ...tree, body: { ...tree.body, text: "go\nSELECT 1" } };
-    expect(p.stmt(goFirst)).toBe("CREATE PROCEDURE p\nAS go\nSELECT 1");
-    const exitFirst = { ...tree, body: { ...tree.body, text: "exit" } };
-    expect(p.stmt(exitFirst)).toBe("CREATE PROCEDURE p\nAS exit");
-  });
-
-  it("refuses, in a script, a body with a later line sqlcmd would read as GO; prints it alone", () => {
-    const [tree] = g.statements.parse("CREATE PROC p AS SELECT 1\nGO\nSELECT 2") as [ProcedureStmt];
-    expect(tree.body.text).toBe("SELECT 1\nGO\nSELECT 2");
-    expect(p.stmt(tree)).toContain("\nGO\n");
-    expect(() => p.script([{ kind: "batch", statements: [tree], go: null, span: tree.span }])).toThrow(
+    for (const text of ["CREATE VIEW v AS SELECT 1", "CREATE PROC q AS SELECT 1", "CREATE SCHEMA s"]) {
+      const inner = g.statements.parse(text)[0]!;
+      expect(() => p.stmt({ ...tree, body: [inner] })).toThrow(NotPrintableError);
+    }
+    const [fn] = parse("CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END") as [FunctionStmt];
+    const view = g.statements.parse("CREATE VIEW v AS SELECT 1")[0]!;
+    expect(() => p.stmt({ ...fn, body: { kind: "block", statements: [view], span: fn.span } })).toThrow(
       NotPrintableError,
     );
+  });
+
+  it("brackets a bare go read through a one-batch root, so the printed script is one batch", () => {
+    const [tree] = g.statements.parse("CREATE PROC p AS SELECT 1\nGO\nSELECT 2") as [ProcedureStmt];
+    const printed = p.script([{ kind: "batch", statements: [tree], go: null, span: tree.span }]);
+    expect(g.script.parse(printed)).toHaveLength(1);
   });
 
   it("prints a body holding GO inside a comment or a string, in a script", () => {

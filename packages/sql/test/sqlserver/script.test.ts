@@ -364,7 +364,38 @@ describe("modules in scripts (T6b)", () => {
   it("ends a body at its GO line", () => {
     // oracle: modules: a body ends at its GO line
     const [first] = parse("CREATE PROC p AS\nSELECT 1\nSELECT 2\nGO\nSELECT 3");
-    expect((first!.statements[0] as { body: { text: string } }).body.text).toBe("SELECT 1\nSELECT 2");
+    expect((first!.statements[0] as { body: Stmt[] }).body.map((s) => s.kind)).toEqual(["select", "select"]);
+  });
+
+  it("switches nothing after a syntax error inside a body, as the servers do (S1, T9)", () => {
+    const inBody = 'Expected a table name but found "set" (2:0)';
+    // oracle: modules: a SET after a syntax error in a procedure's body switches nothing
+    expect(
+      diagnose('CREATE PROC p AS SELECT 1 FROM\nSET QUOTED_IDENTIFIER OFF\nSELECT * FROM "t"\nGO\nSELECT * FROM "t"'),
+    ).toEqual({
+      batches: [1, 1],
+      errors: [inBody],
+    });
+    // oracle: modules: a SET after a syntax error in a trigger's body switches nothing
+    expect(
+      diagnose(
+        'CREATE TRIGGER tr ON t AFTER INSERT AS SELECT 1 FROM\nSET QUOTED_IDENTIFIER OFF\nGO\nSELECT * FROM "t"',
+      ),
+    ).toEqual({
+      batches: [1, 1],
+      errors: [inBody],
+    });
+    // oracle: modules: a SET after a syntax error in a function's body switches nothing
+    // (a function's BEGIN…END drains its batch after an error)
+    expect(
+      diagnose(
+        'CREATE FUNCTION f() RETURNS int AS BEGIN SELECT 1 FROM\nSET QUOTED_IDENTIFIER OFF\nRETURN 1 END\nGO\nSELECT * FROM "t"',
+      ),
+    ).toEqual({ batches: [0, 1], errors: [inBody] });
+    // oracle: modules: the same SET after a syntax error at the top level switches
+    expect(
+      diagnose('SELECT 1 FROM\nSET QUOTED_IDENTIFIER OFF\nSELECT * FROM "t"\nGO\nSELECT * FROM "t"').errors,
+    ).toHaveLength(3);
   });
 
   it("switches QUOTED_IDENTIFIER through IF's SET, never inside a body", () => {

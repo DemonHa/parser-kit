@@ -588,6 +588,9 @@ describe("JSON_OBJECT and JSON_ARRAY", () => {
     expect(scalar("JSON_OBJECT(NULL ON NULL)")).toEqual({ kind: "jsonObject", pairs: [], onNull: "null" });
     // oracle: json: NULL as key
     expect(scalar("JSON_OBJECT(null: 1)")).toMatchObject({ pairs: [{ key: { kind: "null" } }] });
+    // A one-word key touching its colon is a label token, read as the expression reader reads the word.
+    expect(scalar("JSON_OBJECT(null: 1, absent: 2)")).toEqual(scalar("JSON_OBJECT(null : 1, absent : 2)"));
+    expect(scalar("JSON_OBJECT(current_user:1)")).toEqual(scalar("JSON_OBJECT(current_user :1)"));
     // oracle: json: one bare word touching its colon
     expect(scalar("JSON_OBJECT(a:1)")).toMatchObject({ pairs: [{ key: name("a") }] });
     // oracle: json: a dotted key spaced from its colon
@@ -600,16 +603,20 @@ describe("JSON_OBJECT and JSON_ARRAY", () => {
     expect(stripSpans(off.expression.parse('JSON_OBJECT("a": 1)'))).toMatchObject({ pairs: [{ key: str("a") }] });
   });
 
-  it("refuse a key whose last bare word touches its colon, and what the servers refuse", () => {
-    const label = "A key that ends in a bare word needs a blank before `:`";
+  it("refuse a key whose last bare word touches its colon (a label), and what the servers refuse", () => {
+    // A bare word touching its `:` lexes as a label (T9), which stands only as a whole key.
     // oracle: json: a dotted key touching its colon (a label)
-    expect(() => scalar("JSON_OBJECT(a.b:1)")).toThrow(`${label}`);
+    expect(() => scalar("JSON_OBJECT(a.b:1)")).toThrow('Expected a name but found "b:"');
     // oracle: json: a static key touching its colon
-    expect(() => scalar("JSON_OBJECT(x::y:1)")).toThrow(label);
+    expect(() => scalar("JSON_OBJECT(x::y:1)")).toThrow('Expected a member name but found "y:"');
     // oracle: json: a collation touching its colon
-    expect(() => scalar("JSON_OBJECT(s COLLATE Latin1_General_CI_AS:1)")).toThrow(label);
+    expect(() => scalar("JSON_OBJECT(s COLLATE Latin1_General_CI_AS:1)")).toThrow(
+      'Expected a collation name but found "latin1_general_ci_as:"',
+    );
     // oracle: json: an expression ending in a bare name touching its colon
-    expect(() => scalar("JSON_OBJECT(1 + a:1)")).toThrow(label);
+    expect(() => scalar("JSON_OBJECT(1 + a:1)")).toThrow('Expected an expression but found "a:"');
+    // A reserved word as a one-word key: a label, which no key takes.
+    expect(() => scalar("JSON_OBJECT(select: 1)")).toThrow('Expected an expression but found "select:"');
     // oracle: json: check: 195 on 2019, where JSON_OBJECT is no function; a comma is no colon
     expect(() => scalar("JSON_OBJECT('a', 1)")).toThrow('Expected ":" but found ","');
     // oracle: json: no comma before the clause

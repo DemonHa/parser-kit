@@ -9,11 +9,10 @@
 // there says why in `snapshot:` (then both forms must fail alike). Temporary
 // procedures (`#p`, `##p`) and ALL SERVER triggers are never created.
 //
-// Bodies are opaque until T9: a body the servers refuse for its content is a
-// `sql` row noted `pending T9` (MODULE_BODY_ROWS), since `lax` is never on a
-// `stmt` row.
+// T9 parses bodies: the body rows at the end hold each body form to both
+// servers (T6b's `pending T9` `sql` rows among them, now `stmt` rows).
 
-import type { SqlRow, StmtRow } from "./oracle-corpus";
+import type { StmtRow } from "./oracle-corpus";
 
 type More = Partial<StmtRow>;
 const ok = (stmt: string, note: string, more: More = {}): StmtRow => ({ stmt, expect: "accepted", note, ...more });
@@ -249,9 +248,22 @@ export const MODULE_ROWS: readonly StmtRow[] = [
     "table type: CHECK NOT FOR REPLICATION",
     { errors: [102] },
   ),
-  no("CREATE FUNCTION f() RETURNS @t TABLE (c AS 1 PERSISTED) AS BEGIN RETURN END", "table type: PERSISTED", {
+  no(
+    "CREATE FUNCTION f() RETURNS @t TABLE (c AS 1 PERSISTED) AS BEGIN RETURN END",
+    "table type: only computed columns, PERSISTED",
+    { errors: [102] },
+  ),
+  no("CREATE FUNCTION f() RETURNS @t TABLE (c AS 1) AS BEGIN RETURN END", "table type: only a computed column", {
     errors: [102],
   }),
+  ok("CREATE FUNCTION f() RETURNS @t TABLE (a int, c AS a PERSISTED) AS BEGIN RETURN END", "table type: PERSISTED", {
+    snapshot: "4936: a table-valued function's computed column can't be persisted (non-deterministic) at creation",
+  }),
+  ok(
+    "CREATE FUNCTION f() RETURNS @t TABLE (a int, c AS 1 PERSISTED NOT NULL) AS BEGIN RETURN END",
+    "table type: PERSISTED NOT NULL over a constant",
+    { snapshot: "4936: a table-valued function's computed column can't be persisted (non-deterministic) at creation" },
+  ),
   no("CREATE FUNCTION f() RETURNS @t TABLE (a int,) AS BEGIN RETURN END", "table type: a trailing comma", {
     errors: [102],
   }),
@@ -440,89 +452,224 @@ export const MODULE_ROWS: readonly StmtRow[] = [
   ),
   no("CREATE TRIGGER tr ON t AFTER INSERT AS", "trigger: an empty body", { errors: [102] }),
   no("CREATE TRIGGER tr ON t AFTER INSERT", "trigger: no AS", { errors: [102] }),
-];
-
-/** Bodies the servers refuse for their content: the parser reads them until T9 parses bodies. */
-export const MODULE_BODY_ROWS: readonly SqlRow[] = [
-  {
-    sql: "CREATE FUNCTION f() RETURNS TABLE AS RETURN",
-    expect: "rejected",
+  // --- T9: bodies as statements ---
+  no("CREATE FUNCTION f() RETURNS TABLE AS RETURN", "body: RETURN with no query in an inline function", {
     errors: [102],
-    lexer: {
-      DEFAULT: {
-        tokens: [
-          "ident CREATE",
-          "ident FUNCTION",
-          "ident f",
-          "punc (",
-          "punc )",
-          "ident RETURNS",
-          "ident TABLE",
-          "ident AS",
-          "ident RETURN",
-        ],
-      },
-    },
-    note: "body: RETURN with no query in an inline function (pending T9)",
-  },
-  {
-    sql: "CREATE PROC p AS SELEC 1",
-    expect: "rejected",
-    errors: [102],
-    lexer: { DEFAULT: { tokens: ["ident CREATE", "ident PROC", "ident p", "ident AS", "ident SELEC", "number 1"] } },
-    note: "body: a misspelt statement in a procedure's body (pending T9)",
-  },
-  {
-    sql: "CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END SELECT 1",
-    expect: "rejected",
+  }),
+  no("CREATE PROC p AS SELEC 1", "body: a misspelt statement in a procedure's body", { errors: [102] }),
+  no("CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END SELECT 1", "body: a statement after a function's END", {
     errors: [156],
-    lexer: {
-      DEFAULT: {
-        tokens: [
-          "ident CREATE",
-          "ident FUNCTION",
-          "ident f",
-          "punc (",
-          "punc )",
-          "ident RETURNS",
-          "ident int",
-          "ident AS",
-          "ident BEGIN",
-          "ident RETURN",
-          "number 1",
-          "ident END",
-          "ident SELECT",
-          "number 1",
-        ],
-      },
-    },
-    note: "body: a statement after a function's END (pending T9)",
-  },
-  {
-    sql: "CREATE FUNCTION f() RETURNS TABLE AS RETURN SELECT 1 a; SELECT 2",
-    expect: "rejected",
+  }),
+  no(
+    "CREATE FUNCTION f() RETURNS TABLE AS RETURN SELECT 1 a; SELECT 2",
+    "body: a statement after an inline function's query",
+    { errors: [156] },
+  ),
+  no(
+    "CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END; SELECT 1",
+    "body: a statement after a function's END and `;`",
+    { errors: [156] },
+  ),
+  no(
+    "CREATE FUNCTION f() RETURNS TABLE AS RETURN SELECT 1 a SELECT 2",
+    "body: a statement after an inline query with no `;`",
+    { errors: [156] },
+  ),
+  no("CREATE PROC p AS SELECT 1 END", "body: a stray END in a procedure's body", { errors: [102] }),
+  no("CREATE PROC p AS SELECT 1 ELSE PRINT 1", "body: a stray ELSE in a procedure's body", { errors: [156] }),
+  no("CREATE TRIGGER tr ON t AFTER INSERT AS PRINT 1 END", "body: a stray END in a trigger's body", { errors: [102] }),
+  no("CREATE PROC p AS CREATE VIEW v AS SELECT 1", "body: a view first in a procedure's body", { errors: [156] }),
+  no("CREATE PROC p AS SELECT 1 CREATE VIEW v AS SELECT 1", "body: a view after a statement in a procedure's body", {
     errors: [156],
-    lexer: {
-      DEFAULT: {
-        tokens: [
-          "ident CREATE",
-          "ident FUNCTION",
-          "ident f",
-          "punc (",
-          "punc )",
-          "ident RETURNS",
-          "ident TABLE",
-          "ident AS",
-          "ident RETURN",
-          "ident SELECT",
-          "number 1",
-          "ident a",
-          "punc ;",
-          "ident SELECT",
-          "number 2",
-        ],
-      },
-    },
-    note: "body: a statement after an inline function's query (pending T9)",
-  },
+  }),
+  no(
+    "CREATE PROC p AS SELECT 1 CREATE PROC q AS SELECT 1",
+    "body: a procedure after a statement in a procedure's body",
+    { errors: [156] },
+  ),
+  no("CREATE PROC p AS SELECT 1 CREATE SCHEMA s", "body: a schema after a statement in a procedure's body", {
+    errors: [156],
+  }),
+  no("BEGIN SELECT 1 CREATE VIEW v AS SELECT 1 END", "body: a view after a statement in BEGIN…END", { errors: [156] }),
+  no("BEGIN SELECT 1 CREATE SCHEMA s END", "body: a schema after a statement in BEGIN…END", { errors: [156] }),
+  check("CREATE PROC p AS USE master", "body: USE in a procedure (154)"),
+  ok("CREATE PROC p AS CREATE TABLE t (a int)", "body: CREATE TABLE in a procedure"),
+  refused(
+    "CREATE PROC p AS SELECT 1 WITH c AS (SELECT 1 a) SELECT a FROM c",
+    "body: WITH after a statement with no `;` (319)",
+    [319],
+  ),
+  ok("CREATE PROC p AS SELECT 1; WITH c AS (SELECT 1 a) SELECT a FROM c", "body: WITH after `;`"),
+  ok("CREATE PROC p AS lbl:", "body: a label alone"),
+  ok("CREATE PROC p AS lbl: GOTO lbl", "body: a label and GOTO"),
+  check("CREATE PROC p AS GOTO lbl", "body: GOTO a missing label (133)"),
+  ok("CREATE PROC p AS ;", "body: a `;` alone"),
+  no("CREATE TRIGGER tr ON t AFTER INSERT AS ;", "body: a trigger's `;` alone", { errors: [102] }),
+  ok("CREATE PROC p AS RETURN 1", "body: RETURN a value in a procedure"),
+  ok("CREATE PROC p AS RETURN\nSELECT 1", "body: RETURN then a statement on the next line"),
+  ok("CREATE PROC p AS RETURN 'a'", "body: RETURN a string in a procedure"),
+  check("CREATE TRIGGER tr ON t AFTER INSERT AS RETURN 1", "body: RETURN a value in a trigger (178)"),
+  ok("CREATE TRIGGER tr ON t AFTER INSERT AS RETURN", "body: RETURN in a trigger"),
+  check(
+    "CREATE FUNCTION f() RETURNS int AS BEGIN RETURN END",
+    "body: RETURN without a value in a scalar function (1075)",
+  ),
+  check(
+    "CREATE FUNCTION f() RETURNS @t TABLE (a int) AS BEGIN RETURN 1 END",
+    "body: RETURN a value in a table-variable function (178)",
+  ),
+  check(
+    "CREATE FUNCTION f() RETURNS int AS BEGIN RETURN SELECT 1 END",
+    "body: RETURN SELECT in a scalar function (1075)",
+  ),
+  ok("CREATE FUNCTION f() RETURNS int AS BEGIN RETURN (SELECT 1) END", "body: RETURN a subquery in a scalar function"),
+  ok(
+    "CREATE FUNCTION f() RETURNS int AS BEGIN IF 1=1 RETURN 1 RETURN 2 END",
+    "body: IF and RETURN in a scalar function",
+  ),
+  ok(
+    "CREATE FUNCTION f() RETURNS int AS BEGIN BEGIN TRY RETURN 1 END TRY BEGIN CATCH RETURN 2 END CATCH RETURN 1 END",
+    "body: TRY in a scalar function",
+    { snapshot: "443: TRY…CATCH is a side-effecting operator in a function, at creation" },
+  ),
+  ok(
+    "CREATE FUNCTION f() RETURNS @t TABLE (a int) AS BEGIN INSERT @t VALUES (1) RETURN END",
+    "body: INSERT into a table-variable function's result",
+  ),
+  ok(
+    "CREATE FUNCTION f() RETURNS int AS BEGIN DECLARE @x int = 1 END",
+    "body: DECLARE in a scalar function with no RETURN",
+    { snapshot: "455: a function's last statement must be a RETURN, at creation" },
+  ),
+  ok(
+    "CREATE FUNCTION f() RETURNS TABLE AS RETURN WITH c AS (SELECT 1 a) SELECT a FROM c",
+    "function: an inline body with WITH",
+  ),
+  ok(
+    "CREATE FUNCTION f() RETURNS TABLE AS RETURN (WITH c AS (SELECT 1 a) SELECT a FROM c)",
+    "function: an inline body with WITH in parentheses",
+  ),
+  ok("CREATE FUNCTION f() RETURNS TABLE AS RETURN ((SELECT 1 a))", "function: an inline body in double parentheses"),
+  ok(
+    "CREATE FUNCTION f() RETURNS TABLE AS RETURN (SELECT 1 a) UNION SELECT 2",
+    "function: an inline body a set operation after parentheses",
+  ),
+  ok("CREATE FUNCTION f() RETURNS TABLE AS RETURN SELECT 1 a;", "function: an inline body with a `;`"),
+  ok(
+    "CREATE FUNCTION f() RETURNS TABLE AS RETURN SELECT TOP (1) a FROM (SELECT 1 a) t ORDER BY a",
+    "function: an inline body with ORDER BY and TOP",
+  ),
+  check(
+    "CREATE FUNCTION f() RETURNS TABLE AS RETURN SELECT a FROM (SELECT 1 a) t ORDER BY a",
+    "function: an inline body with ORDER BY and no TOP (1033)",
+  ),
+  no("CREATE FUNCTION f() RETURNS TABLE AS RETURN SELECT 1 a INTO #x", "function: an inline body with INTO", {
+    errors: [156],
+  }),
+  no(
+    "CREATE FUNCTION f() RETURNS int AS BEGIN TRY RETURN 1 END TRY BEGIN CATCH END CATCH",
+    "function: BEGIN TRY as a body",
+    { errors: [102] },
+  ),
+  no("CREATE FUNCTION f() RETURNS int AS BEGIN TRAN RETURN 1", "function: BEGIN TRAN as a body", { errors: [156] }),
+  ok("CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END;;", "function: two `;`s after the body"),
+  ok(
+    "CREATE PROC p @n int AS BEGIN WHILE @n > 0 BEGIN SET @n -= 1; IF @n = 3 CONTINUE; IF @n = 1 BREAK; END; RETURN @n END",
+    "body: control flow in a procedure",
+  ),
+  ok(
+    "CREATE PROC p AS BEGIN TRY BEGIN TRAN; UPDATE t SET a = 1; COMMIT; END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; THROW; END CATCH",
+    "body: TRY, THROW and a transaction in a procedure",
+  ),
+  ok(
+    "CREATE PROC p AS RAISERROR ('x', 10, 1) WITH NOWAIT; WAITFOR DELAY '00:00:01'",
+    "body: RAISERROR and WAITFOR in a procedure",
+  ),
+  ok("CREATE TRIGGER tr ON t AFTER INSERT AS SAVE TRAN s; ROLLBACK TRAN s", "body: SAVE TRAN in a trigger"),
+  ok("CREATE TRIGGER tr ON t AFTER INSERT AS lbl: THROW 50000, 'x', 1", "body: a label after THROW in a trigger"),
+  ok("CREATE PROC p AS MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE; PRINT 1", "body: MERGE in a procedure"),
+  refused(
+    "CREATE PROC p AS MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE PRINT 1",
+    "body: MERGE without its `;` in a procedure (10713)",
+    [10713],
+  ),
+  no("CREATE TRIGGER tr ON t AFTER INSERT AS ;;", "body: a trigger's `;`s alone", { errors: [102] }),
+  ok("CREATE TRIGGER tr ON t AFTER INSERT AS ; SELECT 1", "body: a trigger's `;` then a statement"),
+  // --- T9: UPDATE(column), a trigger's condition ---
+  ok("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(a) PRINT 1", "updated: in a trigger"),
+  ok("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE([a b]) PRINT 1", "updated: a quoted column", {
+    snapshot: "207: UPDATE([a b]) names no column of t, at creation",
+  }),
+  ok("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(a) AND NOT UPDATE(b) PRINT 1", "updated: AND NOT"),
+  ok("CREATE TRIGGER tr ON t AFTER UPDATE AS SELECT 1 WHERE UPDATE(a)", "updated: in WHERE"),
+  ok("CREATE TRIGGER tr ON t AFTER UPDATE AS SELECT CASE WHEN UPDATE(a) THEN 1 END", "updated: in CASE"),
+  ok("CREATE TRIGGER tr ON t AFTER UPDATE AS SELECT IIF(UPDATE(a), 1, 0)", "updated: in IIF"),
+  ok("CREATE TRIGGER tr ON t AFTER UPDATE AS IF (UPDATE(a)) PRINT 1", "updated: parenthesised"),
+  no("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(a) = 1 PRINT 1", "updated: compared", { errors: [102] }),
+  no("CREATE TRIGGER tr ON t AFTER UPDATE AS SELECT UPDATE(a)", "updated: as a value", { errors: [156] }),
+  no("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(t.a) PRINT 1", "updated: a qualified column", { errors: [102] }),
+  no("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(1) PRINT 1", "updated: a number", { errors: [102] }),
+  no("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(@a) PRINT 1", "updated: a variable", { errors: [102] }),
+  no("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(a, b) PRINT 1", "updated: two columns", { errors: [102] }),
+  no("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE() PRINT 1", "updated: no column", { errors: [102] }),
+  no("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE('a') PRINT 1", "updated: a string", { errors: [102] }),
+  check("CREATE PROC p AS IF UPDATE(a) PRINT 1", "updated: in a procedure (140)"),
+  ok("CREATE TRIGGER tr ON t AFTER UPDATE AS IF COLUMNS_UPDATED() & 1 = 1 PRINT 1", "updated: COLUMNS_UPDATED"),
+  // --- T9: each body statement kind, created on both servers from its printed form (or parse-only, with the reason) ---
+  ok(
+    "CREATE PROC p @n int AS WHILE @n > 0 BEGIN SET @n -= 1; IF @n = 2 CONTINUE; IF @n = 1 BREAK; END",
+    "body: WHILE, BREAK and CONTINUE in a procedure",
+  ),
+  ok(
+    "CREATE PROC p AS DECLARE @n int = 0; again: SET @n += 1 IF @n < 3 GOTO again RETURN @n",
+    "body: GOTO and a label in a procedure",
+  ),
+  ok("CREATE PROC p AS WAITFOR DELAY '00:00:01'", "body: WAITFOR in a procedure"),
+  ok(
+    "CREATE PROC p AS DECLARE @a int; DECLARE c CURSOR LOCAL FOR SELECT a FROM t; OPEN c; FETCH NEXT FROM c INTO @a; WHILE @@FETCH_STATUS = 0 FETCH NEXT FROM c INTO @a; CLOSE c; DEALLOCATE c",
+    "body: a cursor loop in a procedure",
+  ),
+  ok(
+    "CREATE PROC p @c CURSOR VARYING OUTPUT AS SET @c = CURSOR LOCAL STATIC FOR SELECT a FROM t; OPEN @c",
+    "body: a cursor variable OUTPUT parameter",
+  ),
+  ok("CREATE PROC p AS EXEC q WITH RESULT SETS ((a int NOT NULL))", "body: EXEC WITH RESULT SETS in a procedure"),
+  ok("CREATE PROC p AS EXEC ('SELECT 1') AT srv", "body: EXEC AT in a procedure"),
+  ok(
+    "CREATE PROC p AS EXECUTE AS USER = 't8_u1'; SELECT USER_NAME(); REVERT",
+    "body: EXECUTE AS and REVERT in a procedure",
+    { parseOnly: "EXECUTE AS names a principal; the module check's database has no scratch principals" },
+  ),
+  ok("CREATE PROC p AS EXEC ('SELECT 1') AS USER = 't8_u1'", "body: EXEC AS USER in a procedure", {
+    parseOnly: "EXECUTE AS names a principal; the module check's database has no scratch principals",
+  }),
+  ok("CREATE PROC p @x xml AS SET @x.modify('delete /a')", "body: SET on a member in a procedure"),
+  ok(
+    "CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(a) BEGIN ROLLBACK TRAN; THROW 50000, 'a is fixed', 1; END",
+    "body: transactions in a DML trigger",
+  ),
+  ok(
+    "CREATE TRIGGER tr ON t AFTER INSERT AS BEGIN TRY RAISERROR ('inserted', 10, 1) END TRY BEGIN CATCH THROW END CATCH",
+    "body: RAISERROR and a TRY in a DML trigger",
+  ),
+  ok("CREATE TRIGGER tr ON DATABASE FOR CREATE_TABLE AS ROLLBACK", "body: ROLLBACK in a database trigger", {
+    parseOnly: "a database trigger's body runs when the module check drops objects between rows (resetScratch)",
+  }),
+  ok(
+    "CREATE TRIGGER tr ON DATABASE FOR DROP_TABLE AS THROW 50000, 'no drops', 1",
+    "body: THROW in a database trigger",
+    { parseOnly: "a database trigger's body runs when the module check drops objects between rows (resetScratch)" },
+  ),
+  ok(
+    "CREATE FUNCTION f() RETURNS int AS BEGIN DECLARE @a int, @s int = 0; DECLARE c CURSOR LOCAL FOR SELECT a FROM t; OPEN c; FETCH NEXT FROM c INTO @a; WHILE @@FETCH_STATUS = 0 BEGIN SET @s += @a; FETCH NEXT FROM c INTO @a; END; CLOSE c; DEALLOCATE c; RETURN @s; END",
+    "body: a cursor in a scalar function",
+  ),
+  ok(
+    "CREATE FUNCTION f(@n int) RETURNS int AS BEGIN again: SET @n -= 1 IF @n > 0 GOTO again RETURN @n END",
+    "body: a label and GOTO in a function",
+  ),
+  ok(
+    "CREATE FUNCTION f(@n int) RETURNS @r TABLE (i int) AS BEGIN WHILE @n > 0 BEGIN INSERT @r VALUES (@n); SET @n -= 1; END RETURN END",
+    "body: a WHILE filling a table-variable function",
+  ),
 ];

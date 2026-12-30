@@ -47,5 +47,7 @@ export const LEXER_CASES: string[] = [
   "-- c\nGO\nGO\r\nGO 2\r\nGO",
   "SELECT 1 GO\n/* a\n*/ GO\n/* a */ GO\nGO;\nGO:\nGO /* x */\nGO(2)",
   "GOTO x\nGOx\nGO2\nGO 2x",
+  // Labels (T9): a bare name touching a single `:`.
+  "lbl: GOTO lbl\nGO:\n#t: a1$#@: x::y [q]: z : @v: a.b:1 LBL:",
   "select 'a\nGO\nb', [a\nGO\nb], \"a\nGO\nb\"\n/*\nGO\n*/\n/* /* */\nGO\n*/",
 ];

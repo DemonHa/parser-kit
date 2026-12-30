@@ -1,34 +1,37 @@
-// SQL Server's modules (T6b): CREATE [OR ALTER] | ALTER PROCEDURE, FUNCTION and
-// TRIGGER, with parsed headers and opaque bodies (T9 parses bodies), and
-// ENABLE | DISABLE TRIGGER, as both servers read them
-// (test/sqlserver/module-rows.ts, procedural-rows.ts). Unexported until the
-// dialect ships.
+// SQL Server's modules: CREATE [OR ALTER] | ALTER PROCEDURE, FUNCTION and
+// TRIGGER, with parsed headers (T6b) and bodies (T9), and ENABLE | DISABLE
+// TRIGGER, as both servers read them (test/sqlserver/module-rows.ts,
+// procedural-rows.ts). Unexported until the dialect ships.
 //
-// - A body is every token after the header (after AS; AS is optional before a
-//   function's body) up to the batch's end, which the script stream answers as
-//   end of input. Its tokens are lexed in the batch's setting and never parsed,
-//   so no SET in it switches QUOTED_IDENTIFIER, as on the servers; the tree
-//   keeps its text as written (`sourceBetween`), comments and line breaks
-//   included. A function's body starts with BEGIN (RETURN for an inline one);
-//   a trigger's or function's isn't empty; `EXTERNAL NAME` (CLR) is refused.
-//   Anything else in a body is the servers' to check until T9.
-// - An error in a module, from its first word on, first reads the rest of the
-//   batch (as a body is read), so `diagnose` resumes at the batch's end and
-//   never inside the body (`drain`): no SET there switches, as on the servers
-//   after a header's syntax error, an option check (195), 111, or a function
-//   body not starting with BEGIN. But a name with a database part (166) is
-//   different (probed on both servers): their recovery reads the rest as batch
-//   statements, a SET there switching, so that error isn't drained (nor is a
-//   module inside IF or BEGIN…END, grammar.ts).
+// - A procedure's or trigger's body is the statements after AS up to the
+//   batch's end, which the script stream answers as end of input (a
+//   procedure's may be empty; a trigger's isn't). A function's body is one
+//   BEGIN…END (a scalar or table-variable function) or RETURN and a query (an
+//   inline one), after an optional AS, then an optional `;` and nothing else
+//   in the batch (156 on both servers).
+// - Every body is read in body mode (`withinBody`): a SET QUOTED_IDENTIFIER (or
+//   ANSI_DEFAULTS) there never switches the lexing, as on both servers (even
+//   after a syntax error in the body: probed), and CREATE VIEW, PROCEDURE,
+//   FUNCTION, TRIGGER and SCHEMA are refused there (156), never 111.
+// - An error in a header, from the module's first word to its AS, first reads
+//   the rest of the batch (`drain`), so `diagnose` resumes at the batch's end
+//   and never inside the body: no SET there switches, as on the servers after
+//   a header's syntax error, an option check (195) or 111. But a name with a
+//   database part (166) is different (probed on both servers): their recovery
+//   reads the rest as batch statements, a SET there switching, so that error
+//   isn't drained (nor is a module inside IF or BEGIN…END, grammar.ts). An
+//   error inside a procedure's or trigger's body is recovered from inside the
+//   body (grammar.ts's body list, still in body mode); one inside a function's
+//   BEGIN…END, which has no recovery of its own, drains the batch.
 // - Spellings that change nothing aren't kept: PROC, OUT, FOR (AFTER), the AS
 //   before a parameter's type or a function's body, a procedure's
-//   parenthesised parameters.
+//   parenthesised parameters, the `;` after a function's body.
 
 import { describeFound, type ParseContext, ParseError, type Position, type Span, type Token } from "@parser-kit/core";
-import type { DataType } from "./grammar";
+import type { DataType, Stmt } from "./grammar";
 import { rawName, type SqlserverTokenType } from "./lexer";
-import { type ArgValue, argValue, isVariableName } from "./procedural";
-import { sourceBetween } from "./script";
+import { type ArgValue, argValue, type Block, isVariableName, withinBody } from "./procedural";
+import type { Query } from "./select";
 import { RESERVED } from "./server-lists";
 import type { TableItem } from "./tables";
 
@@ -39,10 +42,12 @@ type Tok = Token<SqlserverTokenType>;
 
 export type ModuleStmt = ProcedureStmt | FunctionStmt | TriggerStmt;
 
-/** A module body, kept as written until T9 parses it: the text from its first token to its last. */
-export interface OpaqueBody {
-  kind: "opaqueBody";
-  text: string;
+/** An inline function's body: `RETURN query` (T9). */
+export interface ReturnQuery {
+  kind: "returnQuery";
+  /** `RETURN (WITH … query)`: a WITH-led query in parentheses, which only an inline function's RETURN takes. */
+  parenthesized?: true;
+  query: Query;
   span: Span;
 }
 
@@ -78,7 +83,6 @@ interface ModuleHead {
   /** One or two parts, or three with an empty first. */
   name: string[];
   options: ModuleOption[];
-  body: OpaqueBody;
   span: Span;
 }
 
@@ -88,6 +92,8 @@ export interface ProcedureStmt extends ModuleHead {
   number?: string;
   parameters: Parameter[];
   forReplication?: true;
+  /** The statements after AS, to the batch's end (T9). */
+  body: Stmt[];
 }
 
 export type FunctionReturns =
@@ -99,6 +105,8 @@ export interface FunctionStmt extends ModuleHead {
   kind: "createFunction" | "alterFunction";
   parameters: Parameter[];
   returns: FunctionReturns;
+  /** One BEGIN…END (scalar and table-variable functions) or RETURN and a query (inline ones) (T9). */
+  body: Block<Stmt> | ReturnQuery;
 }
 
 export type TriggerTarget = { kind: "object"; name: string[] } | "database" | "allServer";
@@ -110,6 +118,8 @@ export interface TriggerStmt extends ModuleHead {
   /** INSERT / UPDATE / DELETE, or DDL events and groups: lower case. */
   events: string[];
   notForReplication?: true;
+  /** The statements after AS, to the batch's end: at least one (T9). */
+  body: Stmt[];
 }
 
 /** `ENABLE | DISABLE TRIGGER names | ALL ON target`. */
@@ -196,10 +206,21 @@ export interface ModuleDeps {
   tableName: (ctx: Ctx) => string[];
   /** A table type's `( items )` (tables.ts). */
   tableTypeItems: (ctx: Ctx) => TableItem[];
+  /** A procedure's or trigger's statements to the batch's end, recovering under `diagnose` (grammar.ts). */
+  bodyList: (ctx: Ctx) => Stmt[];
+  /** BEGIN…END's statements, the cursor after BEGIN, END consumed (grammar.ts). */
+  nestedList: (ctx: Ctx) => Stmt[];
+  /** A view's query (select.ts). */
+  viewQuery: (ctx: Ctx) => Query;
 }
 
 export interface ModuleRules {
-  /** A module, the cursor on CREATE or ALTER (`moduleAhead` says which kind). Any error drains the batch first. */
+  /**
+   * A module, the cursor on CREATE or ALTER (`moduleAhead` says which kind). An
+   * error that reaches it drains the batch first (a header's, a function
+   * body's; a procedure's or trigger's body recovers inside itself under
+   * `diagnose`), unless the servers read on (166).
+   */
   module(ctx: Ctx): ModuleStmt;
   /** ENABLE or DISABLE TRIGGER, the cursor on ENABLE or DISABLE. */
   enableTrigger(ctx: Ctx): EnableTrigger;
@@ -209,7 +230,14 @@ const PROCEDURE_OPTIONS = ["recompile", "encryption", "native_compilation", "sch
 const FUNCTION_OPTIONS = ["encryption", "schemabinding", "native_compilation"] as const;
 const TRIGGER_OPTIONS = ["encryption", "native_compilation", "schemabinding"] as const;
 
-export const moduleRules = ({ dataType, tableName, tableTypeItems }: ModuleDeps): ModuleRules => {
+export const moduleRules = ({
+  dataType,
+  tableName,
+  tableTypeItems,
+  bodyList,
+  nestedList,
+  viewQuery,
+}: ModuleDeps): ModuleRules => {
   /** A module's name: two parts, or three with an empty first (error 166 otherwise, a check made here). */
   const moduleName = (ctx: Ctx, what: string): string[] => {
     const start = ctx.position();
@@ -368,24 +396,60 @@ export const moduleRules = ({ dataType, tableName, tableTypeItems }: ModuleDeps)
     }
   };
 
-  /** The body: every token to the batch's end. `first` checks its first token. */
-  const body = (ctx: Ctx, required: string | undefined, first?: { words: string[]; what: string }): OpaqueBody => {
+  /** A procedure's or trigger's body: its statements to the batch's end. */
+  const statements = (ctx: Ctx, required: boolean): Stmt[] => {
+    const head = ctx.peek();
+    if (isWord(head, "external") && isWord(ctx.peekAhead(1), "name")) {
+      return ctx.croak("CLR modules are not supported yet");
+    }
+    if (required) {
+      // A trigger's body has a statement: `AS`, `AS ;` and `AS ;;` are 102 on both servers.
+      let at = 0;
+      while (isPunc(ctx.peekAhead(at), ";")) at++;
+      if (ctx.peekAhead(at) === null) {
+        for (let i = 0; i < at - 1; i++) ctx.next();
+        return expected(ctx, "a statement");
+      }
+    }
+    return withinBody(ctx, () => bodyList(ctx));
+  };
+
+  /** A function's body: BEGIN…END, or RETURN and a query for an inline one; then an optional `;` and the batch's end. */
+  const functionBody = (ctx: Ctx, inline: boolean): Block<Stmt> | ReturnQuery => {
     const start = ctx.position();
     const head = ctx.peek();
-    if (head === null) {
-      if (required !== undefined) return expected(ctx, required);
-      return { kind: "opaqueBody", text: "", span: { start, end: start } };
-    }
-    if (isWord(head, "external") && isWord(ctx.peekAhead(1), "name"))
+    if (isWord(head, "external") && isWord(ctx.peekAhead(1), "name")) {
       return ctx.croak("CLR modules are not supported yet");
-    if (first !== undefined && !isWord(head, ...first.words)) return expected(ctx, first.what);
-    let last: Tok = head;
-    while (!ctx.eof()) last = ctx.next()!;
-    return {
-      kind: "opaqueBody",
-      text: sourceBetween(head, last),
-      span: { start: head.position.start, end: last.position.end },
-    };
+    }
+    let body: Block<Stmt> | ReturnQuery;
+    if (inline) {
+      if (!isWord(head, "return")) return expected(ctx, "RETURN");
+      ctx.next();
+      // `RETURN (WITH …)`: both servers take a WITH-led query in parentheses here (no other query does).
+      const withLed = isPunc(ctx.peek(), "(") && isWord(ctx.peekAhead(1), "with");
+      if (withLed) ctx.next();
+      const query = withinBody(ctx, () => viewQuery(ctx));
+      if (withLed && !eatPunc(ctx, ")")) return expected(ctx, '")"');
+      body = {
+        kind: "returnQuery",
+        ...(withLed && { parenthesized: true as const }),
+        query,
+        span: ctx.spanFrom(start),
+      };
+    } else {
+      // A plain BEGIN…END: BEGIN TRY or BEGIN TRAN isn't a function's body (102 on both servers).
+      if (!isWord(head, "begin")) return expected(ctx, "BEGIN");
+      if (isWord(ctx.peekAhead(1), "try", "tran", "transaction", "distributed")) {
+        return ctx.croak("A function's body is one plain BEGIN…END");
+      }
+      ctx.next();
+      const statements = withinBody(ctx, () => nestedList(ctx));
+      body = { kind: "block", statements, span: ctx.spanFrom(start) };
+    }
+    while (eatPunc(ctx, ";"));
+    // 156 on both servers: nothing follows a function's body in its batch.
+    if (!ctx.eof()) return expected(ctx, "the end of the batch after the function's body");
+    return body;
   };
 
   const procedure = (ctx: Ctx, start: Position, alter: boolean, orAlter: boolean): ProcedureStmt => {
@@ -413,7 +477,7 @@ export const moduleRules = ({ dataType, tableName, tableTypeItems }: ModuleDeps)
       forReplication = true;
     }
     expectWord(ctx, "as");
-    const b = body(ctx, undefined);
+    const b = statements(ctx, false);
     return {
       kind: alter ? "alterProcedure" : "createProcedure",
       ...(orAlter && { orAlter: true as const }),
@@ -476,10 +540,7 @@ export const moduleRules = ({ dataType, tableName, tableTypeItems }: ModuleDeps)
       refuseAt(ctx, "RETURNS NULL ON NULL INPUT and CALLED ON NULL INPUT conflict", nulls[1]!.span);
     }
     eatWord(ctx, "as");
-    const b =
-      returns.kind === "table"
-        ? body(ctx, "RETURN", { words: ["return"], what: "RETURN" })
-        : body(ctx, "BEGIN", { words: ["begin"], what: "BEGIN" });
+    const b = functionBody(ctx, returns.kind === "table");
     return {
       kind: alter ? "alterFunction" : "createFunction",
       ...(orAlter && { orAlter: true as const }),
@@ -562,7 +623,7 @@ export const moduleRules = ({ dataType, tableName, tableTypeItems }: ModuleDeps)
       notForReplication = true;
     }
     expectWord(ctx, "as");
-    const b = body(ctx, "a body");
+    const b = statements(ctx, true);
     return {
       kind: alter ? "alterTrigger" : "createTrigger",
       ...(orAlter && { orAlter: true as const }),
@@ -627,4 +688,4 @@ export const moduleRules = ({ dataType, tableName, tableTypeItems }: ModuleDeps)
 };
 
 /** Every node kind the modules add. */
-export type ModuleKind = ModuleStmt["kind"] | EnableTrigger["kind"] | OpaqueBody["kind"];
+export type ModuleKind = ModuleStmt["kind"] | EnableTrigger["kind"] | ReturnQuery["kind"];

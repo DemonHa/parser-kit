@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { collectComments } from "../../src/shared/lexer/comments";
 import {
   createSqlserverLexer,
+  labelName,
   parseTokens,
   rawName,
   type SqlserverLexFlags,
@@ -578,7 +579,8 @@ describe("the script lexers: GO lines", () => {
     expect(script("SELECT 1 GO")).toEqual(["ident SELECT", "number 1", "ident GO"]);
     expect(script("/* a\n*/ GO")).toEqual(["comment  a\n", "ident GO"]);
     expect(script("/* a */ GO")).toEqual(["comment  a ", "ident GO"]);
-    expect(script("GO;\nGO:")).toEqual(["ident GO", "punc ;", "ident GO", "punc :"]);
+    // T9: `GO:` is a label token (it was `ident GO`, `punc :`).
+    expect(script("GO;\nGO:")).toEqual(["ident GO", "punc ;", "label GO:"]);
     // oracle: go: a block comment after GO is refused
     // oracle: go: GO(2) is refused
     // The script splitter reports both (script.test.ts).
@@ -659,5 +661,38 @@ describe("reserved words", () => {
       expect(RESERVED.has(word)).toBe(true);
     }
     expect([...RESERVED].every((word) => /^[A-Z_]+$/.test(word))).toBe(true);
+  });
+});
+
+describe("labels (T9)", () => {
+  it("read a bare name touching a single colon as one label token, in both settings and the script lexers", () => {
+    // oracle: labels: a bare name touching its colon
+    for (const flags of [ON, OFF])
+      expect(lex("lbl: PRINT 1", flags)).toEqual(["label lbl:", "ident PRINT", "number 1"]);
+    expect(script("lbl:\nGO")).toEqual(["label lbl:", "go GO"]);
+    // oracle: labels: a temp-table-shaped name
+    expect(lex("#t:")).toEqual(["label #t:"]);
+    expect(lex("a1$#@:")).toEqual(["label a1$#@:"]);
+  });
+
+  it("leave a colon alone after `::`, a quoted name, a blank or a variable", () => {
+    // oracle: labels: `::` is no label
+    expect(lex("lbl::x")).toEqual(["ident lbl", "op ::", "ident x"]);
+    // oracle: labels: a bracketed name is no label
+    expect(lex("[lbl]:")).toEqual(["qident lbl", "punc :"]);
+    // oracle: labels: a blank before the colon
+    expect(lex("lbl :")).toEqual(["ident lbl", "punc :"]);
+    // oracle: labels: a variable is no label
+    expect(lex("@v:")).toEqual(["variable @v", "punc :"]);
+    // oracle: labels: a dotted name's last part touching a colon
+    expect(lex("a.b:1")).toEqual(["ident a", "punc .", "label b:", "number 1"]);
+  });
+
+  it("fold a label's letters for the grammar, keeping the spelling for rawName", () => {
+    const [token] = parse("LBL:");
+    expect(token!.type).toBe("label");
+    expect(token!.value).toBe("lbl:");
+    expect(labelName(token!)).toBe("lbl");
+    expect(labelName(token!, true)).toBe("LBL");
   });
 });

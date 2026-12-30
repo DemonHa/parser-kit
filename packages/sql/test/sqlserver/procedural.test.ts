@@ -89,11 +89,10 @@ describe("SET @v and USE", () => {
     expect(tree("USE [master]")).toEqual({ kind: "use", database: "master" });
   });
 
-  it("refuses what the servers refuse, and names what later slices add", () => {
+  it("refuses what the servers refuse", () => {
     // oracle: set variable: no chained assignment
     expect(errorOf("SET @a = @b = 1")).toMatch(/^a condition can't be a value here/);
-    expect(errorOf("SET @a.x = 1")).toBe("SET on a variable's property or method is not supported yet (1:6)");
-    expect(errorOf("SET @c = CURSOR FOR SELECT 1")).toBe("SET @variable = CURSOR is not supported yet (1:9)");
+    // T9 reads SET @v.member and SET @c = CURSOR (cursors.test.ts).
     // oracle: use: one part
     expect(errorOf("USE master.dbo")).toBe('Expected ";" or the next statement but found "." (1:10)');
   });
@@ -126,7 +125,8 @@ describe("IF and BEGIN…END", () => {
     expect(errorOf("BEGIN SELECT 1 WITH c AS (SELECT 1 a) SELECT a FROM c END")).toBe(
       "The statement before WITH needs a `;` (1:15)",
     );
-    expect(errorOf("BEGIN TRAN")).toBe("BEGIN TRANSACTION is not supported yet (1:6)");
+    // T9 reads BEGIN TRAN (control.test.ts); Service Broker's BEGIN DIALOG still croaks.
+    expect(errorOf("BEGIN DIALOG CONVERSATION @h")).toBe("BEGIN DIALOG is not supported yet (1:6)");
   });
 
   it("refuses a view or module inside, as the servers do (156)", () => {
@@ -152,12 +152,21 @@ describe("DECLARE, EXEC and PRINT", () => {
       variables: [{ name: "@a", value: { kind: "number" } }, { name: "@b" }],
     });
     expect(tree("DECLARE @t AS TABLE (a int)")).toMatchObject({ kind: "declareTable", name: "@t" });
+    // oracle: declare: PERSISTED in a table variable
+    expect(tree("DECLARE @t TABLE (a int, c AS 1 PERSISTED NOT NULL)")).toMatchObject({
+      items: [
+        { kind: "column" },
+        { kind: "computedColumn", persisted: true, attributes: [{ kind: "nullability", notNull: true }] },
+      ],
+    });
+    // oracle: declare: a table variable of only computed columns
+    expect(errorOf("DECLARE @t TABLE (c AS 1 PERSISTED)")).toBe("A table type needs a column with a data type (1:17)");
     // oracle: declare: a table variable in a list
     expect(errorOf("DECLARE @t TABLE (a int) , @b int")).toBe(
       'Expected ";" or the next statement but found "," (1:25)',
     );
-    // oracle: declare: a cursor variable (pending T9)
-    expect(errorOf("DECLARE @c CURSOR")).toBe("DECLARE … CURSOR is not supported yet (1:8)");
+    // oracle: cursor variable: alone
+    expect(tree("DECLARE @c CURSOR")).toMatchObject({ variables: [{ name: "@c", type: { kind: "cursor" } }] });
   });
 
   it("reads EXEC's forms: a return status, a group number, named, OUTPUT and bare-word arguments", () => {
@@ -189,10 +198,7 @@ describe("DECLARE, EXEC and PRINT", () => {
     expect(errorOf("EXEC p 1 OUTPUT")).toBe("OUTPUT takes a variable (1:9)");
     // oracle: check: exec: five parts (117)
     expect(errorOf("EXEC a.b.c.d.p")).toBe("A procedure's name has at most 4 parts (1:5)");
-    // oracle: exec: WITH RECOMPILE (pending T9)
-    expect(errorOf("EXEC p WITH RECOMPILE")).toBe("EXECUTE … WITH is not supported yet (1:7)");
-    // oracle: exec: EXECUTE AS (pending T9)
-    expect(errorOf("EXECUTE AS USER = 'dbo'")).toBe("EXECUTE AS is not supported yet (1:8)");
+    // T9 reads EXEC's WITH, AT and AS forms and EXECUTE AS (cursors.test.ts).
   });
 
   it("reads PRINT's expression", () => {

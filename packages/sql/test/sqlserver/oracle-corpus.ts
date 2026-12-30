@@ -17,7 +17,7 @@ import { COMMAND_LINE } from "../../src/sqlserver/script";
 import { DML_ROWS } from "./dml-rows";
 import { EXPRESSION_ROWS } from "./expression-rows";
 import { LEXER_ROWS } from "./lexer-rows";
-import { MODULE_BODY_ROWS, MODULE_ROWS } from "./module-rows";
+import { MODULE_ROWS } from "./module-rows";
 import { OBJECT_ROWS } from "./objects-rows";
 import { permissionRows } from "./permission-rows";
 import { PROCEDURAL_ROWS } from "./procedural-rows";
@@ -143,6 +143,13 @@ export interface StmtRow extends ParsedRow {
    * filegroup, made by the oracle's own session before the row.
    */
   fresh?: "memory-optimized";
+  /**
+   * T9: the control-flow run check (oracle.test.ts) runs the row and its
+   * printed form, each on a fresh session in the seeded query database, and
+   * compares what they do. Only on a row that terminates, and only when
+   * oracle-control.ts's allowlist admits both trees.
+   */
+  run?: true;
 }
 
 /**
@@ -305,7 +312,6 @@ export const ORACLE_ROWS: OracleRow[] = [
   ...SESSION_ROWS,
   ...SCRIPT_ROWS,
   ...MODULE_ROWS,
-  ...MODULE_BODY_ROWS,
   ...PROCEDURAL_ROWS,
   ...DML_ROWS,
 ];

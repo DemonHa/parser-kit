@@ -1,17 +1,16 @@
-// Procedures, functions and triggers (T6b) as SQL Server text: the header
-// through the layout, then AS on a line of its own, then the body as written
-// (T9 prints bodies as statements). And ENABLE / DISABLE TRIGGER.
-//
-// A body's first line goes on the line after AS, unless sqlcmd would read it
-// there as a GO line or one of its own commands (from a clean state: inside a
-// comment or string it reads none): then it goes on AS's line.
+// Procedures, functions and triggers as SQL Server text: the header through
+// the layout (T6b), then AS on a line of its own, then the body (T9): a
+// procedure's or trigger's statements, each on a line of its own with its `;`
+// (a MERGE's own, never doubled), at column 0, as a batch's are; a function's
+// BEGIN…END or `RETURN query`. A view, module or schema in a body is
+// NotPrintableError (156 on the servers). And ENABLE / DISABLE TRIGGER.
 
 import { type Doc, group, hardline, indent, line, softline } from "@parser-kit/core/print";
 import { commaList } from "../../shared/print/docs";
 import { NotPrintableError } from "../../shared/print/errors";
-import type { EnableTrigger, ModuleOption, ModuleStmt, OpaqueBody, Parameter, TriggerTarget } from "../modules";
+import type { Stmt } from "../grammar";
+import type { EnableTrigger, FunctionStmt, ModuleOption, ModuleStmt, Parameter, TriggerTarget } from "../modules";
 import type { ArgValue } from "../procedural";
-import { sqlcmdLineIn } from "../script";
 import { dataType, dotted, print, str } from "./expr";
 import { items } from "./tables";
 
@@ -52,11 +51,53 @@ const target = (t: TriggerTarget): string => {
   return dotted(t.name);
 };
 
-/** `AS`, then the body (on the next line unless sqlcmd would read its first line as a command there). */
-const asBody = (b: OpaqueBody): Doc => {
-  if (b.kind !== "opaqueBody") throw new NotPrintableError((b as { kind: string }).kind);
-  if (b.text === "") return "AS";
-  return sqlcmdLineIn(b.text) === 1 ? `AS ${b.text}` : ["AS", hardline, b.text];
+/** The kinds no body holds (156 on the servers): views, modules and schemas. */
+const NOT_IN_BODY: ReadonlySet<string> = new Set([
+  "createView",
+  "alterView",
+  "createProcedure",
+  "alterProcedure",
+  "createFunction",
+  "alterFunction",
+  "createTrigger",
+  "alterTrigger",
+  "createSchema",
+]);
+
+/**
+ * `AS`, then a procedure's or trigger's statements, each on its own line with
+ * its `;`. A trigger's body has a statement (`AS` alone is 102), unless only
+ * the header is printed (`format`'s header unit).
+ */
+const asStatements = (body: readonly Stmt[], stmt: (s: Stmt) => Doc, required = false): Doc => {
+  if (!Array.isArray(body)) throw new NotPrintableError("a body that isn't a statement list");
+  if (required && body.length === 0) throw new NotPrintableError("a trigger with no statement in its body");
+  return [
+    "AS",
+    body.map((x) => {
+      if (NOT_IN_BODY.has(x.kind)) throw new NotPrintableError(`${x.kind} in a module's body`);
+      // A MERGE's doc ends in its own `;` (print/dml.ts).
+      return [hardline, stmt(x), x.kind === "merge" ? "" : ";"];
+    }),
+  ];
+};
+
+/** `AS`, then a function's BEGIN…END or `RETURN query`. */
+const asFunctionBody = (body: FunctionStmt["body"], stmt: (s: Stmt) => Doc): Doc => {
+  switch (body.kind) {
+    case "block":
+      if (body.statements.some((x) => NOT_IN_BODY.has(x.kind))) {
+        throw new NotPrintableError("a view, module or schema in a function's body");
+      }
+      return ["AS", hardline, stmt(body)];
+    case "returnQuery":
+      if (body.parenthesized) {
+        return ["AS", hardline, group(["RETURN (", indent([softline, stmt(body.query)]), softline, ")"])];
+      }
+      return ["AS", hardline, group(["RETURN", indent([line, stmt(body.query)])])];
+    default:
+      throw new NotPrintableError((body as { kind: string }).kind);
+  }
 };
 
 const head = (s: ModuleStmt, word: string): string =>
@@ -66,7 +107,8 @@ const head = (s: ModuleStmt, word: string): string =>
 const header = (first: Doc, ...rest: (Doc | undefined | false)[]): Doc =>
   group([first, indent(rest.filter((r): r is Doc => r !== undefined && r !== false).map((r) => [line, r]))]);
 
-export const printModule = (s: ModuleStmt): Doc => {
+/** A module; `headerOnly` prints a procedure's or trigger's header and `AS` alone (`format`, which places the body itself). */
+export const printModule = (s: ModuleStmt, stmt: (s: Stmt) => Doc, headerOnly = false): Doc => {
   switch (s.kind) {
     case "createProcedure":
     case "alterProcedure":
@@ -78,7 +120,7 @@ export const printModule = (s: ModuleStmt): Doc => {
           s.forReplication === true && "FOR REPLICATION",
         ),
         hardline,
-        asBody(s.body),
+        asStatements(headerOnly ? [] : s.body, stmt),
       ];
     case "createFunction":
     case "alterFunction": {
@@ -89,7 +131,11 @@ export const printModule = (s: ModuleStmt): Doc => {
             ? "RETURNS TABLE"
             : ["RETURNS ", s.returns.variable, " TABLE ", items(s.returns.items)];
       const params = group(["(", indent([softline, commaList(s.parameters.map(parameter))]), softline, ")"]);
-      return [header([head(s, "FUNCTION"), params], returns, withOptions(s.options)), hardline, asBody(s.body)];
+      return [
+        header([head(s, "FUNCTION"), params], returns, withOptions(s.options)),
+        hardline,
+        asFunctionBody(s.body, stmt),
+      ];
     }
     case "createTrigger":
     case "alterTrigger":
@@ -101,7 +147,7 @@ export const printModule = (s: ModuleStmt): Doc => {
           s.notForReplication === true && "NOT FOR REPLICATION",
         ),
         hardline,
-        asBody(s.body),
+        asStatements(headerOnly ? [] : s.body, stmt, !headerOnly),
       ];
     default:
       throw new NotPrintableError((s as { kind: string }).kind);
@@ -112,10 +158,4 @@ export const printEnableTrigger = (s: EnableTrigger): Doc => {
   if (s.kind !== "enableTrigger") throw new NotPrintableError((s as { kind: string }).kind);
   const names = s.triggers === "all" ? "ALL" : s.triggers.map(dotted).join(", ");
   return group([`${s.enable ? "ENABLE" : "DISABLE"} TRIGGER `, names, indent([line, `ON ${target(s.target)}`])]);
-};
-
-/** Whether a module's body holds a line, after its first, that sqlcmd would read as GO or a command. */
-export const bodyBreaksScript = (s: ModuleStmt): boolean => {
-  const row = sqlcmdLineIn(s.body.text);
-  return row !== undefined && row > 1;
 };

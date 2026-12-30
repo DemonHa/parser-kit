@@ -1378,10 +1378,6 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     };
   };
 
-  // CREATE / ALTER VIEW are select.ts's, and T8's kinds objects.ts's (grammar.ts sends them there first);
-  // ALTER TYPE and ALTER SYNONYM don't exist, so they get ALTER's own message.
-  const KINDS_LATER: readonly string[] = [];
-
   const create = (ctx: Ctx): TableStmt => {
     const start = ctx.position();
     expectWord(ctx, "create");
@@ -1400,9 +1396,6 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
       ctx.next();
       expectWord(ctx, "alter");
       return expected(ctx, "VIEW, PROCEDURE, FUNCTION or TRIGGER");
-    }
-    if (tok?.type === "ident" && KINDS_LATER.includes(tok.value)) {
-      return ctx.croak(`CREATE ${tok.value.toUpperCase()} is not supported yet`);
     }
     return expected(ctx, "TABLE or INDEX");
   };
@@ -1508,10 +1501,9 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     const start = ctx.position();
     expectWord(ctx, "alter");
     if (!isWord(ctx.peek(), "table")) {
-      const tok = ctx.peek();
-      if (tok?.type === "ident" && [...KINDS_LATER, "index"].includes(tok.value)) {
-        return ctx.croak(`ALTER ${tok.value.toUpperCase()} is not supported yet`);
-      }
+      // CREATE / ALTER VIEW are select.ts's, and T8's kinds objects.ts's (grammar.ts sends them there first);
+      // ALTER TYPE and ALTER SYNONYM don't exist, so they get ALTER's own message.
+      if (isWord(ctx.peek(), "index")) return ctx.croak("ALTER INDEX is not supported yet");
       return expected(ctx, "TABLE");
     }
     ctx.next();
@@ -1572,15 +1564,23 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
   /**
    * A table type's items: T4's item rule, then what a table type refuses, at
    * each item (both servers, 102 or 156): SPARSE, FILESTREAM, a named
-   * constraint, REFERENCES / FOREIGN KEY, NOT FOR REPLICATION, PERSISTED, and a
-   * trailing comma. A filtered index is the servers' 1900 check, left to them.
+   * constraint, REFERENCES / FOREIGN KEY, NOT FOR REPLICATION, and a trailing
+   * comma; and, as a table does, items with no column that isn't computed (102:
+   * `(c AS 1)`). PERSISTED stands (T9: both servers take it in DECLARE's and
+   * RETURNS' table types too). A filtered index is the servers' 1900 check,
+   * left to them.
    */
   const tableTypeItems = (ctx: Ctx, createType = false): TableItem[] => {
+    const open = ctx.position();
     expectPunc(ctx, "(");
     const items: TableItem[] = [];
     do items.push(tableItem(ctx, false));
     while (eatPunc(ctx, ","));
     expectPunc(ctx, ")");
+    if (!items.some((item) => item.kind === "column")) {
+      // 102 on the servers: a table type needs a column that isn't computed.
+      ctx.croak("A table type needs a column with a data type", open, ctx.position());
+    }
     const refuse = (what: string, span: Span): never =>
       ctx.croak(`A table type takes no ${what}`, span.start, span.end);
     const constraint = (c: Constraint | ColumnAttribute): void => {
@@ -1594,8 +1594,6 @@ export const tableRules = ({ scalar, condition, dataType }: TableDeps): TableRul
     };
     for (const item of items) {
       if (item.kind === "column" || item.kind === "computedColumn") {
-        // T8: CREATE TYPE … AS TABLE takes PERSISTED.
-        if (item.kind === "computedColumn" && item.persisted && !createType) refuse("PERSISTED", item.span);
         for (const a of item.attributes) {
           if (a.kind === "sparse") refuse("SPARSE", a.span);
           else if (a.kind === "filestream") refuse("FILESTREAM", a.span);

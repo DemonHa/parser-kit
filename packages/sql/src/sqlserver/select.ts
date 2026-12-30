@@ -593,6 +593,8 @@ export interface QueryRules {
   parenSubquery(ctx: Ctx): Query;
   /** CREATE [OR ALTER] VIEW or ALTER VIEW, the cursor on CREATE or ALTER. */
   view(ctx: Ctx): ViewStmt;
+  /** A view's query, as CREATE VIEW reads it after AS (T9: an inline function's RETURN reads it too). */
+  viewQuery(ctx: Ctx): Query;
 
   // --- readers DML (dml.ts) reuses ---
 
@@ -2302,6 +2304,7 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
 
   return {
     statementQuery: (ctx, pre) => readQuery(ctx, { assign: true, into: true }, true, true, true, pre),
+    viewQuery: (ctx) => readQuery(ctx, { assign: true, into: false }, true),
     subquery,
     parenSubquery,
     view,

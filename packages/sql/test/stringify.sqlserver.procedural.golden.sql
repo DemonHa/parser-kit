@@ -217,3 +217,241 @@ PRINT @a;
 
 -- DECLARE @a int SET @a = 1 PRINT @a EXEC p @a
 EXEC p @a;
+
+-- WHILE @i < 10 BEGIN SET @i += 1; IF @i = 5 CONTINUE; IF @i = 8 BREAK; END
+WHILE @i < 10
+  BEGIN
+    SET @i += 1;
+    IF @i = 5 CONTINUE;
+    IF @i = 8 BREAK;
+  END;
+
+-- WHILE EXISTS (SELECT * FROM dbo.queue WHERE processed = 0 AND attempts < 3 AND created_at > @since) DELETE TOP (100) FROM dbo.queue
+WHILE
+  EXISTS (
+    SELECT *
+    FROM dbo.queue
+    WHERE processed = 0 AND attempts < 3 AND created_at > @since
+  )
+  DELETE TOP (100) FROM dbo.queue;
+
+-- retry: SET @n += 1 IF @n < 3 GOTO retry
+retry:;
+
+-- retry: SET @n += 1 IF @n < 3 GOTO retry
+SET @n += 1;
+
+-- retry: SET @n += 1 IF @n < 3 GOTO retry
+IF @n < 3 GOTO retry;
+
+-- GO: PRINT 1
+GO:;
+
+-- GO: PRINT 1
+PRINT 1;
+
+-- Done: RETURN
+Done:;
+
+-- Done: RETURN
+RETURN;
+
+-- RETURN @status
+RETURN @status;
+
+-- RETURN (SELECT COUNT(*) FROM dbo.orders WHERE customer_id = @customer_id AND status = 'open' AND total > 100)
+RETURN
+  (
+    SELECT COUNT(*)
+    FROM dbo.orders
+    WHERE customer_id = @customer_id AND status = 'open' AND total > 100
+  );
+
+-- RETURN SELECT 1
+RETURN;
+
+-- RETURN SELECT 1
+SELECT 1;
+
+-- WAITFOR DELAY '00:00:05'
+WAITFOR DELAY '00:00:05';
+
+-- WAITFOR TIME @at
+WAITFOR TIME @at;
+
+-- BEGIN TRY INSERT t VALUES (1) END TRY BEGIN CATCH THROW; END CATCH
+BEGIN TRY
+  INSERT t VALUES (1);
+END TRY
+BEGIN CATCH
+  THROW;
+END CATCH;
+
+-- BEGIN TRY SELECT 1 END TRY BEGIN CATCH END CATCH
+BEGIN TRY
+  SELECT 1;
+END TRY
+BEGIN CATCH
+END CATCH;
+
+-- BEGIN TRY BEGIN TRAN; UPDATE t SET a = 1; COMMIT TRAN; END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK TRAN; THROW 50001, N'update failed', 1; END CATCH
+BEGIN TRY
+  BEGIN TRAN;
+  UPDATE t SET a = 1;
+  COMMIT TRAN;
+END TRY
+BEGIN CATCH
+  IF @@TRANCOUNT > 0 ROLLBACK TRAN;
+  THROW 50001, N'update failed', 1;
+END CATCH;
+
+-- THROW -1, @message, @state
+THROW -1, @message, @state;
+
+-- lbl: THROW 50000, 'x', 1
+lbl:;
+
+-- lbl: THROW 50000, 'x', 1
+THROW 50000, 'x', 1;
+
+-- RAISERROR ('x', 16, 1)
+RAISERROR ('x', 16, 1);
+
+-- RAISERROR (N'The value %d is out of range for the column %s, which takes at most %d', 16, 1, @value, @column, @max) WITH NOWAIT, LOG
+RAISERROR (
+  N'The value %d is out of range for the column %s, which takes at most %d',
+  16,
+  1,
+  @value,
+  @column,
+  @max
+) WITH NOWAIT, LOG;
+
+-- BEGIN TRAN
+BEGIN TRAN;
+
+-- BEGIN TRANSACTION [load 1] WITH MARK N'nightly load'
+BEGIN TRANSACTION [load 1] WITH MARK N'nightly load';
+
+-- BEGIN DISTRIBUTED TRAN @t WITH MARK
+BEGIN DISTRIBUTED TRAN @t WITH MARK;
+
+-- COMMIT
+COMMIT;
+
+-- COMMIT TRANSACTION @t WITH (DELAYED_DURABILITY = ON)
+COMMIT TRANSACTION @t WITH (DELAYED_DURABILITY = ON);
+
+-- COMMIT WORK
+COMMIT WORK;
+
+-- ROLLBACK TRAN sp1
+ROLLBACK TRAN sp1;
+
+-- ROLLBACK WORK
+ROLLBACK WORK;
+
+-- SAVE TRANSACTION sp1
+SAVE TRANSACTION sp1;
+
+-- DECLARE c CURSOR FOR SELECT 1
+DECLARE c CURSOR FOR SELECT 1;
+
+-- DECLARE orders_cursor CURSOR LOCAL FAST_FORWARD READ_ONLY FOR SELECT id, customer_id, total FROM dbo.orders WHERE status = 0 ORDER BY id
+DECLARE orders_cursor CURSOR LOCAL FAST_FORWARD READ_ONLY
+  FOR
+    SELECT id, customer_id, total FROM dbo.orders WHERE status = 0 ORDER BY id;
+
+-- DECLARE [c d] INSENSITIVE SCROLL CURSOR FOR SELECT a FROM t FOR READ ONLY
+DECLARE [c d] INSENSITIVE SCROLL CURSOR FOR SELECT a FROM t FOR READ ONLY;
+
+-- DECLARE c CURSOR GLOBAL FOR SELECT a, b FROM t FOR UPDATE OF a, t.b
+DECLARE c CURSOR GLOBAL FOR SELECT a, b FROM t FOR UPDATE OF a, t.b;
+
+-- DECLARE [symmetric] CURSOR FOR SELECT 1 FOR UPDATE
+DECLARE [symmetric] CURSOR FOR SELECT 1 FOR UPDATE;
+
+-- DECLARE @c CURSOR, @n int
+DECLARE @c CURSOR, @n int;
+
+-- SET @c = CURSOR LOCAL STATIC FOR SELECT a FROM t
+SET @c = CURSOR LOCAL STATIC FOR SELECT a FROM t;
+
+-- OPEN c
+OPEN c;
+
+-- OPEN GLOBAL [global]
+OPEN GLOBAL global;
+
+-- CLOSE [master]
+CLOSE [master];
+
+-- DEALLOCATE @c
+DEALLOCATE @c;
+
+-- FETCH c
+FETCH c;
+
+-- FETCH FROM GLOBAL c INTO @a
+FETCH FROM GLOBAL c INTO @a;
+
+-- FETCH NEXT FROM c INTO @customer_id, @total, @status, @a_variable_with_a_long_name, @another_one
+FETCH NEXT FROM c
+  INTO @customer_id, @total, @status, @a_variable_with_a_long_name, @another_one;
+
+-- FETCH ABSOLUTE -5 FROM @c
+FETCH ABSOLUTE -5 FROM @c;
+
+-- FETCH RELATIVE @n FROM c
+FETCH RELATIVE @n FROM c;
+
+-- FETCH next
+FETCH next;
+
+-- EXEC p WITH RECOMPILE
+EXEC p WITH RECOMPILE;
+
+-- EXEC dbo.report @from = '2026-01-01', @to = '2026-12-31' WITH RECOMPILE, RESULT SETS ((id int NOT NULL, name nvarchar(100) COLLATE Latin1_General_CI_AS NULL), AS OBJECT dbo.t, AS TYPE dbo.tt, AS FOR XML)
+EXEC dbo.report
+  @from = '2026-01-01',
+  @to = '2026-12-31'
+  WITH RECOMPILE,
+  RESULT SETS (
+    (id int NOT NULL, name nvarchar(100) COLLATE Latin1_General_CI_AS NULL),
+    AS OBJECT dbo.t,
+    AS TYPE dbo.tt,
+    AS FOR XML
+  );
+
+-- EXEC p WITH RESULT SETS UNDEFINED
+EXEC p WITH RESULT SETS UNDEFINED;
+
+-- EXEC ('SELECT ?, ?', 1, @x OUTPUT) AT [linked server]
+EXEC ('SELECT ?, ?', 1, @x OUTPUT) AT [linked server];
+
+-- EXEC ('SELECT 1') AS LOGIN = N't8_l1' AT DATA_SOURCE ds WITH RESULT SETS NONE
+EXEC ('SELECT 1') AS LOGIN = N't8_l1' AT DATA_SOURCE ds WITH RESULT SETS NONE;
+
+-- EXECUTE AS USER = 't8_u1' WITH NO REVERT
+EXECUTE AS USER = 't8_u1' WITH NO REVERT;
+
+-- EXEC AS LOGIN = @login WITH COOKIE INTO @cookie
+EXEC AS LOGIN = @login WITH COOKIE INTO @cookie;
+
+-- EXECUTE AS CALLER
+EXECUTE AS CALLER;
+
+-- REVERT
+REVERT;
+
+-- REVERT WITH COOKIE = @cookie
+REVERT WITH COOKIE = @cookie;
+
+-- SET @x.modify('delete /a')
+SET @x.modify('delete /a');
+
+-- SET @g.STSrid += 1
+SET @g.STSrid += 1;
+
+-- SET @p.[select].b = 1
+SET @p.[select].b = 1;

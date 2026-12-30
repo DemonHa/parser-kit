@@ -10,6 +10,7 @@
 // before it would leave it first on its line, which splits the script.
 
 import { describe, expect, it } from "vitest";
+import { createSqlserverPrinter } from "../../src/sqlserver/print";
 import { commentedPairs, formatInvariants, sameTrees } from "../harness/format";
 import { MODE_SETS, type ModeSetName, sqlserverScripts } from "../sqlserver-adapter";
 import { DML_ON_ONLY, DML_STATEMENTS } from "./dml-corpus";
@@ -123,6 +124,36 @@ describe("SQL Server format, placement", () => {
     expect(format("SELECT 1\n\n\nGO\n/*\nGO\n*/\nSELECT 2\n-- the end")).toBe(
       "SELECT 1;\n\nGO\n/*\nGO\n*/\nSELECT 2;\n-- the end\n",
     );
+  });
+
+  it("places comments in a procedure's or trigger's body as in a batch, the header's before CREATE (T9)", () => {
+    expect(
+      format(
+        "CREATE PROC p /* header */ @a int AS -- on AS\n-- leads first\nSELECT 1 -- trails\n\n/* inside */ SELECT /* in stmt */ 2\nGO\n",
+      ),
+    ).toBe(
+      "/* header */\nCREATE PROCEDURE p @a int\nAS -- on AS\n-- leads first\nSELECT 1; -- trails\n\n/* inside */\n/* in stmt */\nSELECT 2;\nGO\n",
+    );
+    expect(format("CREATE TRIGGER tr ON t AFTER INSERT AS\nPRINT 1\n-- after the last\nGO")).toBe(
+      "CREATE TRIGGER tr ON t AFTER INSERT\nAS\nPRINT 1;\n-- after the last\nGO\n",
+    );
+  });
+
+  it("moves a function's comments before CREATE, as any statement's", () => {
+    expect(format("CREATE FUNCTION f() RETURNS int AS -- c\nBEGIN\n  -- inner\n  RETURN 1\nEND")).toBe(
+      "-- c\n-- inner\nCREATE FUNCTION f() RETURNS int\nAS\nBEGIN\n  RETURN 1;\nEND\n",
+    );
+  });
+
+  it("prints a module without comments as stringify does with every `;` (semicolons: always)", () => {
+    const printer = createSqlserverPrinter();
+    for (const text of [
+      "CREATE PROC p AS SELECT 1 IF 1=1 BEGIN PRINT 2 END",
+      "CREATE TRIGGER tr ON t AFTER INSERT AS lbl: RETURN",
+      "CREATE FUNCTION f() RETURNS int AS BEGIN RETURN 1 END",
+    ]) {
+      expect(format(text)).toBe(`${printer.script(d.parse(text), { semicolons: "always" })}\n`);
+    }
   });
 
   it("follows the QUOTED_IDENTIFIER switch", () => {
