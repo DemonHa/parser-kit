@@ -5,7 +5,7 @@
 // sys.fn_builtin_permissions lists, against every class, with no ON and with
 // a bare ON name; the parser takes the union of the two servers (2022 adds
 // some). The generated rows in test/sqlserver/permission-rows.ts hold this
-// table to the servers' answers. Unexported until the dialect ships.
+// table to the servers' answers. Internal.
 //
 // - A bare `ON name` takes the OBJECT class's permissions.
 // - DATABASE SCOPED CREDENTIAL's and SERVER's classes take what they list;

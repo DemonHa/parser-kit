@@ -1,7 +1,7 @@
 // SQL Server's modules: CREATE [OR ALTER] | ALTER PROCEDURE, FUNCTION and
 // TRIGGER, with parsed headers (T6b) and bodies (T9), and ENABLE | DISABLE
 // TRIGGER, as both servers read them (test/sqlserver/module-rows.ts,
-// procedural-rows.ts). Unexported until the dialect ships.
+// procedural-rows.ts). Its node types are public through ast.ts.
 //
 // - A procedure's or trigger's body is the statements after AS up to the
 //   batch's end, which the script stream answers as end of input (a

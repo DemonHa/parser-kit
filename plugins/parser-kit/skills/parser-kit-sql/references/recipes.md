@@ -14,6 +14,7 @@ Every block below is a complete module that the parser-kit repo type-checks and 
 - [Tokens for highlighting](#tokens-for-highlighting)
 - [MySQL](#mysql)
 - [SQLite](#sqlite)
+- [SQL Server](#sql-server)
 
 ## Parse, and handle errors
 
@@ -403,6 +404,118 @@ sqlite.stringifyScript(items, scriptOptions); // → ".headers on\nSELECT 1;"
 const bad: DotCommand = { kind: "dotCommand", text: "mode csv", span: { start: { row: 1, col: 0 }, end: { row: 1, col: 8 } } };
 try {
   sqlite.stringifyScript([bad]);
+} catch (error) {
+  error instanceof NotPrintableError; // → true
+}
+```
+
+## SQL Server
+
+(unreleased) `@parser-kit/sql/sqlserver`. T-SQL needs no `;` between statements, and a script is a list of `GO`-separated batches.
+
+```ts
+import { ParseError } from "@parser-kit/core";
+import { sqlserver, type Stmt } from "@parser-kit/sql/sqlserver";
+
+const stmts: Stmt[] = sqlserver.parse("SELECT TOP (10) o.Id FROM dbo.[Order] o WITH (NOLOCK) WHERE o.Total > $100 SELECT 2");
+stmts.map((s) => s.kind); // → ["select", "select"]
+sqlserver.parse("SELECT id FROM users WHERE"); // throws: Expected an expression but found end of input
+
+// One error per failed statement; reading goes on at the next statement's first word.
+const { ast, errors } = sqlserver.diagnose("SELECT 1\nSELECT FROM WHERE\nINSERT INTO t VALUES (1)");
+ast.map((s) => s.kind); // → ["select", "insert"]
+errors[0] instanceof ParseError; // → true
+
+// Names keep their case; brackets stay only where a name needs them.
+sqlserver.stringify(sqlserver.parse("select [Id], [order], [a b] from [dbo].[Order]")); // → "SELECT Id, [order], [a b] FROM dbo.[Order];"
+sqlserver.stringify(sqlserver.parse("select 1 select 2"), { semicolons: "between" }); // → "SELECT 1;\nSELECT 2"
+```
+
+Schema import from an SSMS "Generate Scripts" script: walk the batches and keep the `createTable` statements.
+
+```ts
+import { sqlserver, type CreateTable } from "@parser-kit/sql/sqlserver";
+
+const script = `SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Customer](
+	[Id] [int] IDENTITY(1,1) NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+ CONSTRAINT [PK_Customer] PRIMARY KEY CLUSTERED ([Id] ASC)
+) ON [PRIMARY]
+GO
+ALTER TABLE [dbo].[Customer] ADD CONSTRAINT [DF_Customer_Name] DEFAULT (N'') FOR [Name]
+GO
+`;
+const batches = sqlserver.parseScript(script);
+batches.map((batch) => batch.statements.map((s) => s.kind)); // → [["setOnOff"], ["setOnOff"], ["createTable"], ["alterTable"]]
+const tables = batches.flatMap((batch) => batch.statements).filter((s): s is CreateTable => s.kind === "createTable");
+tables.map((t) => t.name.join(".")); // → ["dbo.Customer"]
+tables[0]?.items.map((item) => (item.kind === "column" ? item.name : item.kind)); // → ["Id", "Name", "primaryKey"]
+```
+
+Scripts print back with their `GO` lines, and `format` keeps every comment. Procedure and trigger bodies are statement trees.
+
+```ts
+import { sqlserver } from "@parser-kit/sql/sqlserver";
+
+const items = sqlserver.parseScript("select 1\ngo 2\nselect 2");
+items.map((batch) => batch.go?.count ?? null); // → [2, null]
+sqlserver.stringifyScript(items); // → "SELECT 1;\nGO 2\nSELECT 2;"
+
+sqlserver.format("-- users\ncreate table dbo.t (a int /* key */, b nvarchar(max))\ngo\nselect a from dbo.t -- done\ngo 2\n"); // → "-- users\n/* key */\nCREATE TABLE dbo.t (a int, b nvarchar(MAX));\nGO\nSELECT a FROM dbo.t; -- done\nGO 2\n"
+
+const [proc] = sqlserver.parse("CREATE OR ALTER PROCEDURE dbo.usp_Touch @id int AS BEGIN SET NOCOUNT ON; UPDATE dbo.t SET n = n + 1 WHERE id = @id END");
+proc?.kind === "createProcedure" && proc.body.map((s) => s.kind); // → ["block"]
+sqlserver.stringify(proc!, { width: 80 }); // → "CREATE OR ALTER PROCEDURE dbo.usp_Touch @id int\nAS\nBEGIN\n  SET NOCOUNT ON;\n  UPDATE dbo.t SET n = n + 1 WHERE id = @id;\nEND;"
+```
+
+`QUOTED_IDENTIFIER` is ON by default, so `"x"` is a name; `withMode` gives the OFF reading, where it is a string. A `SET QUOTED_IDENTIFIER` in a script switches what follows, as the server does.
+
+```ts
+import { sqlserver } from "@parser-kit/sql/sqlserver";
+
+const off = sqlserver.withMode(["QUOTED_IDENTIFIER_OFF"]);
+off.stringify(off.parse('select "hello" from t')); // → "SELECT 'hello' FROM t;"
+sqlserver.stringify(sqlserver.parse('select "hello" from t')); // → "SELECT hello FROM t;"
+const [, second] = sqlserver.parseScript('SET QUOTED_IDENTIFIER OFF\nGO\nSELECT "a"');
+second?.statements.map((s) => s.kind); // → ["select"]
+sqlserver.withMode([]) === sqlserver; // → true
+```
+
+Bundles that only parse import `@parser-kit/sql/sqlserver/parser`; tools that print use the full entry's types.
+
+```ts
+import type { Batch, FormatOptions, GoLine, ScriptItem, SqlServerDialect, StringifyInput, StringifyOptions, StringifyScriptInput, StringifyScriptOptions } from "@parser-kit/sql/sqlserver";
+import { sqlserver as parser, type Diagnosis, type SqlServerMode, type SqlServerParser, type SqlServerTokenType, type Stmt } from "@parser-kit/sql/sqlserver/parser";
+import { NotPrintableError, sqlserver } from "@parser-kit/sql/sqlserver";
+
+const reader: SqlServerParser = parser;
+"stringify" in reader; // → false
+const mode: SqlServerMode = "QUOTED_IDENTIFIER_OFF";
+"stringify" in reader.withMode([mode]); // → false
+const result: Diagnosis<Stmt[]> = reader.diagnose("SELECT 1 SELECT FROM");
+result.errors.length; // → 1
+const token: SqlServerTokenType = "ident";
+token; // → "ident"
+
+const dialect: SqlServerDialect = sqlserver;
+const input: StringifyInput = sqlserver.parse("select 1");
+const options: StringifyOptions = { width: 80, semicolons: "between" };
+dialect.stringify(input, options); // → "SELECT 1"
+const batches: ScriptItem[] = sqlserver.parseScript("select 1\ngo");
+const first: Batch<Stmt> | undefined = batches[0];
+const go: GoLine | null | undefined = first?.go;
+go === null; // → false
+const items: StringifyScriptInput = batches;
+const scriptOptions: StringifyScriptOptions & FormatOptions = { width: 80 };
+sqlserver.stringifyScript(items, scriptOptions); // → "SELECT 1;\nGO"
+
+// A procedure, function or trigger must be its batch's only statement.
+try {
+  sqlserver.stringify([...sqlserver.parse("CREATE PROCEDURE p AS SELECT 1"), ...sqlserver.parse("SELECT 2")]);
 } catch (error) {
   error instanceof NotPrintableError; // → true
 }

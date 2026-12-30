@@ -17,11 +17,15 @@ import type * as SqliteTypes from "../src/sqlite/index";
 import * as sqliteEntry from "../src/sqlite/index";
 import type * as SqliteParserTypes from "../src/sqlite/parser";
 import * as sqliteParserEntry from "../src/sqlite/parser";
+import type * as SqlServerTypes from "../src/sqlserver/index";
+import * as sqlserverEntry from "../src/sqlserver/index";
+import type * as SqlServerParserTypes from "../src/sqlserver/parser";
+import * as sqlserverParserEntry from "../src/sqlserver/parser";
 
 // The package's public surface: `src/index.ts` is what `@parser-kit/sql`
 // resolves to, `src/<dialect>/index.ts` is `@parser-kit/sql/<dialect>` and
 // `src/<dialect>/parser.ts` is `@parser-kit/sql/<dialect>/parser`, for
-// PostgreSQL, MySQL and SQLite. A value disappearing from (or appearing in) any of
+// PostgreSQL, MySQL, SQLite and SQL Server. A value disappearing from (or appearing in) any of
 // them is an API change for npm consumers, so the lists are pinned here.
 // The root carries PostgreSQL only; every other dialect is subpath only. The built ESM/CJS entry points are
 // checked against a packed tarball in CI's "Package" job.
@@ -693,4 +697,322 @@ it("types the SQLite results with the AST types", () => {
   expectTypeOf<RootTypes.Sqlite.Stmt>();
   // @ts-expect-error -- nor SQLite's prefixed types
   expectTypeOf<RootTypes.SqliteDialect>();
+});
+
+describe("sqlserver", () => {
+  const { sqlserver } = sqlserverEntry;
+  const { sqlserver: parser } = sqlserverParserEntry;
+  const PARSE_KEYS = ["diagnose", "diagnoseScript", "lexer", "parse", "parseScript", "scriptLexer", "withMode"];
+  const SHARED_KEYS = PARSE_KEYS.filter((key) => key !== "withMode");
+  const OFF = ["QUOTED_IDENTIFIER_OFF"] as const;
+
+  it("exports the dialect object and the shared printer error from /sqlserver, the object alone from /sqlserver/parser", () => {
+    expect(Object.keys(sqlserverEntry).sort()).toEqual(["NotPrintableError", "sqlserver"]);
+    expect(Object.keys(sqlserverParserEntry).sort()).toEqual(["sqlserver"]);
+    // One class for every dialect, so one `instanceof` check catches any printer's.
+    expect(sqlserverEntry.NotPrintableError).toBe(postgresEntry.NotPrintableError);
+    expect(sqlserverEntry.NotPrintableError).toBe(mysqlEntry.NotPrintableError);
+    expect(sqlserverEntry.NotPrintableError).toBe(sqliteEntry.NotPrintableError);
+    expect(sqlserverEntry.NotPrintableError).toBe(entry.NotPrintableError);
+    // The root stays PostgreSQL's alone.
+    expect(Object.keys(entry).sort()).toEqual(["NotPrintableError", "postgres"]);
+  });
+
+  it("has the dialect methods, withMode and the lexers, and is frozen", () => {
+    expect(Object.keys(sqlserver).sort()).toEqual([...PARSE_KEYS, "format", "stringify", "stringifyScript"].sort());
+    expect(Object.isFrozen(sqlserver)).toBe(true);
+    expect(Object.isFrozen(sqlserver.lexer)).toBe(true);
+    expect(Object.isFrozen(sqlserver.scriptLexer)).toBe(true);
+  });
+
+  it("is the parse-only object plus the printer, sharing every parsing member", () => {
+    expect(Object.keys(parser).sort()).toEqual(PARSE_KEYS);
+    expect(Object.isFrozen(parser)).toBe(true);
+    for (const key of SHARED_KEYS as (keyof typeof parser)[]) expect(parser[key]).toBe(sqlserver[key]);
+  });
+
+  it("keeps one object per QUOTED_IDENTIFIER setting, parse-only from /sqlserver/parser", () => {
+    const off = sqlserver.withMode(OFF);
+    expect(off).toBe(sqlserver.withMode(OFF));
+    expect(sqlserver.withMode([])).toBe(sqlserver);
+    expect(parser.withMode([])).toBe(parser);
+    const parseOnly = parser.withMode(OFF);
+    expect(parseOnly).toBe(parser.withMode(OFF));
+    expect("stringify" in parseOnly || "format" in parseOnly).toBe(false);
+    expect(parseOnly.parse).toBe(off.parse);
+    // `withMode` sets the modes rather than adding to them.
+    expect(off.withMode([])).toBe(sqlserver);
+    expect(() => sqlserver.withMode(["ANSI_QUOTES" as never])).toThrow("Unknown SQL Server mode: ANSI_QUOTES");
+  });
+
+  it('reads "…" as a name, or as a string with QUOTED_IDENTIFIER OFF', () => {
+    const item = (stmts: SqlServerTypes.Stmt[]) => {
+      const [stmt] = stmts;
+      return stmt?.kind === "select" && stmt.items[0]?.kind === "expr" ? stmt.items[0].expr.kind : null;
+    };
+    expect(item(sqlserver.parse('SELECT "a"'))).toBe("name");
+    expect(item(sqlserver.withMode(OFF).parse('SELECT "a"'))).toBe("string");
+    // A string prints the same under both settings.
+    expect(sqlserver.withMode(OFF).stringify(sqlserver.withMode(OFF).parse('SELECT "a"'))).toBe("SELECT 'a';");
+  });
+
+  it("parses one batch strictly, with or without semicolons, and recovers at each statement", () => {
+    expect(sqlserver.parse("SELECT 1 SELECT 2")).toHaveLength(2);
+    expect(sqlserver.parse("SELECT 1; SELECT 2")).toHaveLength(2);
+    expect(() => sqlserver.parse("SELECT FROM WHERE")).toThrow(ParseError);
+    const { ast, errors } = sqlserver.diagnose("SELECT 1\nSELECT FROM WHERE\nSELECT 2");
+    expect(ast.map((stmt) => stmt.kind)).toEqual(["select", "select"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toBeInstanceOf(ParseError);
+  });
+
+  it("reads sqlcmd scripts as GO-separated batches", () => {
+    const items = sqlserver.parseScript("SELECT 1\nGO 2\nSELECT 2");
+    expect(items.map((item) => [item.kind, item.statements.length, item.go?.count ?? item.go])).toEqual([
+      ["batch", 1, 2],
+      ["batch", 1, null],
+    ]);
+    expect(sqlserver.stringifyScript(items)).toBe("SELECT 1;\nGO 2\nSELECT 2;");
+    // QUOTED_IDENTIFIER carries from batch to batch.
+    const [, second] = sqlserver.parseScript('SET QUOTED_IDENTIFIER OFF\nGO\nSELECT "a"');
+    const [stmt] = second!.statements;
+    expect(stmt?.kind === "select" && stmt.items[0]?.kind === "expr" ? stmt.items[0].expr.kind : null).toBe("string");
+    expect(sqlserver.diagnoseScript("SELECT (\nGO\nSELECT 2").errors).toHaveLength(1);
+  });
+
+  it("prints statements and expressions, and formats with comments kept", () => {
+    const stmts = sqlserver.parse("select a,b from t where x=1 delete from t");
+    expect(sqlserver.stringify(stmts)).toBe("SELECT a, b FROM t WHERE x = 1;\nDELETE FROM t;");
+    expect(sqlserver.stringify(stmts[0]!)).toBe("SELECT a, b FROM t WHERE x = 1;");
+    expect(sqlserver.stringify(stmts, { semicolons: "between" })).toBe(
+      "SELECT a, b FROM t WHERE x = 1;\nDELETE FROM t",
+    );
+    const [query] = sqlserver.parse("select 1 + 2");
+    const item = query?.kind === "select" ? query.items[0] : null;
+    expect(item?.kind === "expr" ? sqlserver.stringify(item.expr) : null).toBe("1 + 2");
+    expect(sqlserver.format("select 1; -- one\n/* two */ select 2\ngo")).toBe(
+      "SELECT 1; -- one\n/* two */\nSELECT 2;\nGO\n",
+    );
+  });
+
+  it("ends every statement in a script with ;", () => {
+    const items = sqlserver.parseScript("SELECT 1 SELECT 2\nGO");
+    // `semicolons` isn't a script option; one passed anyway changes nothing.
+    expect(sqlserver.stringifyScript(items, { semicolons: "between" } as never)).toBe("SELECT 1;\nSELECT 2;\nGO");
+    expect(sqlserver.format("SELECT 1 SELECT 2", { semicolons: "between" } as never)).toBe("SELECT 1;\nSELECT 2;\n");
+  });
+
+  it("works with its methods detached", () => {
+    const { parse, diagnose, parseScript, diagnoseScript, stringify, stringifyScript, format, withMode } = sqlserver;
+    expect(stringify(parse("select 1"))).toBe("SELECT 1;");
+    expect(format("select 1 -- one")).toBe("SELECT 1; -- one\n");
+    expect(stringifyScript(parseScript("select 1\ngo"))).toBe("SELECT 1;\nGO");
+    expect(["SELECT 1", "SELECT 2"].map(parse)).toHaveLength(2);
+    expect(diagnose("SELECT 1").errors).toEqual([]);
+    expect(diagnoseScript("SELECT 1").errors).toEqual([]);
+    expect(withMode(OFF).parse("SELECT 1")).toHaveLength(1);
+  });
+
+  it("tokenizes with comments kept, and GO lines in scriptLexer only", () => {
+    const types = (lexer: Lexer<SqlServerTypes.SqlServerTokenType>, text: string) => {
+      const stream = lexer.tokenize(createInputStream(text));
+      const out: string[] = [];
+      for (let token = stream.next(); token !== null; token = stream.next()) out.push(token.type);
+      return out;
+    };
+    expect(types(sqlserver.lexer, "SELECT [a] -- c")).toEqual(["ident", "qident", "comment"]);
+    expect(types(sqlserver.scriptLexer, "SELECT 1\nGO")).toEqual(["ident", "number", "go"]);
+    expect(types(sqlserver.lexer, '"a"')).toEqual(["qident"]);
+    expect(types(sqlserver.withMode(OFF).lexer, '"a"')).toEqual(["string"]);
+    expect(typeof sqlserver.lexer.labels).toBe("object");
+    expect(parser.lexer).toBe(sqlserver.lexer);
+  });
+
+  it("throws the shared NotPrintableError for a tree it can't print", () => {
+    const [proc] = sqlserver.parse("CREATE PROCEDURE p AS SELECT 1");
+    expect(() => sqlserver.stringify([proc!, proc!])).toThrow(postgresEntry.NotPrintableError);
+  });
+
+  // The README's "Usage (SQL Server dialect)" examples, with their outputs as the README prints them.
+  it("gives the README's examples", () => {
+    expect(
+      sqlserver
+        .parse("SELECT TOP (10) o.Id FROM dbo.[Order] o WITH (NOLOCK) WHERE o.Total > $100 SELECT 2")
+        .map((stmt) => stmt.kind),
+    ).toEqual(["select", "select"]);
+    expect(() => sqlserver.parse("SELECT id FROM users WHERE")).toThrow(
+      "Expected an expression but found end of input (1:26)",
+    );
+    const { ast, errors } = sqlserver.diagnose("SELECT 1\nSELECT FROM WHERE\nINSERT INTO t VALUES (1)");
+    expect(ast.map((stmt) => stmt.kind)).toEqual(["select", "insert"]);
+    expect(errors).toHaveLength(1);
+
+    const off = sqlserver.withMode(["QUOTED_IDENTIFIER_OFF"]);
+    expect(off.stringify(off.parse('select "hello" from t'))).toBe("SELECT 'hello' FROM t;");
+    expect(sqlserver.stringify(sqlserver.parse('select "hello" from t'))).toBe("SELECT hello FROM t;");
+
+    const script = `SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Customer](
+	[Id] [int] IDENTITY(1,1) NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+ CONSTRAINT [PK_Customer] PRIMARY KEY CLUSTERED ([Id] ASC)
+) ON [PRIMARY]
+GO
+ALTER TABLE [dbo].[Customer] ADD CONSTRAINT [DF_Customer_Name] DEFAULT (N'') FOR [Name]
+GO
+`;
+    const tableNames = (text: string) =>
+      sqlserver
+        .parseScript(text)
+        .flatMap((batch) => batch.statements)
+        .filter((s): s is SqlServerTypes.CreateTable => s.kind === "createTable")
+        .map((table) => table.name.join("."));
+    const batches = sqlserver.parseScript(script);
+    expect(batches.map((batch) => batch.statements.map((stmt) => stmt.kind))).toEqual([
+      ["setOnOff"],
+      ["setOnOff"],
+      ["createTable"],
+      ["alterTable"],
+    ]);
+    expect(tableNames(script)).toEqual(["dbo.Customer"]);
+    // The same walk over a real fixture in SSMS's shape.
+    const fixture = readFileSync(new URL("./fixtures/sqlserver/ssms-generate-scripts.sql", import.meta.url), "utf8");
+    expect(tableNames(fixture)).toEqual(["dbo.Customer", "dbo.Order"]);
+
+    expect(sqlserver.stringify(sqlserver.parse("select [Id], [order], [a b] from [dbo].[Order]"))).toBe(
+      "SELECT Id, [order], [a b] FROM dbo.[Order];",
+    );
+    expect(sqlserver.stringifyScript(sqlserver.parseScript("select 1\ngo 2\nselect 2"))).toBe(
+      "SELECT 1;\nGO 2\nSELECT 2;",
+    );
+    expect(
+      sqlserver.format(
+        "-- users\ncreate table dbo.t (a int /* key */, b nvarchar(max))\ngo\nselect a from dbo.t -- done\ngo 2\n",
+      ),
+    ).toBe(
+      "-- users\n/* key */\nCREATE TABLE dbo.t (a int, b nvarchar(MAX));\nGO\nSELECT a FROM dbo.t; -- done\nGO 2\n",
+    );
+    // sqlcmd's commands are refused.
+    expect(() => sqlserver.parseScript(":setvar x 1\nSELECT 1")).toThrow(ParseError);
+  });
+
+  // The parse-only entry must not load the printer, or it would weigh as much as the full one in a bundle.
+  it("keeps the printer out of the parse-only entry's imports", () => {
+    const imports = (file: string) =>
+      [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(/^import .* from "([^"]+)";/gm)].map(
+        (m) => m[1],
+      );
+    expect(imports("../src/sqlserver/parser.ts")).toEqual(["./dialect"]);
+    expect(imports("../src/sqlserver/dialect.ts")).toEqual([
+      "@parser-kit/core",
+      "../dialect",
+      "./grammar",
+      "./lexer",
+      "./modes",
+      "./script",
+    ]);
+    for (const file of [
+      "grammar",
+      "lexer",
+      "modes",
+      "script",
+      "tables",
+      "select",
+      "dml",
+      "objects",
+      "permissions",
+      "modules",
+      "procedural",
+      "tokens",
+      "server-lists",
+    ]) {
+      expect(imports(`../src/sqlserver/${file}.ts`).filter((path) => path?.includes("print"))).toEqual([]);
+    }
+  });
+
+  // `src/sqlserver/ast.ts` lists the AST types explicitly, so the rule files' values and plumbing stay out of the
+  // public types. Every type each rule file exports must be on it or on that file's internal list here.
+  it("re-exports every AST type the rule files declare", () => {
+    const INTERNAL: Record<string, string[]> = {
+      dml: ["DmlDeps", "DmlRules"],
+      grammar: ["SqlserverGrammar"],
+      modules: ["ModuleDeps", "ModuleRules"],
+      objects: ["ObjectDeps", "ObjectRules"],
+      procedural: ["ProceduralDeps", "ProceduralRules"],
+      script: ["Slice"],
+      select: ["Pos", "QueryDeps", "PreWith", "QueryRules"],
+      tables: ["OptionSpec", "TableDeps", "TableRules"],
+    };
+    const source = readFileSync(new URL("../src/sqlserver/ast.ts", import.meta.url), "utf8");
+    for (const [file, internal] of Object.entries(INTERNAL)) {
+      const declared = [
+        ...readFileSync(new URL(`../src/sqlserver/${file}.ts`, import.meta.url), "utf8").matchAll(
+          /^export (?:type|interface) (\w+)/gm,
+        ),
+      ].map((m) => m[1]!);
+      const block = new RegExp(`export type \\{([^}]*)\\} from "\\./${file}"`).exec(source)?.[1] ?? "";
+      const listed = block
+        .split(",")
+        .map((name) => name.trim())
+        .filter(Boolean);
+      expect(listed.sort(), file).toEqual(declared.filter((name) => !internal.includes(name)).sort());
+    }
+    expect([...source.matchAll(/from "\.\/(\w+)"/g)].map((m) => m[1]).sort()).toEqual(Object.keys(INTERNAL).sort());
+  });
+});
+
+it("types the SQL Server results with the AST types", () => {
+  type Stmt = SqlServerTypes.Stmt;
+  type ScriptItem = SqlServerTypes.ScriptItem;
+  const { sqlserver } = sqlserverEntry;
+  expectTypeOf(sqlserver).toEqualTypeOf<SqlServerTypes.SqlServerDialect>();
+  expectTypeOf(sqlserver.parse).returns.toEqualTypeOf<Stmt[]>();
+  expectTypeOf(sqlserver.diagnose).returns.toEqualTypeOf<{ ast: Stmt[]; errors: ParseError[] }>();
+  expectTypeOf(sqlserver.parseScript).returns.toEqualTypeOf<ScriptItem[]>();
+  expectTypeOf(sqlserver.diagnoseScript).returns.toEqualTypeOf<{ ast: ScriptItem[]; errors: ParseError[] }>();
+  expectTypeOf(sqlserver.lexer).toEqualTypeOf<Lexer<SqlServerTypes.SqlServerTokenType>>();
+  expectTypeOf(sqlserver.withMode).toEqualTypeOf<
+    (modes: readonly SqlServerTypes.SqlServerMode[]) => SqlServerTypes.SqlServerDialect
+  >();
+  expectTypeOf(sqlserver.stringify).toEqualTypeOf<
+    (node: SqlServerTypes.StringifyInput, options?: SqlServerTypes.StringifyOptions) => string
+  >();
+  expectTypeOf(sqlserver.stringifyScript).toEqualTypeOf<
+    (items: SqlServerTypes.StringifyScriptInput, options?: SqlServerTypes.StringifyScriptOptions) => string
+  >();
+  expectTypeOf(sqlserver.format).toEqualTypeOf<(text: string, options?: SqlServerTypes.FormatOptions) => string>();
+  expectTypeOf<SqlServerTypes.FormatOptions>().toEqualTypeOf<SqlServerTypes.StringifyScriptOptions>();
+  expectTypeOf<SqlServerTypes.StringifyScriptOptions>().toEqualTypeOf<{ width?: number; indent?: number | string }>();
+  // Hand-built trees print without spans.
+  expectTypeOf<Printable<Stmt>>().toMatchTypeOf<SqlServerTypes.StringifyInput>();
+  expectTypeOf<readonly Printable<Stmt>[]>().toMatchTypeOf<SqlServerTypes.StringifyInput>();
+  expectTypeOf<Printable<SqlServerTypes.Expr>>().toMatchTypeOf<SqlServerTypes.StringifyInput>();
+  expectTypeOf<readonly Printable<ScriptItem>[]>().toEqualTypeOf<SqlServerTypes.StringifyScriptInput>();
+  // A script item is a batch of statements, not a statement.
+  expectTypeOf<ScriptItem>().toEqualTypeOf<SqlServerTypes.Batch<Stmt>>();
+  expectTypeOf<ScriptItem["statements"]>().toEqualTypeOf<Stmt[]>();
+  expectTypeOf<SqlServerTypes.TableStmt>().toMatchTypeOf<Stmt>();
+  expectTypeOf<SqlServerTypes.DmlStmt>().toMatchTypeOf<Stmt>();
+  expectTypeOf<SqlServerTypes.ProceduralStmt>().toMatchTypeOf<Stmt>();
+  expectTypeOf<SqlServerTypes.ModuleStmt>().toMatchTypeOf<Stmt>();
+  expectTypeOf<SqlServerTypes.ObjectStmt>().toMatchTypeOf<Stmt>();
+  expectTypeOf<SqlServerTypes.Query>().toMatchTypeOf<Stmt>();
+  expectTypeOf<SqlServerTypes.Fetch>().toMatchTypeOf<Stmt>();
+  expectTypeOf<SqlServerTypes.SqlServerMode>().toEqualTypeOf<"QUOTED_IDENTIFIER_OFF">();
+  expectTypeOf<SqlServerTypes.SqlServerDialect>().toMatchTypeOf<SqlServerTypes.SqlServerParser>();
+  expectTypeOf(sqlserverParserEntry.sqlserver).toEqualTypeOf<SqlServerParserTypes.SqlServerParser>();
+  expectTypeOf<SqlServerParserTypes.Stmt>().toEqualTypeOf<Stmt>();
+  // @ts-expect-error -- the parse-only object has no printer
+  expectTypeOf(sqlserverParserEntry.sqlserver.stringify);
+  // @ts-expect-error -- the factories are not public, not even as types
+  expectTypeOf<typeof SqlServerTypes.createSqlserverGrammar>();
+  // @ts-expect-error -- nor the rule plumbing
+  expectTypeOf<SqlServerTypes.QueryRules>();
+  // @ts-expect-error -- the root has no SQL Server types: SQL Server is subpath only
+  expectTypeOf<RootTypes.SqlServer.Stmt>();
+  // @ts-expect-error -- nor SQL Server's prefixed types
+  expectTypeOf<RootTypes.SqlServerDialect>();
 });

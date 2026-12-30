@@ -2,12 +2,13 @@
 
 [![npm](https://img.shields.io/npm/v/@parser-kit/sql.svg)](https://www.npmjs.com/package/@parser-kit/sql)
 
-A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). Its dialects are **PostgreSQL 17** (`@parser-kit/sql/postgres`), **MySQL 8.4**, with what 8.0 accepts (`@parser-kit/sql/mysql`), and **SQLite 3.55**, with what 3.39 accepts (`@parser-kit/sql/sqlite`); more are planned. It turns SQL into a span-annotated AST with exported TypeScript types, reads whole psql, pg_dump, mysql client, mysqldump and sqlite3 CLI scripts, and can recover from errors for editor tooling.
+A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). Its dialects are **PostgreSQL 17** (`@parser-kit/sql/postgres`), **MySQL 8.4**, with what 8.0 accepts (`@parser-kit/sql/mysql`), **SQLite 3.55**, with what 3.39 accepts (`@parser-kit/sql/sqlite`), and **SQL Server 2022**, with what 2019 accepts (`@parser-kit/sql/sqlserver`). It turns SQL into a span-annotated AST with exported TypeScript types, reads whole psql, pg_dump, mysql client, mysqldump, sqlite3 CLI and sqlcmd / SSMS scripts, and can recover from errors for editor tooling.
 
+- **SQL Server 2022 and 2019** (T-SQL) as both servers' parsers read them, checked against both servers, `GO`-separated sqlcmd and SSMS scripts, procedure, function and trigger bodies, and both QUOTED_IDENTIFIER settings included. See [Usage (SQL Server dialect)](#usage-sql-server-dialect) and [SQL Server coverage](#sql-server-coverage).
 - **SQLite 3.55 and 3.39** as both versions' grammars read them, checked against SQLite itself, sqlite3 CLI scripts and `.dump` output included. See [Usage (SQLite dialect)](#usage-sqlite-dialect) and [SQLite coverage](#sqlite-coverage).
 - **MySQL 8.4 and 8.0** as both servers' grammars read them, every sql_mode that changes parsing included. See [Usage (MySQL dialect)](#usage-mysql-dialect) and [MySQL coverage](#mysql-coverage).
 - **Nearly all of PostgreSQL 17.** It accepts all 610 statements in the [coverage battery](#compared-with-node-sql-parser) (node-sql-parser: 235), and every statement in the [pg_dump corpus](#pg_dump-corpus). See [PostgreSQL coverage](#postgresql-coverage) for what is still missing.
-- **Fast.** 2–8× faster than [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser) at parsing PostgreSQL on most [benchmarks](#benchmarks) (1.1–1.3× on a bulk `INSERT`), 1.5–3× for MySQL and 1.6–2.8× for [SQLite](#sqlite-sqlitebenchts), measured only on input both parsers accept. SQLite's printing is still slower than node-sql-parser's `sqlify`.
+- **Fast.** 2–8× faster than [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser) at parsing PostgreSQL on most [benchmarks](#benchmarks) (1.1–1.3× on a bulk `INSERT`), 1.5–3× for MySQL and 1.6–2.8× for [SQLite](#sqlite-sqlitebenchts), measured only on input both parsers accept. SQL Server's parsing is about level with node-sql-parser's TransactSQL mode for now ([SQL Server benchmarks](#sql-server-sqlserverbenchts)), and SQLite's and SQL Server's printing is still slower than node-sql-parser's `sqlify`.
 - **Typed.** Every node is a discriminated union member (`Stmt`, `Query`, `Expr`, …), exported for `switch (node.kind)`.
 - **Prints back to SQL.** `postgres.stringify` turns any tree, parsed or built by hand, back into PostgreSQL, on one line or laid out for a line width, and the output parses back to the same tree. See [Printing SQL](#printing-sql).
 - **Formats SQL, comments kept.** `postgres.format` reformats a script's text and keeps every comment. See [Formatting SQL](#formatting-sql).
@@ -435,6 +436,126 @@ The printer and formatter add about 11 KB minified and gzipped to the parser's 2
 import { sqlite, type Stmt } from "@parser-kit/sql/sqlite/parser";
 ```
 
+## Usage (SQL Server dialect)
+
+SQL Server's object is `sqlserver`, imported from `@parser-kit/sql/sqlserver` (it is not on the package root). It reads T-SQL as SQL Server 2022 reads it, and also what 2019 accepts: a statement parses when either server's parser takes it. It has the same methods as `postgres`, plus `withMode`:
+
+| Method | Reads | Returns |
+|---|---|---|
+| `sqlserver.parse(sql)` | one batch as the server receives it; `;` between statements is optional | `Stmt[]`, or throws a `ParseError` |
+| `sqlserver.diagnose(sql)` | the same, recovering at each `;` and at the next statement's first word | `{ ast: Stmt[], errors: ParseError[] }` |
+| `sqlserver.parseScript(text)` | a sqlcmd or SSMS script: batches split at `GO` lines | `ScriptItem[]` (each a `Batch`: `{ kind: "batch", statements, go }`), or throws a `ParseError` |
+| `sqlserver.diagnoseScript(text)` | the same, recovering in each batch as `diagnose` does | `{ ast: ScriptItem[], errors: ParseError[] }` |
+| `sqlserver.withMode(modes)` | `["QUOTED_IDENTIFIER_OFF"]`, or `[]` for the default (ON) | the dialect for that setting |
+| `sqlserver.lexer` / `sqlserver.scriptLexer` | tokens, comments included; the script lexer adds `go` tokens | a `Lexer<SqlServerTokenType>` |
+| `sqlserver.stringify(node, options?)` | statements (a list or one) or an expression | T-SQL text |
+| `sqlserver.stringifyScript(items, options?)` | `parseScript`'s batches | a script with its `GO` lines |
+| `sqlserver.format(text, options?)` | a whole script | the script reformatted, every comment kept |
+
+```ts
+import { sqlserver, type Stmt } from "@parser-kit/sql/sqlserver";
+
+const ast: Stmt[] = sqlserver.parse("SELECT TOP (10) o.Id FROM dbo.[Order] o WITH (NOLOCK) WHERE o.Total > $100 SELECT 2");
+ast.map((stmt) => stmt.kind); // ["select", "select"]
+sqlserver.parse("SELECT id FROM users WHERE");
+// Parse Error: Expected an expression but found end of input (1:26)
+```
+
+The node types (`Stmt`, `Query`, `Expr`, `Batch`, `GoLine`, `ScriptItem`, …) are exported unqualified from `@parser-kit/sql/sqlserver`, with `SqlServerDialect`, `SqlServerParser`, `SqlServerTokenType`, `SqlServerMode`, `Diagnosis`, `NotPrintableError` and the printer's types (`StringifyOptions`, `StringifyScriptOptions`, `FormatOptions`, `StringifyInput`, `StringifyScriptInput`). Their shapes are SQL Server's own. **A `ScriptItem` is a batch**, not a statement as in the other dialects: `parseScript` returns `GO`-separated batches, each a list of statements. Names are kept as written, with their case (bracketed and quoted names lose their quotes in the tree); keywords are case-insensitive. Comments are not in the AST. The methods don't use `this`, so they can be detached.
+
+**Statements need no `;`.** As the server reads a batch, a statement ends where the next statement's first word starts, so `SELECT 1 SELECT 2` is two statements; where T-SQL needs a `;` (after a MERGE, before a `WITH` or a `THROW`), the parser asks for it. The parser checks syntax, plus the checks the servers make while parsing (a view, procedure, function, trigger or schema first in its batch, a name's parts and length, the permissions a class takes), with messages of its own. Like `SET PARSEONLY ON`, it doesn't bind: what the server refuses only when compiling (an unknown table or column, a type mismatch) parses.
+
+`sqlserver.diagnose` reports each failed statement's first error and goes on at the next `;` or the next statement's first word:
+
+```ts
+const { ast, errors } = sqlserver.diagnose("SELECT 1\nSELECT FROM WHERE\nINSERT INTO t VALUES (1)");
+ast.map((stmt) => stmt.kind); // ["select", "insert"]
+errors.length; // 1
+```
+
+### QUOTED_IDENTIFIER
+
+The default object reads `"x"` as a name, as SQL Server does with `QUOTED_IDENTIFIER ON` (the setting SSMS and most drivers connect with). `sqlserver.withMode(["QUOTED_IDENTIFIER_OFF"])` reads it as a string. The objects are kept, one per setting, and `withMode` sets the setting rather than adding to it (`withMode([])` is the default object). A `SET QUOTED_IDENTIFIER ON | OFF` switches how the rest of its batch reads, and the batches after it, as the server does. The printer's output reads the same under both settings: names are bracketed where they need quoting and strings are written `'…'`.
+
+```ts
+const off = sqlserver.withMode(["QUOTED_IDENTIFIER_OFF"]);
+off.stringify(off.parse('select "hello" from t')); // SELECT 'hello' FROM t;
+sqlserver.stringify(sqlserver.parse('select "hello" from t')); // SELECT hello FROM t;
+```
+
+### sqlcmd and SSMS scripts
+
+`sqlserver.parse` reads one batch, as the server receives it. `sqlserver.parseScript` reads a file as sqlcmd (and SSMS) runs it: split into batches at `GO` lines, which the server never sees. Its rules are sqlcmd 18's, held to the real client: `GO` alone on its line, in any case, with blanks, an optional count (`GO 3`) and a `--` comment; not inside a string, a bracketed name or a comment. Each batch is read as `parse` reads it. sqlcmd's `:` commands (`:setvar`, `:r`) and its `exit`, `quit`, `reset`, `ed` and `!!` lines are refused with an error.
+
+Schema import from SSMS's "Generate Scripts" output walks the batches:
+
+```ts
+import { sqlserver, type CreateTable } from "@parser-kit/sql/sqlserver";
+
+const script = `SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Customer](
+	[Id] [int] IDENTITY(1,1) NOT NULL,
+	[Name] [nvarchar](100) NOT NULL,
+ CONSTRAINT [PK_Customer] PRIMARY KEY CLUSTERED ([Id] ASC)
+) ON [PRIMARY]
+GO
+ALTER TABLE [dbo].[Customer] ADD CONSTRAINT [DF_Customer_Name] DEFAULT (N'') FOR [Name]
+GO
+`;
+const batches = sqlserver.parseScript(script);
+batches.map((batch) => batch.statements.map((stmt) => stmt.kind));
+// [["setOnOff"], ["setOnOff"], ["createTable"], ["alterTable"]]
+const tables = batches.flatMap((batch) => batch.statements).filter((s): s is CreateTable => s.kind === "createTable");
+tables.map((table) => table.name.join(".")); // ["dbo.Customer"]
+```
+
+The repository's `test/fixtures/sqlserver/` holds longer scripts in this shape (two in SSMS's, one from `sqlpackage`), and every one parses, prints and parses back to the same tree.
+
+### Printing and formatting (SQL Server)
+
+`sqlserver.stringify` takes `width` (default `Infinity`, one line per statement), `indent` and `semicolons`. It ends every statement with `;` (`semicolons: "between"` leaves the last one off), which is valid at every T-SQL statement end and keeps two statements from reading as one; a MERGE always keeps its own. Keywords print upper case, names keep their case, and brackets stay only where a name needs them. A procedure, function or trigger body runs to its batch's end, so `stringify` refuses one with other statements in its list (`NotPrintableError`). `stringifyScript` and `format` take `width` and `indent`, and every statement in a script ends in `;`.
+
+```ts
+sqlserver.stringify(sqlserver.parse("select [Id], [order], [a b] from [dbo].[Order]"));
+// SELECT Id, [order], [a b] FROM dbo.[Order];
+sqlserver.stringifyScript(sqlserver.parseScript("select 1\ngo 2\nselect 2"));
+// SELECT 1;
+// GO 2
+// SELECT 2;
+```
+
+`sqlserver.format(text, options?)` reads a script as `parseScript` does, prints it as `stringifyScript` does and keeps every comment, placed as `postgres.format` places them; no comment crosses a `GO` line, and inside a procedure's or trigger's body a comment moves to just before its body statement.
+
+```ts
+sqlserver.format("-- users\ncreate table dbo.t (a int /* key */, b nvarchar(max))\ngo\nselect a from dbo.t -- done\ngo 2\n");
+```
+
+```sql
+-- users
+/* key */
+CREATE TABLE dbo.t (a int, b nvarchar(MAX));
+GO
+SELECT a FROM dbo.t; -- done
+GO 2
+```
+
+`NotPrintableError` (the same class `@parser-kit/sql/postgres` exports) is thrown for a hand-built tree the printer can't write back as SQL Server would read it. Its `kind` describes what can't be printed.
+
+### Bundles that only parse (SQL Server)
+
+The printer and formatter add about 17 KB minified and gzipped to the parser's 54 KB. Code that only parses can import `@parser-kit/sql/sqlserver/parser`: the same `sqlserver` object without `stringify`, `stringifyScript` and `format` (a `SqlServerParser`, whose `withMode` returns parse-only objects), with the same AST types. Nothing is built when either entry is imported: each setting's grammar and lexers, and the printer, are built on first use.
+
+```ts
+import { sqlserver, type Stmt } from "@parser-kit/sql/sqlserver/parser";
+```
+
+### Coming from node-sql-parser (SQL Server)
+
+`astify(sql, { database: "TransactSQL" })` is `sqlserver.parse(sql)` (or `parseScript` for a script with `GO` lines), and `sqlify` is `sqlserver.stringify`; the AST is entirely different, so rewrite tree-walking code against these types.
+
 ## AST conventions
 
 - **Spans.** Statements, expressions, column definitions and constraints have a `span: { start, end }`. Structural parts such as select items, FROM items, CTE entries, `ORDER BY` items, locking clauses and assignments don't. Each end is a `{ row, col }`, with a 1-based `row` and a 0-based `col` (the `(1:26)` in error messages). A span starts and ends at real tokens, so a comment after a node is outside its span. `stripSpans` from `@parser-kit/core` removes them recursively, and the unit tests compare span-stripped trees.
@@ -484,10 +605,12 @@ The package lives at [`packages/sql`](https://github.com/DemonHa/parser-kit/tree
 | `src/mysql/ast.ts`, `parser.ts`, `index.ts` | The public AST types (an explicit list), the parse-only `mysql` object (`@parser-kit/sql/mysql/parser`) and the full one (`@parser-kit/sql/mysql`); `dialect.ts` builds the parse-only objects, one per mode set, lazily |
 | `src/sqlite/` | The SQLite dialect: the lexer, one rule file per statement family (`grammar.ts`, `tables.ts`, `select.ts`, `dml.ts`, `session.ts`), the sqlite3 CLI script reader and `sqlite3_complete` (`script.ts`), the keyword lists generated from the engines (`engine-lists.ts`) and the printer and formatter (`print/`) |
 | `src/sqlite/ast.ts`, `parser.ts`, `index.ts` | The public AST types (an explicit list), the parse-only `sqlite` object (`@parser-kit/sql/sqlite/parser`) and the full one (`@parser-kit/sql/sqlite`) |
+| `src/sqlserver/` | The SQL Server dialect: the lexer, one rule file per statement family (`grammar.ts`, `tables.ts`, `select.ts`, `dml.ts`, `objects.ts`, `permissions.ts`, `modules.ts`, `procedural.ts`), the sqlcmd `GO` splitter and batch stream (`script.ts`), QUOTED_IDENTIFIER (`modes.ts`), the reserved words generated from the servers (`server-lists.ts`) and the printer and formatter (`print/`) |
+| `src/sqlserver/ast.ts`, `parser.ts`, `index.ts` | The public AST types (an explicit list), the parse-only `sqlserver` object (`@parser-kit/sql/sqlserver/parser`) and the full one (`@parser-kit/sql/sqlserver`); `dialect.ts` builds the parse-only objects, one per QUOTED_IDENTIFIER setting, lazily |
 | `src/shared/` | Dialect-neutral pieces the dialects build on: comment collection, grammar helpers, the printer's family registry and `NotPrintableError` |
 | `src/postgres/print/` | The printer, AST back to SQL, one module per statement family, and the formatter (`format.ts`). Public only through `postgres.stringify`, `postgres.stringifyScript` and `postgres.format` |
 | `test/postgres.test.ts` | Unit tests, one `describe` per feature |
-| `test/entry.test.ts` | Pins the seven entries' exports (the root, `/postgres`, `/postgres/parser`, `/mysql`, `/mysql/parser`, `/sqlite`, `/sqlite/parser`) and the `postgres`, `mysql` and `sqlite` objects' shapes |
+| `test/entry.test.ts` | Pins the nine entries' exports (the root, `/postgres`, `/postgres/parser`, `/mysql`, `/mysql/parser`, `/sqlite`, `/sqlite/parser`, `/sqlserver`, `/sqlserver/parser`) and the `postgres`, `mysql`, `sqlite` and `sqlserver` objects' shapes |
 | `test/psql-split.ts` | A test helper that splits a dump file into statements the way psql does |
 | `test/corpus.ts` | The statements the benchmark measures and the parity golden pins |
 | `test/harness/` + `test/harness.test.ts` + `test/postgres-adapter.ts` | The test runners every dialect uses (round trips, `format`'s check, property runs, parity, coverage), each taking a dialect adapter and returning its result (failures, a golden's text, or a coverage report); PostgreSQL's adapter; and a test that breaks one behaviour per runner to prove it reports it |
@@ -507,6 +630,7 @@ The package lives at [`packages/sql`](https://github.com/DemonHa/parser-kit/tree
 | `bench/stringify.bench.ts` | Printing speed against node-sql-parser's `sqlify` |
 | `bench/mysql.bench.ts` | MySQL parsing and printing against node-sql-parser's MySQL mode |
 | `bench/sqlite.bench.ts` | SQLite parsing and printing against node-sql-parser's Sqlite mode, and `parseScript` of the `.dump` fixtures |
+| `bench/sqlserver.bench.ts` | SQL Server parsing and printing against node-sql-parser's TransactSQL mode, and `parseScript` of the SSMS and sqlpackage fixtures |
 
 ## PostgreSQL coverage
 
@@ -915,9 +1039,44 @@ It is held to SQLite itself, in-process (no server): every statement in its corp
 - **libSQL and SQLCipher** extensions, and the CLI's heredoc dot-commands and `.if` blocks (read one line at a time).
 - The parser checks syntax only: what SQLite refuses after parsing (an unknown table, column, function or module) parses.
 
+## SQL Server coverage
+
+### SQL Server: what's supported
+
+SQL Server 2022, and what 2019 accepts: CREATE / ALTER TABLE and CREATE INDEX (IDENTITY, computed and PERSISTED columns, CLUSTERED / NONCLUSTERED keys and indexes with INCLUDE, WHERE and WITH options, temporal tables and periods, masking, storage `ON` and TEXTIMAGE_ON, every ALTER TABLE action SSMS writes); SELECT (TOP, INTO, every join kind, CROSS / OUTER APPLY, PIVOT / UNPIVOT, TABLESAMPLE, FOR SYSTEM_TIME, table and query hints, GROUP BY with ROLLUP / CUBE / GROUPING SETS, OFFSET … FETCH, set operations, WITH and XMLNAMESPACES, FOR XML / JSON / BROWSE, OPENJSON, OPENXML, OPENQUERY and OPENROWSET); views; INSERT (EXEC included), UPDATE and DELETE with OUTPUT and FROM … JOIN, MERGE and TRUNCATE TABLE; procedures, functions and triggers with their bodies as statement trees; schemas, types (table types too), sequences, synonyms, basic databases, users, roles, logins, GRANT / DENY / REVOKE with their class prefixes; and the procedural statements (DECLARE, SET, IF … ELSE, BEGIN … END, WHILE, labels and GOTO, RETURN, WAITFOR, TRY … CATCH, THROW, RAISERROR, PRINT, EXEC in its forms, EXECUTE AS and REVERT, cursors and transactions). Expressions cover T-SQL's literals (`N'…'`, money, `0x…`), `@variables` and `@@functions`, CAST / CONVERT / PARSE and their TRY_ forms, IIF, CHOOSE, CASE, windows, WITHIN GROUP, JSON_OBJECT / JSON_ARRAY, AT TIME ZONE, COLLATE, NEXT VALUE FOR, ODBC escapes and `::` calls.
+
+It is held to the servers: every row of its oracle corpus (about 9,500, keyword probes included) is sent to SQL Server 2022 and 2019 containers under `SET PARSEONLY ON`, and the parser accepts a batch exactly when either server's parser does (`pnpm oracle:sqlserver`). The printer is held to them too: expressions evaluate alike, queries and DML give the same plan hash and result shape, tables the same catalog, and modules are created from their printed form. The `GO` splitter is held to sqlcmd 18.
+
+### SQL Server compared with node-sql-parser
+
+`test/sqlserver-coverage.ts` is a battery of 141 statements in the forms schema import and everyday scripts meet: SSMS's "Generate Scripts" output, ORM migrations, and hand-written DDL, queries, DML and procedural code. @parser-kit/sql accepts all 141; node-sql-parser 5.1.0 in its TransactSQL mode accepts 55. Every statement node-sql-parser accepts, @parser-kit/sql accepts too. "Accepts" only means "parses without throwing".
+
+| Area | Statements | Both | @parser-kit/sql only |
+|---|---:|---:|---:|
+| tables and indexes | 29 | 12 | 17 |
+| queries | 25 | 12 | 13 |
+| expressions | 6 | 3 | 3 |
+| types and lexical | 3 | 2 | 1 |
+| DML | 12 | 5 | 7 |
+| transactions and session | 13 | 5 | 8 |
+| utility and maintenance | 16 | 6 | 10 |
+| scripts and batches | 9 | 3 | 6 |
+| other schema objects | 19 | 5 | 14 |
+| roles and privileges | 9 | 2 | 7 |
+
+### SQL Server: not yet supported
+
+- **Statements:** `UPDATE STATISTICS`; SERVER ROLE and APPLICATION ROLE; ALTER DATABASE, and CREATE DATABASE's file and option clauses; DATABASE SCOPED CREDENTIAL, AUDIT SPECIFICATION and ENCRYPTION KEY; ALTER AUTHORIZATION; Service Broker; OPEN / CLOSE SYMMETRIC KEY and MASTER KEY.
+- **Row sources:** OPENDATASOURCE and CHANGETABLE.
+- **CLR:** CLR types and modules (`EXTERNAL NAME`).
+- **Forms:** the implicit EXEC (a procedure name alone as a batch's first statement) and natively compiled modules' BEGIN ATOMIC.
+- **sqlcmd:** its `:` commands and `$(var)` substitution, and its `exit`, `quit`, `reset`, `ed` and `!!` lines, are refused.
+- **Other platforms:** Azure SQL Database, Synapse and Fabric syntax, and SQL Server 2025's additions.
+- The parser checks syntax only: what the server refuses while compiling (an unknown table, column or type) parses.
+
 ## Benchmarks
 
-Three bench files compare @parser-kit/sql's PostgreSQL parsing with node-sql-parser 5.1.0 in PostgreSQL mode, and a fourth (`stringify.bench.ts`) its printing with `sqlify`; `mysql.bench.ts` and `sqlite.bench.ts` do both for MySQL and SQLite (below). **Every head-to-head group uses only input both parsers accept,** except the malformed-input group, whose inputs both parsers reject. `postgres.workloads.bench.ts` checks this at load time and refuses to run if either parser rejects a workload. PostgreSQL syntax that node-sql-parser rejects (`DELETE … RETURNING`, `FOR UPDATE SKIP LOCKED`, `ALTER TABLE … RENAME COLUMN`, …) is left out of the comparisons. A real application's SQL would include some of it.
+Three bench files compare @parser-kit/sql's PostgreSQL parsing with node-sql-parser 5.1.0 in PostgreSQL mode, and a fourth (`stringify.bench.ts`) its printing with `sqlify`; `mysql.bench.ts` `sqlite.bench.ts` and `sqlserver.bench.ts` do both for MySQL, SQLite and SQL Server (below). **Every head-to-head group uses only input both parsers accept,** except the malformed-input group, whose inputs both parsers reject. `postgres.workloads.bench.ts` checks this at load time and refuses to run if either parser rejects a workload. PostgreSQL syntax that node-sql-parser rejects (`DELETE … RETURNING`, `FOR UPDATE SKIP LOCKED`, `ALTER TABLE … RENAME COLUMN`, …) is left out of the comparisons. A real application's SQL would include some of it.
 
 ### Real-world workloads (`postgres.workloads.bench.ts`)
 
@@ -988,12 +1147,34 @@ Printing is about level with `sqlify`, which writes one line from its own AST, w
 
 Parsing is 1.6–2.8× faster than node-sql-parser on every group, and the SQLite parser also accepts all 181 battery statements and mirrors SQLite's parse-time checks, where node-sql-parser accepts 65. Printing is slower than `sqlify`, which writes one line from its own AST, while `stringify` lays out a document for the width and quotes and checks every name; most of its time is in that layout. Printing is the noisiest group here: run warm and interleaved, compact printing is about level with `sqlify` and width 80 about 1.4× slower.
 
+### SQL Server (`sqlserver.bench.ts`)
+
+`sqlserver.parse` against node-sql-parser 5.1.0 in TransactSQL mode, on the coverage battery's statements both accept, by area (a statement with a `GO` line through `sqlserver.parseScript`); and `sqlserver.stringify` against `sqlify`, each printing its own parser's AST. Three runs on the machine below; the committed baseline is the third:
+
+| Group | @parser-kit/sql ops/s | node-sql-parser ops/s | Relative |
+|---|---:|---:|---|
+| tables and indexes | 675–1,061 | 1,111–1,179 | 1.1–1.7× slower |
+| queries | 978–1,080 | 1,034–1,077 | 1.1× slower to 1.0× faster |
+| expressions | 5,082–6,131 | 5,212–5,900 | 1.0× slower to 1.0× faster |
+| types and lexical | 16,447–17,801 | 10,921–12,888 | 1.3–1.5× faster |
+| DML | 3,779–4,121 | 3,186–3,856 | 1.1–1.3× faster |
+| transactions and session | 9,379–11,967 | 11,435–12,573 | 1.2× slower to 1.0× faster |
+| utility and maintenance | 2,325–3,834 | 3,181–3,391 | 1.4× slower to 1.2× faster |
+| scripts and batches | 2,347–2,803 | 3,363–3,760 | 1.3–1.4× slower |
+| other schema objects | 3,773–5,109 | 4,808–6,215 | 1.1–1.3× slower |
+| roles and privileges | 16,879–18,659 | 12,883–17,305 | 1.1–1.3× faster |
+| stringify (compact) vs sqlify | 5,024–6,244 | 7,109–8,002 | 1.2–1.6× slower |
+| stringify (width 80) vs sqlify | 3,770–5,619 | 7,109–8,002 | 1.4–2.1× slower |
+| `parseScript` of the three fixtures | 113–150 | — | @parser-kit/sql only |
+
+**SQL Server's parsing is about level with node-sql-parser's for now**, faster on some groups and slower on others, unlike the other dialects. Most of its time on these short statements goes to fixed per-call costs (the batch stream and the lexer's per-token work), not to the grammar. It also accepts all 141 battery statements, where node-sql-parser accepts 55. Printing is slower than `sqlify`, which writes one line from its own AST, while `stringify` lays out a document for the width and checks every name.
+
 ### Methodology
 
-- These are [vitest bench](https://vitest.dev/guide/features.html#benchmarking) (tinybench) results: ops/s is iterations of the whole group body per second, and mean is the time per iteration. Each PostgreSQL range covers three runs; the MySQL and SQLite ranges, two.
+- These are [vitest bench](https://vitest.dev/guide/features.html#benchmarking) (tinybench) results: ops/s is iterations of the whole group body per second, and mean is the time per iteration. Each PostgreSQL and SQL Server range covers three runs; the MySQL and SQLite ranges, two.
 - Each workload is built once at module load. Generated inputs are deterministic (no `Math.random`), so every run parses identical text.
 - Both parsers are called the way an application would call them: `postgres.parse(sql)` against `new Parser().astify(sql, { database: "PostgreSQL" })`, with one `Parser` instance reused.
-- **Recorded on:** 2026-12-25 (SQLite: 2026-12-29, on the same kind of machine), with Node 22.24.0, vitest 3.2.7 and node-sql-parser 5.1.0. The machine was a shared Linux cloud container with 4 vCPUs (Intel Xeon @ 2.10 GHz) and 15 GB RAM, with nothing else running.
+- **Recorded on:** 2026-12-25 (SQLite: 2026-12-29; SQL Server: 2026-12-30, against `astify(sql, { database: "TransactSQL" })`; each on the same kind of machine), with Node 22.24.0, vitest 3.2.7 and node-sql-parser 5.1.0. The machine was a shared Linux cloud container with 4 vCPUs (Intel Xeon @ 2.10 GHz) and 15 GB RAM, with nothing else running.
 - **The numbers are noisy.** Absolute ops/s move between machines and runs, so compare the ratios, not raw ops/s across runs.
 
 ### Running them
@@ -1008,7 +1189,7 @@ pnpm bench:save                                                          # re-re
 pnpm bench:merge packages/sql/bench/sqlite.bench.ts                      # re-record one file's entries only
 ```
 
-The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), MySQL (`mysql.bench.ts`) and SQLite (`sqlite.bench.ts`), each merged in on its own with `pnpm bench:merge`, so the other files' numbers stayed as recorded, as well as the dbml benches and core's renderer. Its PostgreSQL, dbml and core entries are the second of the three runs behind the PostgreSQL tables above, its MySQL entry is the second of the two runs behind the MySQL table (the only one for the mysqldump group), and its SQLite entry is the second of the two runs behind the SQLite table, so `bench:compare` shows a delta for every group. The PostgreSQL printing group (`stringify.bench.ts`) was re-recorded on 2026-12-29, after the one-line layout shortcut, by a `bench:merge` run on a similar container (4 vCPUs, Intel Xeon @ 2.30 GHz). Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
+The committed `bench-baseline.json` covers every bench file: the per-construct corpus, the large files, the pagila dump, the workloads and printing (`stringify.bench.ts`), MySQL (`mysql.bench.ts`), SQLite (`sqlite.bench.ts`) and SQL Server (`sqlserver.bench.ts`), each merged in on its own with `pnpm bench:merge`, so the other files' numbers stayed as recorded, as well as the dbml benches and core's renderer. Its PostgreSQL, dbml and core entries are the second of the three runs behind the PostgreSQL tables above, its MySQL entry is the second of the two runs behind the MySQL table (the only one for the mysqldump group), its SQLite entry is the second of the two runs behind the SQLite table, and its SQL Server entry is the third of the three runs behind the SQL Server table, so `bench:compare` shows a delta for every group. The PostgreSQL printing group (`stringify.bench.ts`) was re-recorded on 2026-12-29, after the one-line layout shortcut, by a `bench:merge` run on a similar container (4 vCPUs, Intel Xeon @ 2.30 GHz). Group names carry no counts or measured sizes, so a corpus change keeps their rows. Benchmarks don't run in CI.
 
 ## Using with AI coding agents
 

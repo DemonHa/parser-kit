@@ -1,8 +1,8 @@
 // SQL Server's queries (T5a, T5b): SELECT with its clauses (TOP, INTO, FROM
 // and joins, WHERE, GROUP BY, HAVING, WINDOW), set operations, WITH, the
 // query-level ORDER BY / OFFSET / FETCH, FOR and OPTION, subqueries, and
-// CREATE / ALTER VIEW, as SQL Server 2022 and 2019 parse them. Unexported
-// until the dialect ships.
+// CREATE / ALTER VIEW, as SQL Server 2022 and 2019 parse them. Its node types
+// are public through ast.ts.
 //
 // `queryRules` closes over one grammar instance's expression layers
 // (grammar.ts passes them). What the servers answered is in
@@ -96,7 +96,7 @@ export interface Offset {
 }
 
 /** `FETCH FIRST | NEXT n ROW | ROWS ONLY`. */
-export interface Fetch {
+export interface OffsetFetch {
   first: "first" | "next";
   count: Expr;
   rows: "row" | "rows";
@@ -167,7 +167,7 @@ export interface QueryTail {
   with?: Cte[];
   orderBy?: OrderItem[];
   offset?: Offset;
-  fetch?: Fetch;
+  fetch?: OffsetFetch;
   /** FOR XML / JSON / BROWSE. */
   forClause?: ForClause;
   /** OPTION ( hint, … ): a statement's own whole query only. */

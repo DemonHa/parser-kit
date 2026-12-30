@@ -16,7 +16,7 @@ pnpm test
 | Path | What it is |
 |---|---|
 | `packages/core` | `@parser-kit/core` — the published toolkit |
-| `packages/sql` | `@parser-kit/sql` — the published SQL parser, one directory per dialect under `src/`. Shipped: postgres, mysql, sqlite (each exported as its object, `postgres`, `mysql` or `sqlite`, on its subpath `@parser-kit/sql/<dialect>` and the parse-only `/<dialect>/parser`; the root re-exports PostgreSQL alone). SQL Server is built but not yet shipped. Plus its benchmarks, coverage batteries and dump corpora |
+| `packages/sql` | `@parser-kit/sql` — the published SQL parser, one directory per dialect under `src/`. Shipped: postgres, mysql, sqlite, sqlserver (each exported as its object, `postgres`, `mysql`, `sqlite` or `sqlserver`, on its subpath `@parser-kit/sql/<dialect>` and the parse-only `/<dialect>/parser`; the root re-exports PostgreSQL alone). Plus its benchmarks, coverage batteries and dump corpora |
 | `packages/dbml` | `@parser-kit/dbml` — the published DBML parser and printer, one grammar module per construct under `src/grammar/`, plus its corpus, parity goldens, differential test against `@dbml/core` and benchmarks |
 | `examples/js-lite` | A JavaScript subset. Not published |
 | `plugins/parser-kit` | The Claude Code plugin (marketplace in `.claude-plugin/`) with agent skills for the packages' users. `test/skills/` tests it; the rules are in `AGENTS.md` under "Agent skills" |

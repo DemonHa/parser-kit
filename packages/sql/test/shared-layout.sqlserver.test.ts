@@ -1,5 +1,5 @@
 // `layoutFor`'s one-line shortcut against `render`, through the SQL Server
-// printer (unshipped; it lays out through the same `layoutFor`), over its
+// printer (it lays out through the same `layoutFor`), over its
 // print corpora, in the default mode (see shared-layout-check.ts).
 import { vi } from "vitest";
 import { describeLayoutEquality, stringsOf, viaAdapter } from "./shared-layout-check";

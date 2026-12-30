@@ -18,6 +18,8 @@ import * as sqlPostgres from "@parser-kit/sql/postgres";
 import * as sqlParser from "@parser-kit/sql/postgres/parser";
 import * as sqlSqlite from "@parser-kit/sql/sqlite";
 import * as sqlSqliteParser from "@parser-kit/sql/sqlite/parser";
+import * as sqlSqlserver from "@parser-kit/sql/sqlserver";
+import * as sqlSqlserverParser from "@parser-kit/sql/sqlserver/parser";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { codeBlocks, inlineCode, ROOT, type Skill, skills } from "./markdown";
@@ -36,6 +38,8 @@ const ENTRIES = [
   { entry: "@parser-kit/sql/mysql/parser", file: src("sql/src/mysql/parser.ts"), skill: "parser-kit-sql" },
   { entry: "@parser-kit/sql/sqlite", file: src("sql/src/sqlite/index.ts"), skill: "parser-kit-sql" },
   { entry: "@parser-kit/sql/sqlite/parser", file: src("sql/src/sqlite/parser.ts"), skill: "parser-kit-sql" },
+  { entry: "@parser-kit/sql/sqlserver", file: src("sql/src/sqlserver/index.ts"), skill: "parser-kit-sql" },
+  { entry: "@parser-kit/sql/sqlserver/parser", file: src("sql/src/sqlserver/parser.ts"), skill: "parser-kit-sql" },
   { entry: "@parser-kit/dbml", file: src("dbml/src/index.ts"), skill: "parser-kit-dbml" },
   { entry: "@parser-kit/dbml/resolve", file: src("dbml/src/resolve/index.ts"), skill: "parser-kit-dbml" },
   { entry: "@parser-kit/dbml/print", file: src("dbml/src/print/index.ts"), skill: "parser-kit-dbml" },
@@ -46,6 +50,7 @@ const AST_MODULES = [
   src("sql/src/postgres/ast.ts"),
   src("sql/src/mysql/ast.ts"),
   src("sql/src/sqlite/ast.ts"),
+  src("sql/src/sqlserver/ast.ts"),
   src("dbml/src/ast.ts"),
   src("dbml/src/resolve/model.ts"),
 ];
@@ -145,6 +150,8 @@ describe("dialect object and namespace members", () => {
     ["@parser-kit/sql/mysql/parser", "mysql", Object.keys(sqlMysqlParser.mysql)],
     ["@parser-kit/sql/sqlite", "sqlite", Object.keys(sqlSqlite.sqlite)],
     ["@parser-kit/sql/sqlite/parser", "sqlite", Object.keys(sqlSqliteParser.sqlite)],
+    ["@parser-kit/sql/sqlserver", "sqlserver", Object.keys(sqlSqlserver.sqlserver)],
+    ["@parser-kit/sql/sqlserver/parser", "sqlserver", Object.keys(sqlSqlserverParser.sqlserver)],
     ["@parser-kit/dbml", "dbml", Object.keys(dbml)],
     ["@parser-kit/core", "readers", Object.keys(readers)],
   ])("%s: every %s member is named as object.member", (_entry, object, members) => {

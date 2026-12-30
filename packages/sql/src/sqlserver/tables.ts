@@ -1,5 +1,5 @@
 // SQL Server's CREATE TABLE, ALTER TABLE and CREATE INDEX, as SQL Server 2022
-// and 2019 parse them. Unexported until the dialect ships.
+// and 2019 parse them. Its node types are public through ast.ts.
 //
 // `tableRules` closes over one grammar instance's expression layers:
 // `buildGrammar` in grammar.ts passes its scalar reader (T3a's layers without
