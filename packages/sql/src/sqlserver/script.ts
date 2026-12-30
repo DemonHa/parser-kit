@@ -19,7 +19,8 @@
 // reads on at the next line, as sqlcmd goes on after running it: the line is
 // no part of the batch (blanked for the lexer), `reset` also drops the batch's
 // text before it, and `exit`, `quit`, `:exit` and `:quit` end the script there,
-// as they end sqlcmd's.
+// as they end sqlcmd's (with the pending batch dropped, as a bare `exit` or
+// `quit` drops it; sqlcmd's `exit(…)` runs it first).
 //
 // The stream lexes each batch on its own (an unclosed string or comment never
 // runs past its GO line) with the lexer of the batch's QUOTED_IDENTIFIER

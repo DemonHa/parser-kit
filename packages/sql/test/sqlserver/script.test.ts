@@ -280,7 +280,9 @@ describe("diagnoseScript past sqlcmd command lines", () => {
 
   it("ends the script at `exit`, `quit`, `:exit` and `:quit`, as they end sqlcmd's", () => {
     for (const line of ENDS) {
-      // sqlcmd sends the batches before it; the pending one and everything after it are never read.
+      // The script ends here: the batches before it are read, and nothing after it is. A bare `exit` or
+      // `quit` drops the pending batch, as sqlcmd does; sqlcmd runs it at `exit(…)`, which still drops it
+      // here, as it always has (sqlcmd's EXIT() runs the batch, never probed).
       expect(diagnose(`SELECT 1\nGO\n${line}\nSELECT 2\nGO\nSELECT 3`), line).toEqual({
         batches: [1],
         errors: [at(3)],

@@ -1492,7 +1492,8 @@ internals and grammar-authoring gotchas.
     for the lexer (`Slice.skip`, so a statement around it reads as sqlcmd sends
     it), `reset` / `:reset` also drops the batch's text before it, and `exit`,
     `quit`, `:exit` and `:quit` still end the script, as they end sqlcmd's (the
-    text after them is never run). Their errors join the diagnosis in position
+    text after them is never run), dropping the pending batch as a bare `exit`
+    or `quit` does (sqlcmd's `exit(…)` runs it first, unprobed; a follow-up). Their errors join the diagnosis in position
     order. `test/fixtures/sqlserver/sqlcmd/` holds sqlpackage's whole output,
     header included, read by `script.test.ts` alone. `ScriptStream` is the token stream
     every statement root reads (`grammar.ts`'s `statement` and `statements`
