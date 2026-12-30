@@ -7670,10 +7670,11 @@ const createDomainRest = custom<Stmt, SqlTokenType>((ctx) => {
 }, leadWord("domain"));
 
 // The handlers below parse their own lead word and open their span on it, as
-// the three above do (createStmt widens it to CREATE: fromCreate). None takes `IF NOT EXISTS` by attempt(): DATABASE and TABLESPACE
-// have none in PG, and SCHEMA / EXTENSION peek for `not` after `if`, which is
-// reserved, so no name can be read there in its place — a schema or extension
-// called `if` costs no backtrack.
+// the three above do (createStmt widens it to CREATE: fromCreate). None takes
+// `IF NOT EXISTS` by attempt(): DATABASE and TABLESPACE have none in PG, and
+// SCHEMA / EXTENSION peek for `not` after `if`, which is reserved, so no name
+// can be read there in its place — a schema or extension called `if` costs no
+// backtrack.
 function parseIfNotExists(ctx: ParseContext<SqlTokenType>): boolean {
   const next = ctx.peekAhead(1);
   const ifNotExists = ctx.is("ident", "if") && next?.type === "ident" && next.value === "not";

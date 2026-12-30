@@ -7,7 +7,10 @@ import type { AnyDialect } from "./dialect";
 // quotes, `N'x` without the closing quote). Tokens are read with the adapter's
 // comment-keeping lexer, whose tokens span what the parse lexer's do.
 
-/** A row-and-column position as an offset into `source` (rows are 1-based, split at `\n`; columns are 0-based UTF-16 units). */
+/**
+ * A row-and-column position as an offset into `source`: rows are 1-based,
+ * split at `\n`; columns are 0-based UTF-16 units.
+ */
 export const offsetOf = (lineStarts: readonly number[], position: Position): number =>
   lineStarts[position.row - 1]! + position.col;
 
