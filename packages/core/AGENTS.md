@@ -105,8 +105,9 @@ follow). database.io no longer has a parser of its own.
   `lazy(() => rule)` for forward references.
 - **`oneOf` commits on the first-set match; value-specific beats type-only.** A
   `word("ident","select")` branch wins over an `identifierLike` branch. Overlapping
-  *committed* branches are a definition-time error; branches behind `lazy()` are
-  validated on first parse instead. Wrap a shared-prefix branch in `attempt()`
+  *committed* branches are an error raised on the oneOf's first parse (never
+  at definition, so a `lazy()` forward reference that a bundler turned into
+  `undefined` by rewriting `const` to `var` can't break a module's load). Wrap a shared-prefix branch in `attempt()`
   to opt it into full backtracking.
 - **`optional`/`oneOf` don't backtrack unless `attempt`-wrapped.** An
   `optional(nameWord)` before a reserved keyword commits on the type-only first

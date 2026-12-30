@@ -75,6 +75,8 @@ export default defineConfig({
       ".claude/hooks/*.test.mjs",
       // The agent skills in plugins/parser-kit: examples, frontmatter, links, coverage.
       "test/skills/*.test.ts",
+      // Every published entry loaded through an esbuild ESM bundle (Vite dev pre-bundling).
+      "test/bundlers/*.test.ts",
     ],
   },
 });

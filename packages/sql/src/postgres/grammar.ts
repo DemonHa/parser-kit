@@ -9209,7 +9209,7 @@ const REPLACEABLE_CREATE_EXPECTED = quoteList([
 // PLAIN_CREATE is only consulted once the lead word has missed
 // REPLACEABLE_CREATE, so a word in both would leave the plain target
 // unreachable with nothing to show for it. The `oneOf` these records replaced
-// rejected overlapping first sets at module-eval (combinators.ts `validate`);
+// rejected overlapping first sets on its first parse (combinators.ts `validate`);
 // records have no such check of their own, so this is it.
 for (const key of Object.keys(PLAIN_CREATE)) {
   if (Object.hasOwn(REPLACEABLE_CREATE, key)) {

@@ -247,16 +247,14 @@ export function oneOf<const Rs extends readonly Rule<any, any>[]>(
     }
   };
 
-  // Run the check at definition time when possible. A branch behind lazy()
-  // may reference a rule that doesn't exist yet (recursive grammars) — its
-  // first() throws a TDZ ReferenceError, so the check reruns on first parse.
+  // The check runs once, on the first parse, never when oneOf() is called. A
+  // branch behind lazy() may name a rule defined later in the module
+  // (recursive grammars): natively that reference sits in the `const` TDZ
+  // until then, but a bundler that rewrites top-level `const` to `var`
+  // (esbuild, so Vite's dev server) makes it `undefined` instead, and a
+  // definition-time check would crash the module's load. By the first parse
+  // every rule exists.
   let validated = false;
-  try {
-    validate();
-    validated = true;
-  } catch (error) {
-    if (!(error instanceof ReferenceError)) throw error;
-  }
 
   const branchMatches = (rule: Rule<unknown, TT>, tok: Token<TT>, valueSpecific: boolean) =>
     rule

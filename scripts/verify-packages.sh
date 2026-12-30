@@ -680,3 +680,29 @@ check_size "@parser-kit/dbml/resolve" "$(size_of "@parser-kit/dbml/resolve")" 14
 # front matter; 7,332 with them). The main entry doesn't import it, so a bundle
 # that only parses leaves it out.
 check_size "@parser-kit/dbml/print" "$(size_of "@parser-kit/dbml/print")" 7680
+
+# Every entry must also load and parse once bundled the way Vite's dev server
+# pre-bundles a dependency: esbuild, ESM, unminified. Bundling rewrites
+# top-level `const` to `var`, so a rule used before its definition is
+# `undefined` instead of a TDZ ReferenceError; @parser-kit/core 0.3.2's oneOf()
+# validated at definition time and crashed the load of @parser-kit/sql/postgres.
+check_bundled() {
+  local entry=$1 name=$2 text=$3
+  printf 'import { %s } from "%s";\nif (!%s.parse(%s)) throw new Error("no AST");\n' \
+    "$name" "$entry" "$name" "$text" > bundled-entry.mjs
+  "$ROOT/node_modules/.bin/esbuild" bundled-entry.mjs --bundle --format=esm --platform=node \
+    --log-level=error --outfile=bundled-out.mjs
+  if ! node bundled-out.mjs; then
+    echo "::error::$entry fails to load or parse once bundled by esbuild (as Vite's dev server does)"
+    exit 1
+  fi
+  echo "Bundled ok: $entry loads and parses through an esbuild ESM bundle"
+}
+for entry in @parser-kit/sql @parser-kit/sql/postgres @parser-kit/sql/postgres/parser; do
+  check_bundled "$entry" postgres '"select 1;"'
+done
+for d in $SHIPPED_NAMES; do
+  check_bundled "@parser-kit/sql/$d" "$d" '"select 1;"'
+  check_bundled "@parser-kit/sql/$d/parser" "$d" '"select 1;"'
+done
+check_bundled "@parser-kit/dbml" dbml '"Table users {\n  id int [pk]\n}\n"'
