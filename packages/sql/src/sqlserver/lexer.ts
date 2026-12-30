@@ -3,6 +3,7 @@ import {
   type InputStream,
   type Lexer,
   type LexerDef,
+  ParseError,
   type Position,
   type Reader,
   readers,
@@ -68,10 +69,21 @@ const isHexDigit = (char: string) => /^[0-9a-fA-F]$/.test(char);
 // since (U+0600, U+2064) is a name character here and an error there. A JS
 // string holds a supplementary character as a surrogate pair, which matches
 // none of these, so it is an unexpected character, as on the server.
-const isLetter = (char: string) => /^[\p{L}\p{Nl}_\uff3f]$/u.test(char);
+// ASCII characters answer from a table built from the same patterns.
+const LETTER = /^[\p{L}\p{Nl}_\uff3f]$/u;
+const NAME_PART = /^[\p{L}\p{Nl}\p{M}\p{Nd}\p{Pc}\p{Cf}\uff3f@$#]$/u;
+const ASCII_LETTER = Array.from({ length: 128 }, (_, code) => LETTER.test(String.fromCharCode(code)));
+const ASCII_NAME_PART = Array.from({ length: 128 }, (_, code) => NAME_PART.test(String.fromCharCode(code)));
+const isLetter = (char: string) => {
+  const code = char.charCodeAt(0);
+  return char.length === 1 && code < 128 ? ASCII_LETTER[code]! : LETTER.test(char);
+};
 const isNameStart = (char: string) => char === "@" || char === "#" || isLetter(char);
-const isNamePart = (char: string) =>
-  char !== "\u00ad" && char !== "\u200b" && /^[\p{L}\p{Nl}\p{M}\p{Nd}\p{Pc}\p{Cf}\uff3f@$#]$/u.test(char);
+const isNamePart = (char: string) => {
+  const code = char.charCodeAt(0);
+  if (char.length === 1 && code < 128) return ASCII_NAME_PART[code]!;
+  return char !== "\u00ad" && char !== "\u200b" && NAME_PART.test(char);
+};
 const isSpace = (char: string) => char === " ";
 
 const readWhile = (stream: InputStream, test: (char: string) => boolean): string => {
@@ -358,23 +370,17 @@ export const sqlserverLexerDef = (
 
 // --- token streams ---
 
-/** `tokens` with each token replaced by `map(token)`, the same replacement on every peek. */
-const mapped = (
-  tokens: TokenStream<SqlserverTokenType>,
-  map: (token: Token<SqlserverTokenType>) => Token<SqlserverTokenType>,
-) => {
-  const seen = new WeakMap<Token<SqlserverTokenType>, Token<SqlserverTokenType>>();
-  const convert = (token: Token<SqlserverTokenType> | null) => {
-    if (token === null) return null;
-    let out = seen.get(token);
-    if (out === undefined) seen.set(token, (out = map(token)));
-    return out;
-  };
-  return { ...tokens, next: () => convert(tokens.next()), peek: () => convert(tokens.peek()), eof: () => tokens.eof() };
-};
-
-// The raw text of every case-folded token, keyed by the folded copy.
-const rawNames = new WeakMap<Token<SqlserverTokenType>, string>();
+/**
+ * A token as the grammar reads it: bare names' and `$word`s' ASCII letters
+ * folded to lower case in `value`, the spelling as written in `raw`, and the
+ * script stream that made it in `origin` (script.ts; null for the parse
+ * lexers). Side data lives on the token, not in WeakMaps: a WeakMap entry per
+ * token made garbage collection most of a small parse's time.
+ */
+export interface ParseToken extends Token<SqlserverTokenType> {
+  raw: string;
+  origin: object | null;
+}
 
 /**
  * The name a token spells, as written. The parse streams fold bare names' and
@@ -382,21 +388,107 @@ const rawNames = new WeakMap<Token<SqlserverTokenType>, string>();
  * the original back (SQL Server keeps a name's case; comparing is the
  * collation's business).
  */
-export const rawName = (token: Token<SqlserverTokenType>): string => rawNames.get(token) ?? token.value;
+export const rawName = (token: Token<SqlserverTokenType>): string => (token as Partial<ParseToken>).raw ?? token.value;
 
 /** A label token's name, without its `:`; `raw` for the spelling as written. */
 export const labelName = (token: Token<SqlserverTokenType>, raw = false): string =>
   (raw ? rawName(token) : token.value).slice(0, -1);
 
 const ASCII_UPPER = /[A-Z]/g;
-const fold = (token: Token<SqlserverTokenType>): Token<SqlserverTokenType> => {
-  if (token.type !== "ident" && token.type !== "dollar" && token.type !== "label") return token;
-  const folded = token.value.replace(ASCII_UPPER, (letter) => letter.toLowerCase());
-  if (folded === token.value) return token;
-  const copy = { ...token, value: folded };
-  rawNames.set(copy, token.value);
-  return copy;
+const lowerAscii = (letter: string) => letter.toLowerCase();
+/** `value` with its ASCII letters in lower case, and nothing else changed. */
+const foldAscii = (value: string): string => {
+  for (let i = 0; i < value.length; i++) {
+    // Outside ASCII, `toLowerCase` would fold more than ASCII letters.
+    if (value.charCodeAt(i) > 127) return value.replace(ASCII_UPPER, lowerAscii);
+  }
+  return value.toLowerCase();
 };
+
+/** The grammar's copy of `token`: names folded, the spelling kept in `raw`, tagged with `origin`. */
+const toParseToken = (token: Token<SqlserverTokenType>, origin: object | null): ParseToken => {
+  const { type, value } = token;
+  return {
+    type,
+    value: type === "ident" || type === "dollar" || type === "label" ? foldAscii(value) : value,
+    position: token.position,
+    raw: value,
+    origin,
+  };
+};
+
+/**
+ * `convert` applied to each token of `tokens`, once: a one-slot cache hands
+ * the same result to every peek and the next(). That is exact because these
+ * streams are read in order (core's parse context buffers tokens itself and
+ * never rewinds the stream), and the core lexer hands the same object to a
+ * token's peeks and its next().
+ */
+const mapped = <T extends Token<SqlserverTokenType>>(
+  tokens: TokenStream<SqlserverTokenType>,
+  convert: (token: Token<SqlserverTokenType>) => T,
+): TokenStream<SqlserverTokenType> => {
+  let seen: Token<SqlserverTokenType> | null = null;
+  let out: T | null = null;
+  const map = (token: Token<SqlserverTokenType> | null): T | null => {
+    if (token === null) return null;
+    if (token !== seen) {
+      seen = token;
+      out = convert(token);
+    }
+    return out;
+  };
+  return { ...tokens, next: () => map(tokens.next()), peek: () => map(tokens.peek()) };
+};
+
+const shiftPosition = (p: Position, row: number, col: number): Position =>
+  p.row === 1 ? { row: p.row + row, col: p.col + col } : { row: p.row + row, col: p.col };
+
+/** `tokens` with every position moved by `row` rows (and `col` columns on its first row), lexer errors included. */
+const shifted = (
+  tokens: TokenStream<SqlserverTokenType>,
+  row: number,
+  col: number,
+): TokenStream<SqlserverTokenType> => {
+  const moved = mapped(tokens, ({ type, value, position }) => ({
+    type,
+    value,
+    position: { start: shiftPosition(position.start, row, col), end: shiftPosition(position.end, row, col) },
+  }));
+  const guard = <T>(read: () => T): T => {
+    try {
+      return read();
+    } catch (error) {
+      if (!(error instanceof ParseError)) throw error;
+      throw new ParseError(error.msg, shiftPosition(error.start, row, col), shiftPosition(error.end, row, col));
+    }
+  };
+  return {
+    next: () => guard(moved.next),
+    peek: () => guard(moved.peek),
+    eof: () => guard(tokens.eof),
+    croak: (message, start, end) => {
+      throw new ParseError(message, start, end);
+    },
+    position: () => shiftPosition(tokens.position(), row, col),
+  };
+};
+
+/**
+ * What the grammar reads from one lexer's tokens: positions moved by `row`
+ * rows (and `col` columns on the first row; none when both are 0), comments
+ * dropped (and reported to `collectComments`), bare names folded, each token
+ * tagged with `origin`. The script stream (script.ts) runs it on each batch.
+ */
+export const parseTokens = (
+  tokens: TokenStream<SqlserverTokenType>,
+  row = 0,
+  col = 0,
+  origin: object | null = null,
+): TokenStream<SqlserverTokenType> =>
+  mapped(withoutComments(row === 0 && col === 0 ? tokens : shifted(tokens, row, col)), (token) =>
+    toParseToken(token, origin),
+  );
 
 export interface SqlserverLexers {
   /** Every token of one batch, comments included, names as written: for tools. */
@@ -406,14 +498,6 @@ export interface SqlserverLexers {
   /** `lexer` over a whole script, with `GO` lines as `go` tokens. */
   scriptLexer: Lexer<SqlserverTokenType>;
 }
-
-/**
- * What the grammar reads from one lexer's tokens: comments dropped (and
- * reported to `collectComments`), bare names folded. The script stream
- * (script.ts) runs it on each batch's position-shifted tokens.
- */
-export const parseTokens = (tokens: TokenStream<SqlserverTokenType>): TokenStream<SqlserverTokenType> =>
-  mapped(withoutComments(tokens), fold);
 
 const parsing = (base: Lexer<SqlserverTokenType>): Lexer<SqlserverTokenType> => ({
   labels: base.labels,
