@@ -142,6 +142,18 @@ describe("versioned comments", () => {
     }).toThrow(/Unterminated versioned comment/);
     expect(() => values("select /*!40101 x")).toThrow(/Unterminated versioned comment/);
   });
+
+  it("croak once, then end", () => {
+    // diagnose's recovery records a lexer error and reads on: a stream that croaked
+    // on every read at the end kept it recording forever.
+    const stream = createMysqlLexer(DEFAULT).lexer.tokenize(createInputStream("/*!40101 x"));
+    expect(stream.next()?.type).toBe("vopen");
+    expect(stream.next()?.value).toBe("x");
+    expect(() => stream.peek()).toThrow(/Unterminated versioned comment/);
+    expect(stream.peek()).toBeNull();
+    expect(stream.eof()).toBe(true);
+    expect(stream.next()).toBeNull();
+  });
 });
 
 describe("comments", () => {

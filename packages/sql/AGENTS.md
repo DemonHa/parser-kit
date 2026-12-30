@@ -70,11 +70,15 @@ internals and grammar-authoring gotchas.
     (`modes.ts`, one `as const` list with `MODE_NAMES`).
   - `lexer.ts` reads MySQL 8.4 / 8.0 tokens for each pair of lexing flags
     (ANSI_QUOTES, NO_BACKSLASH_ESCAPES); versioned comments (`/*!NNNNN … */`)
-    lex their content as SQL through a lexer mode. The parse stream folds
-    unquoted names' ASCII letters so keywords match exactly, and
-    `rawName(token)` gives a name back as written (MySQL table names can be
-    case-sensitive). Adjacent strings stay separate tokens: the grammar joins
-    them, where MySQL does. A `@@` name backticked right after `@@` is a
+    lex their content as SQL through a lexer mode, and input that ends inside
+    one croaks "Unterminated versioned comment" once, then ends (core ends a
+    mode silently; a stream that croaked on every read at the end hung
+    `diagnose`'s recovery, which records a lexer error and reads on; the
+    script lexer, `script.ts`, throws its first error once in the same way).
+    The parse stream folds unquoted names' ASCII letters so keywords match
+    exactly, and `rawName(token)` gives a name back as written (MySQL table
+    names can be case-sensitive). Adjacent strings stay separate tokens: the
+    grammar joins them, where MySQL does. A `@@` name backticked right after `@@` is a
     `qsysvar` token (one name, never a scope: `` @@`global.x` `` names the
     variable `global.x`), and a backticked part after a dot is a `qident` token
     of its own (`` @@global.`x` `` is `sysvar global.` then `qident x`), so the
@@ -2072,6 +2076,15 @@ internals and grammar-authoring gotchas.
   (failures, a golden's text, or a coverage report); the test file asserts them empty and takes the
   snapshot, in that order, so a golden path is the test file's to choose.
   `harness.test.ts` breaks one behaviour per runner to prove it reports it.
+  `harness/bounded.ts` runs a call under a `vm` timeout, which interrupts a
+  synchronous loop as a vitest timeout can't, for the hang tests:
+  `unterminated.test.ts` (every dialect's four entry points on input that ends
+  inside each lexical construct), `truncation.ts` with one
+  `truncation.<dialect>[.<n>].test.ts` per part (every parity source cut at
+  every few bytes through `diagnose` and `diagnoseScript`, a test per 250
+  sources) and `mysql/unterminated.test.ts` (open versioned comments);
+  `lexer-progress.test.ts` reads every public lexer as recovery does (record
+  the croak, read on) over the same cases (`unterminated-cases.ts`).
   `format.test.ts` holds `postgres.format` to its guarantees (same items back,
   every comment kept, idempotent) over the corpora and `format-cases.ts`.
   `stringify.test.ts` round-trips the corpus, the parity lists, the accepted

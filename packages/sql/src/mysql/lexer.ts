@@ -500,10 +500,19 @@ const mapped = (tokens: TokenStream<MysqlTokenType>, map: (token: Token<MysqlTok
   return { ...tokens, next: () => convert(tokens.next()), peek: () => convert(tokens.peek()), eof: () => tokens.eof() };
 };
 
-/** `tokens`, croaking at the end of input while a versioned comment is open (core ends any mode silently). */
+/**
+ * `tokens`, croaking at the end of input while a versioned comment is open (core ends any mode silently).
+ * It croaks once: the croak closes the comment, so the stream then ends. `diagnose`'s recovery records a
+ * lexer error and reads on, trusting the lexer to have moved past it; croaking again on every read at the
+ * end looped forever.
+ */
 const checkingVersioned = (tokens: TokenStream<MysqlTokenType>): TokenStream<MysqlTokenType> => {
   let open: Token<MysqlTokenType> | null = null;
-  const fail = (): never => tokens.croak("Unterminated versioned comment", open!.position.start, open!.position.end);
+  const fail = (): never => {
+    const { start, end } = open!.position;
+    open = null;
+    return tokens.croak("Unterminated versioned comment", start, end);
+  };
   return {
     ...tokens,
     next: () => {

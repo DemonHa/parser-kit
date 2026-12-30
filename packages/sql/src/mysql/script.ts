@@ -166,9 +166,16 @@ export const createMysqlScriptLexer = (flags: MysqlLexFlags): Lexer<MysqlTokenTy
       tokens.sort((a, b) => a.offset - b.offset);
       const ready = failure === undefined ? tokens : tokens.filter((t) => t.offset < failure!.offset);
       let next = 0;
+      // The first error is thrown once, then the stream ends: recovery records a lexer error and reads on,
+      // so throwing it on every read would loop forever.
+      let pending = failure?.error;
       const peek = () => {
         if (next < ready.length) return ready[next]!.token;
-        if (failure !== undefined) throw failure.error;
+        if (pending !== undefined) {
+          const error = pending;
+          pending = undefined;
+          throw error;
+        }
         return null;
       };
       return {
