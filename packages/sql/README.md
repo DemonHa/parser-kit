@@ -516,7 +516,7 @@ The repository's `test/fixtures/sqlserver/` holds longer scripts in this shape (
 
 ### Printing and formatting (SQL Server)
 
-`sqlserver.stringify` takes `width` (default `Infinity`, one line per statement), `indent` and `semicolons`. It ends every statement with `;` (`semicolons: "between"` leaves the last one off), which is valid at every T-SQL statement end and keeps two statements from reading as one; a MERGE always keeps its own. Keywords print upper case, names keep their case, and brackets stay only where a name needs them. A procedure, function or trigger body runs to its batch's end, so `stringify` refuses one with other statements in its list (`NotPrintableError`). `stringifyScript` and `format` take `width` and `indent`, and every statement in a script ends in `;`.
+`sqlserver.stringify` takes `width` (default `Infinity`, one line per statement), `indent` and `semicolons`. It ends every statement with `;` (`semicolons: "between"` leaves the last one off), which is valid at every T-SQL statement end and keeps two statements from reading as one; a MERGE always keeps its own. Keywords print upper case, names keep their case, and brackets stay only where a name needs them. A procedure, function or trigger body runs to its batch's end, so `stringify` refuses one with other statements in its list (`NotPrintableError`). A view or schema must be first in its list, as in a batch: the printer doesn't check it, and the server (and `parse`) refuse the text if it isn't. `stringifyScript` and `format` take `width` and `indent`, and every statement in a script ends in `;`.
 
 ```ts
 sqlserver.stringify(sqlserver.parse("select [Id], [order], [a b] from [dbo].[Order]"));

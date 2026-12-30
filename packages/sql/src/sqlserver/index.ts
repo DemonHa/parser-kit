@@ -46,7 +46,9 @@ export interface SqlServerDialect extends SqlServerParser {
    * setting (names are bracketed where they need quoting); comments are not
    * kept (`format` keeps them). Statements end in `;` by default, one per line.
    * A procedure, function or trigger must be its list's only statement, as it
-   * must be its batch's.
+   * must be its batch's (`NotPrintableError` otherwise). A view or schema must
+   * come first in its list too, as in a batch; the printer doesn't check that,
+   * and text with one after another statement doesn't parse back.
    */
   readonly stringify: (node: StringifyInput, options?: StringifyOptions) => string;
   /**
