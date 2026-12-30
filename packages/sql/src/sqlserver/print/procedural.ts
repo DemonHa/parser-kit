@@ -22,7 +22,7 @@ import { dataType, dotted, namePart, print, str } from "./expr";
 import { argValue } from "./modules";
 import { items } from "./tables";
 
-/** The kinds that can't stand inside IF or BEGIN…END (156 on the servers): views and modules. */
+/** The kinds that can't stand inside IF, WHILE, BEGIN…END, TRY or CATCH (156 on the servers): views and modules. */
 const NOT_NESTED: ReadonlySet<string> = new Set([
   "createView",
   "alterView",
@@ -150,7 +150,10 @@ const argument = (a: ExecArgument): Doc => [
   a.output ? " OUTPUT" : "",
 ];
 
-/** SET, USE and the T6b procedural statements; `stmt` prints the statements IF and BEGIN…END hold. */
+/**
+ * SET and USE (T6a), T6b's and T9's procedural statements; `stmt` prints the
+ * statements IF, WHILE, BEGIN…END, TRY and CATCH hold, and a cursor's query.
+ */
 export const printProceduralStatement = (s: ProceduralStmt, stmt: (s: Stmt) => Doc): Doc => {
   switch (s.kind) {
     case "setOnOff": {

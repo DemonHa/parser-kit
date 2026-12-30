@@ -552,7 +552,7 @@ export interface ProceduralDeps {
   dataType: (ctx: Ctx) => DataType;
   /** A table type's `( items )`, the cursor on `(` (tables.ts). */
   tableTypeItems: (ctx: Ctx) => TableItem[];
-  /** One statement where IF or BEGIN…END holds one (grammar.ts: no view or module there). */
+  /** One statement where IF or WHILE holds one (grammar.ts: no view or module there). */
   nestedStatement: (ctx: Ctx) => Stmt;
   /** BEGIN…END's statements up to END (grammar.ts, which consumes END), the cursor after BEGIN; `empty` allows none. */
   nestedList: (ctx: Ctx, empty?: boolean) => Stmt[];

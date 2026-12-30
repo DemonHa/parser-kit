@@ -1,6 +1,6 @@
-// The SQL Server oracle's procedural rows (T6b; T9 adds the rest of the
-// procedural statements): IF, BEGIN…END, DECLARE, EXEC and PRINT, and ENABLE /
-// DISABLE TRIGGER, `stmt` rows held to SQL Server 2022 and 2019 by the union
+// The SQL Server oracle's procedural rows: IF, BEGIN…END, DECLARE, EXEC and
+// PRINT, and ENABLE / DISABLE TRIGGER (T6b), and, spread in at the end, T9's
+// (control-rows.ts: control flow, transactions, cursors, EXEC's forms), `stmt` rows held to SQL Server 2022 and 2019 by the union
 // rule (acceptance.test.ts). They run under PARSEONLY only, never executed;
 // the ENABLE / DISABLE rows with an object or DATABASE target are also run by
 // the executed check in oracle.test.ts, in the scratch database after their
