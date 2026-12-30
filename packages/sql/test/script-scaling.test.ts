@@ -1,3 +1,4 @@
+import { createInputStream } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { mysql } from "../src/mysql/index";
 import { postgres } from "../src/postgres/index";
@@ -7,11 +8,11 @@ import { bounded } from "./harness/bounded";
 
 // Script parsing must take time linear in the input's size: a large input that
 // slows down superlinearly is a hang risk (SECURITY.md). MySQL's script
-// splitter was quadratic: it searched for a NUL from each line to the end of
-// the input, recopied a statement's offsets on each of its lines, rescanned the
-// whole buffer for "only comments so far" on each line, and searched past a
-// backslash command's line for a delimiter that wasn't there, so a 5 MB
-// mysqldump took minutes. SQLite's script root searched the script's line
+// splitter (and so its script lexer) was quadratic: it searched for a NUL from
+// each line to the end of the input, recopied a statement's offsets on each of
+// its lines, rescanned the whole buffer for "only comments so far" on each
+// line, and searched past a backslash command's line for a delimiter that
+// wasn't there, so a 5 MB mysqldump took minutes. SQLite's script root searched the script's line
 // breaks from the first for each statement.
 //
 // Each case times `parseScript` and `diagnoseScript` on an input of N bytes,
@@ -38,12 +39,28 @@ const ATTEMPTS = 3;
 const repeat = (unit: string, bytes: number, head = "", tail = "") =>
   head + unit.repeat(Math.ceil(bytes / unit.length)) + tail;
 
+/** Every token of `text`, read through `lexer`. */
+const drain = (lexer: typeof mysql.scriptLexer, text: string) => {
+  const stream = lexer.tokenize(createInputStream(text));
+  let count = 0;
+  while (stream.next() !== null) count++;
+  return count;
+};
+
+/** An entry point to time, by name. */
+type Entry = [name: string, run: (text: string) => unknown];
+
+const scriptEntries = (reader: ScriptReader): Entry[] => [
+  ["parseScript", (text) => reader.parseScript(text)],
+  ["diagnoseScript", (text) => reader.diagnoseScript(text)],
+];
+
 /** Milliseconds to run `entry` on `text` `times` times, within a bound. */
-const timed = (name: string, reader: ScriptReader, entry: keyof ScriptReader, text: string, times: number) =>
+const timed = ([entry, run]: Entry, text: string, times: number) =>
   bounded(
-    `${name}.${entry} at ${text.length} bytes`,
+    `${entry} at ${text.length} bytes`,
     () => {
-      for (let i = 0; i < times; i++) reader[entry](text);
+      for (let i = 0; i < times; i++) run(text);
     },
     10_000,
   ).ms;
@@ -53,29 +70,29 @@ const timed = (name: string, reader: ScriptReader, entry: keyof ScriptReader, te
  * fastest of `RUNS` runs. The runs alternate, small first (it warms the code up), so a burst of load on a busy
  * machine slows both.
  */
-const slowdown = (name: string, reader: ScriptReader, entry: keyof ScriptReader, small: string, large: string) => {
+const slowdown = (entry: Entry, small: string, large: string) => {
   let [fast, slow] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
   for (let run = 0; run < RUNS; run++) {
-    fast = Math.min(fast, timed(name, reader, entry, small, FACTOR));
-    slow = Math.min(slow, timed(name, reader, entry, large, 1));
+    fast = Math.min(fast, timed(entry, small, FACTOR));
+    slow = Math.min(slow, timed(entry, large, 1));
   }
   return slow / large.length / (fast / (small.length * FACTOR));
 };
 
-const checkLinear = (name: string, reader: ScriptReader, make: (bytes: number) => string, bytes: number) => {
+const checkLinear = (name: string, reader: ScriptReader | Entry[], make: (bytes: number) => string, bytes: number) => {
   const small = make(bytes);
   const large = make(bytes * FACTOR);
-  reader.parseScript(small); // a shape that doesn't parse fails here, not as a time
-  for (const entry of ["parseScript", "diagnoseScript"] as const) {
+  const entries = Array.isArray(reader) ? reader : scriptEntries(reader);
+  entries[0]![1](small); // a shape that doesn't parse fails here, not as a time
+  for (const [entryName, run] of entries) {
+    const entry = `${name}.${entryName}`;
     // Noise passes on another attempt; a superlinear cost fails every one.
     let ratio = Number.POSITIVE_INFINITY;
     for (let attempt = 0; attempt < ATTEMPTS && ratio >= BOUND; attempt++) {
-      ratio = Math.min(ratio, slowdown(name, reader, entry, small, large));
+      ratio = Math.min(ratio, slowdown([entry, run], small, large));
     }
-    if (process.env.SCALING_LOG) console.log(`${name}.${entry} ${small.length}: ${ratio.toFixed(2)}×`);
-    expect(ratio, `${name}.${entry}: a byte of ${FACTOR}× the input took ${ratio.toFixed(1)}× as long`).toBeLessThan(
-      BOUND,
-    );
+    if (process.env.SCALING_LOG) console.log(`${entry} ${small.length}: ${ratio.toFixed(2)}×`);
+    expect(ratio, `${entry}: a byte of ${FACTOR}× the input took ${ratio.toFixed(1)}× as long`).toBeLessThan(BOUND);
   }
 };
 
@@ -97,6 +114,11 @@ describe("MySQL script parsing is linear in the input's size", () => {
   // Each line rescanned the comment-only buffer from its start.
   it("comment-only lines before a statement", () =>
     checkLinear("mysql comments", mysql, (bytes) => repeat("/* a */\n", bytes, "", "SELECT 1;\n"), 4 * KB));
+  // The comment-only check stopped at the start of a run of whitespace, so it rescanned the run on each line.
+  it("whitespace-only lines before a statement", () =>
+    checkLinear("mysql whitespace", mysql, (bytes) => repeat("   \n", bytes, "", "SELECT 1;\n"), 4 * KB));
+  it("blank lines after a comment", () =>
+    checkLinear("mysql comment blank", mysql, (bytes) => repeat(" \n\n", bytes, "/* a */\n", "SELECT 1;\n"), 4 * KB));
   it("DELIMITER and statements ended by it", () =>
     checkLinear(
       "mysql delimiter",
@@ -117,6 +139,26 @@ describe("MySQL script parsing is linear in the input's size", () => {
       mysql,
       (bytes) => `${repeat("\\u db\n", bytes / 2, "", "\n".repeat(bytes / 2))}SELECT 1\\G\n`,
       32 * KB,
+    ));
+  // The same, with a new delimiter (one written nowhere else) each time.
+  it("DELIMITER commands with a new delimiter each", () =>
+    checkLinear(
+      "mysql new delimiters",
+      mysql,
+      (bytes) => {
+        let text = "";
+        for (let i = 0; text.length < bytes / 2; i++) text += `\\d a\\ b${i}\n`;
+        return `${text}${"\n".repeat(bytes / 2)}SELECT 1\\G\n`;
+      },
+      32 * KB,
+    ));
+  // The script lexer splits the same way.
+  it("the script lexer", () =>
+    checkLinear(
+      "mysql",
+      [["scriptLexer", (text) => drain(mysql.scriptLexer, text)]],
+      (bytes) => repeat("abc\n", bytes / 2, "/* a */\n\n\\u db\n".repeat(bytes / 32) + "SELECT '", "';\n"),
+      8 * KB,
     ));
 });
 

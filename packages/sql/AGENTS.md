@@ -303,10 +303,11 @@ internals and grammar-authoring gotchas.
     commands and the client's own errors, and a `blanked` copy of the text with
     every command, delimiter, dropped CR and cleared text written as spaces, so
     a segment is one slice of it at the source's positions. It is linear in
-    the input: a NUL or a command's delimiter is searched for once, not from
-    every line to the end, the statement's offsets grow in place, and whether
-    the buffer holds only comments is kept as lines come in, not rescanned
-    (`script-scaling.test.ts`).
+    the input: a NUL is searched for once, not from every line to the end; a
+    backslash command's delimiter (or `*/`) only in its own line; the
+    statement's offsets grow in place; and whether the buffer holds only
+    comments is kept as lines come in, each check reading only what was added
+    since (`script-scaling.test.ts`).
   - `script.ts` (M8): `createMysqlScript(modes)` gives `parseScript` and
     `diagnoseScript` (items: statements and `clientCommand`s); each segment is
     parsed by `statements` with its positions moved to the script's

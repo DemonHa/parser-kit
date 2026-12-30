@@ -156,8 +156,9 @@ const namedCommand = (text: string, delimiter: string): CommandDef | undefined =
 const pastComments = (text: string): number => scanComments(text).past;
 
 /**
- * `pastComments`, and where a later scan of the text with more appended can resume: the last start of the
- * scan's outer loop that lies more than two characters before the end. Every bound check before that point
+ * `pastComments`, and where a later scan of the text with more appended can resume: the last point more than
+ * two characters before the end where the scan stood at the start of its outer loop or inside a run of
+ * whitespace (restarting anywhere in the run skips to its end the same way). Every bound check before that point
  * held, and they only compare with the end, so a longer text with the same start is scanned the same way up to
  * there. `past` more than two characters before the end is final the same way: more text can't move it.
  */
@@ -167,7 +168,10 @@ const scanComments = (text: string): { past: number; resume: number } => {
   let resume = 0;
   do {
     if (p + 2 < end) resume = p;
-    while (p < end && isSpace(text[p])) p++;
+    while (p < end && isSpace(text[p])) {
+      p++;
+      if (p + 2 < end) resume = p;
+    }
     if (p + 2 < end && text[p] === "/" && text[p + 1] === "*") {
       p += 2;
       while (p + 2 < end && text[p] !== "*" && text[p + 1] !== "/") p++;
@@ -190,8 +194,8 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
   // Whether the buffer holds only comments and whitespace, kept as lines come in: asking `pastComments(buffer)`
   // on every line would rescan (and flatten) the whole buffer each time, quadratic in a statement's size. Once
   // the scan stops more than two characters before the end, text that isn't a comment was found, for good;
-  // until then `scanTail` holds the buffer from the scan's resume point (`scanComments`), so each check reads
-  // only the text added since.
+  // until then `scanTail` holds the buffer from the scan's resume point (`scanComments`, which moves on through
+  // comments and whitespace), so each check reads only the text added since.
   let hasText = false;
   let scanTail = "";
   const clearBuffer = () => {
@@ -211,18 +215,6 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
     const done = past >= scanTail.length;
     scanTail = scanTail.slice(resume);
     return done;
-  };
-  // `source.indexOf(needle, from)`, remembering each needle's last answer: the search for a backslash command's
-  // end runs on past its line when the line has none, so searching afresh for each command would rescan the
-  // rest of the input every time. An answer at or after `from`, found by a search that started at or before
-  // it, is still the answer (nothing in between matched).
-  const found = new Map<string, { from: number; at: number }>();
-  const indexFrom = (needle: string, from: number): number => {
-    const last = found.get(needle);
-    if (last !== undefined && last.from <= from && (last.at < 0 || last.at >= from)) return last.at;
-    const at = source.indexOf(needle, from);
-    found.set(needle, { from, at });
-    return at;
   };
 
   const command = (def: CommandDef, args: string, start: number, end: number) => {
@@ -365,6 +357,17 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
 
   // `add_line`: one line into the buffer, sending and running as it goes.
   function addLine(line: string, from: number, to: number, newlineAt: number): void {
+    // The first `needle` in the source starting at or after `at` and before the line's end (`to`), or -1. A search
+    // of the rest of the input for each backslash command would be quadratic: only the line, and the few characters
+    // where a match starting in it could run past its end, are read. A match inside the line starts before any
+    // that runs past its end.
+    const findBefore = (needle: string, at: number): number => {
+      const inLine = line.indexOf(needle, at - from);
+      if (inLine >= 0) return from + inLine;
+      const start = Math.max(at, to - needle.length + 1);
+      const across = source.slice(start, to + needle.length - 1).indexOf(needle);
+      return across < 0 || start + across >= to ? -1 : start + across;
+    };
     if (line === "" && buffer === "") return;
     let ssComment: "" | "conditional" | "hint" = "";
     // Characters kept since the last flush, and their offsets.
@@ -408,14 +411,14 @@ export const splitScript = (source: string, noBackslashEscapes = false, delimite
         let end = i + 2;
         if (def.params) {
           if (ssComment !== "") {
-            const close = indexFrom("*/", end);
+            const close = findBefore("*/", end);
             end = close < 0 || close >= to ? to : close;
           } else {
             // The arguments run to the next delimiter (the new one, after `\d`), which they take.
             const args = source.slice(end, to);
             const asRead = def.name === "delimiter" ? firstArg(`\\d${args}`) : null;
             const current = asRead !== null && !asRead.includes("\\") ? asRead : delimiter;
-            const at = indexFrom(current, end);
+            const at = findBefore(current, end);
             end = at < 0 || at >= to ? to : at + current.length;
           }
         }
