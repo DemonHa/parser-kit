@@ -77,7 +77,7 @@ const cursorName = (name: string): string =>
 
 const cursorRef = (c: CursorRef): string => {
   if ("variable" in c) return c.variable;
-  // `OPEN global` names a cursor; GLOBAL is the scope only before a name, so a cursor named global prints bracketed after it.
+  // `OPEN global` names a cursor; GLOBAL is the scope only before a name, so `GLOBAL global` reads back as written.
   return `${c.global ? "GLOBAL " : ""}${cursorName(c.name)}`;
 };
 
