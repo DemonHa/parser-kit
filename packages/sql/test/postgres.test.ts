@@ -852,13 +852,13 @@ describe("PostgreSQL ONLY on ALTER TABLE and CREATE INDEX", () => {
     expect(firstStmt('CREATE INDEX i ON "only" (a);')).toEqual(index({ table: ["only"] }));
   });
 
-  it("spans ALTER TABLE ONLY from ALTER and CREATE INDEX ON ONLY from after CREATE", () => {
+  it("spans ALTER TABLE ONLY from ALTER and CREATE INDEX ON ONLY from CREATE", () => {
     const [alter] = postgres.parse("ALTER TABLE ONLY (t) ADD a int;") as Record<string, any>[];
     expect(alter!.span).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: 30 } });
     const [star] = postgres.parse("ALTER TABLE t * ADD a int;") as Record<string, any>[];
     expect(star!.span).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: 25 } });
     const [idx] = postgres.parse("CREATE INDEX i ON ONLY t (a);") as Record<string, any>[];
-    expect(idx!.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 1, col: 28 } });
+    expect(idx!.span).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: 28 } });
   });
 
   it("rejects ONLY with a star, IF EXISTS after ONLY, and an unclosed parenthesis", () => {
@@ -6335,9 +6335,9 @@ describe("PostgreSQL quoted literals", () => {
     expect(colExpr("E'\\303'\n'\\251'")).toEqual(str("é"));
     expect(colExpr("U&'\\00'\n'41'")).toEqual(str("A"));
     expect(colExpr("'a' \f\n\v'b'")).toEqual(str("ab"));
-    // The span runs from the first body to the end of the last.
+    // The span runs from the first opening quote to the last closing one.
     const token = postgres.lexer.tokenize(createInputStream("'ab'\n'cd'")).next()!;
-    expect(token.position).toEqual({ start: { row: 1, col: 1 }, end: { row: 2, col: 3 } });
+    expect(token.position).toEqual({ start: { row: 1, col: 0 }, end: { row: 2, col: 4 } });
   });
 
   it("keeps constants apart without a newline, or across a block comment or operator", () => {
@@ -6749,11 +6749,11 @@ describe("PostgreSQL non-ASCII identifiers and national strings", () => {
   it("spans N'…' from the N, with the N as its type", () => {
     const [stmt] = postgres.parse("SELECT N'abc';") as any[];
     const literal = stmt.columns[0].expr;
-    expect(literal.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 1, col: 12 } });
+    expect(literal.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 1, col: 13 } });
     expect(literal.type.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 1, col: 8 } });
-    // A continued literal ends where its last constant's body does.
+    // A continued literal ends at its last constant's closing quote.
     const [continued] = postgres.parse("SELECT N'foo'\n  'bar';") as any[];
-    expect(continued.columns[0].expr.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 2, col: 6 } });
+    expect(continued.columns[0].expr.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 2, col: 7 } });
   });
 
   it("keeps n and the words it starts usable as names", () => {
@@ -6865,10 +6865,10 @@ describe("PostgreSQL keyword dispatch maps", () => {
   });
 
   // stripSpans hides this everywhere else in the file: the keyword-led targets
-  // open their span after CREATE, the OR-REPLACE-able bodies before it.
-  it("opens a keyword-led CREATE span on its own keyword and an OR-REPLACE-able one on CREATE", () => {
-    expect(rawFirst("CREATE TABLE t (id int);").span.start).toEqual({ row: 1, col: 7 });
-    expect(rawFirst("CREATE UNIQUE INDEX i ON t (a);").span.start).toEqual({ row: 1, col: 7 });
+  // and the OR-REPLACE-able bodies alike open their span on CREATE.
+  it("opens every CREATE span on CREATE", () => {
+    expect(rawFirst("CREATE TABLE t (id int);").span.start).toEqual({ row: 1, col: 0 });
+    expect(rawFirst("CREATE UNIQUE INDEX i ON t (a);").span.start).toEqual({ row: 1, col: 0 });
     expect(rawFirst("CREATE VIEW v AS SELECT 1;").span.start).toEqual({ row: 1, col: 0 });
     expect(rawFirst("CREATE MATERIALIZED VIEW mv AS SELECT 1;").span.start).toEqual({ row: 1, col: 0 });
   });
@@ -7173,7 +7173,7 @@ describe("PostgreSQL niladic keyword functions, typed datetime literals and OVER
 
   it("spans a typed literal from its type word to its string", () => {
     const expr = (postgres.parse("SELECT timestamp(3) with time zone 'x';")[0] as any).columns[0].expr;
-    expect(expr.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 1, col: 37 } });
+    expect(expr.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 1, col: 38 } });
     expect(expr.type.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 1, col: 34 } });
   });
 
@@ -7324,7 +7324,7 @@ describe("PostgreSQL typed literals, ARRAY type spelling and interval precision"
 
   it("spans a qualified typed literal from its first name to its string", () => {
     const expr = (postgres.parse("SELECT s.t(3) 'x';")[0] as any).columns[0].expr;
-    expect(expr.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 1, col: 16 } });
+    expect(expr.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 1, col: 17 } });
     expect(expr.type.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 1, col: 13 } });
   });
 
@@ -10940,10 +10940,10 @@ describe("PostgreSQL CREATE DATABASE, SCHEMA, EXTENSION and TABLESPACE", () => {
         (e: any) => e.kind,
       ),
     ).toEqual(["createView", "createIndex"]);
-    // Each element spans from its own target keyword, as at the top level.
+    // Each element spans from its own CREATE, as at the top level…
     const [outer] = postgres.parse("CREATE SCHEMA s CREATE TABLE t (id int);") as Record<string, any>[];
-    expect(outer!.elements[0].span).toEqual({ start: { row: 1, col: 23 }, end: { row: 1, col: 39 } });
-    // …and a VIEW or TRIGGER from its CREATE, again as at the top level.
+    expect(outer!.elements[0].span).toEqual({ start: { row: 1, col: 16 }, end: { row: 1, col: 39 } });
+    // …a VIEW or TRIGGER too.
     const [withTrigger] = postgres.parse(
       "CREATE SCHEMA s CREATE OR REPLACE TRIGGER tr AFTER INSERT ON t FOR EACH ROW EXECUTE FUNCTION f();",
     ) as Record<string, any>[];
@@ -11003,7 +11003,7 @@ describe("PostgreSQL CREATE DATABASE, SCHEMA, EXTENSION and TABLESPACE", () => {
     });
   });
 
-  it("spans each target from its own keyword, as CREATE TABLE's does", () => {
+  it("spans each target from its CREATE, as CREATE TABLE's does", () => {
     for (const src of [
       "CREATE TABLE t (id int);",
       "CREATE DATABASE d;",
@@ -11012,7 +11012,7 @@ describe("PostgreSQL CREATE DATABASE, SCHEMA, EXTENSION and TABLESPACE", () => {
       "CREATE TABLESPACE ts LOCATION 'x' WITH (a = 1);",
     ]) {
       const [stmt] = postgres.parse(src) as Record<string, any>[];
-      expect(stmt!.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 1, col: src.length - 1 } });
+      expect(stmt!.span).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: src.length - 1 } });
     }
   });
 
@@ -11081,7 +11081,7 @@ describe("PostgreSQL CREATE DATABASE, SCHEMA, EXTENSION and TABLESPACE", () => {
     );
     expect(bad("CREATE SCHEMA s CREATE OR TABLE t (a int);")).toThrow(/Expected "replace" but found "table" \(1:26\)/);
     // These two are only told apart once parsed, so they croak over the element.
-    expect(bad("CREATE SCHEMA s CREATE TABLE t AS SELECT 1;")).toThrow(/cannot be CREATE TABLE AS \(1:23\)/);
+    expect(bad("CREATE SCHEMA s CREATE TABLE t AS SELECT 1;")).toThrow(/cannot be CREATE TABLE AS \(1:16\)/);
     expect(bad("CREATE SCHEMA s GRANT admin TO bob CREATE TABLE t (a int);")).toThrow(
       /must grant privileges ON an object, not a role \(1:16\)/,
     );
@@ -11090,7 +11090,7 @@ describe("PostgreSQL CREATE DATABASE, SCHEMA, EXTENSION and TABLESPACE", () => {
     );
     expect(bad("CREATE SCHEMA IF NOT EXIST s;")).toThrow(/Expected "exists" but found "exist"/);
     expect(bad("CREATE EXTENSION e VERSION;")).toThrow(/Expected a name but found ";"/);
-    expect(bad("CREATE EXTENSION e SCHEMA 's';")).toThrow(/Expected a name but found "s" \(1:27\)/);
+    expect(bad("CREATE EXTENSION e SCHEMA 's';")).toThrow(/Expected a name but found "s" \(1:26\)/);
     expect(bad("CREATE TABLESPACE ts;")).toThrow(/Expected "location" but found ";"/);
     expect(bad("CREATE TABLESPACE ts LOCATION data;")).toThrow(/Expected a string but found "data"/);
     expect(bad("CREATE TABLESPACE ts LOCATION 'x' WITH seq_page_cost = 1;")).toThrow(/Expected "\(" but found/);
@@ -11544,13 +11544,13 @@ describe("PostgreSQL TEMPORARY, UNLOGGED and scoped CREATE TABLE", () => {
     });
   });
 
-  it("opens the span on the first modifier, and on TABLE without one", () => {
-    expect(rawFirst("CREATE TABLE t (id int);").span.start).toEqual({ row: 1, col: 7 });
+  it("opens the span on CREATE, with or without a modifier", () => {
+    expect(rawFirst("CREATE TABLE t (id int);").span.start).toEqual({ row: 1, col: 0 });
     expect(rawFirst("CREATE TEMP TABLE t (id int);").span).toEqual({
-      start: { row: 1, col: 7 },
+      start: { row: 1, col: 0 },
       end: { row: 1, col: 28 },
     });
-    expect(rawFirst("CREATE GLOBAL TEMP TABLE t AS SELECT 1;").span.start).toEqual({ row: 1, col: 7 });
+    expect(rawFirst("CREATE GLOBAL TEMP TABLE t AS SELECT 1;").span.start).toEqual({ row: 1, col: 0 });
   });
 
   it("keeps temp, temporary, unlogged, global and local unreserved", () => {
@@ -11677,10 +11677,10 @@ describe("PostgreSQL CREATE ROLE, USER and PROCEDURE", () => {
     });
   });
 
-  it("spans ROLE and USER from their keyword and PROCEDURE from CREATE", () => {
+  it("spans ROLE, USER and PROCEDURE from CREATE", () => {
     for (const src of ["CREATE TABLE t (id int);", "CREATE ROLE r LOGIN;", "CREATE USER u IN ROLE a, b;"]) {
       const [stmt] = postgres.parse(src) as Record<string, any>[];
-      expect(stmt!.span).toEqual({ start: { row: 1, col: 7 }, end: { row: 1, col: src.length - 1 } });
+      expect(stmt!.span).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: src.length - 1 } });
     }
     const src = "CREATE OR REPLACE PROCEDURE p() AS 'SELECT 1' LANGUAGE sql;";
     const [stmt] = postgres.parse(src) as Record<string, any>[];
@@ -12047,8 +12047,8 @@ describe("PostgreSQL ALTER ROLE, USER, DATABASE and TABLESPACE", () => {
     expect(bad("ALTER ROLE r RENAME x;")).toThrow(/Expected "to" but found "x"/);
     expect(bad("ALTER ROLE public RENAME TO x;")).toThrow(/Role name "public" is reserved \(1:11\)/);
     expect(bad("ALTER USER r RENAME TO none;")).toThrow(/Role name "none" is reserved \(1:23\)/);
-    expect(bad('ALTER ROLE "public" RENAME TO x;')).toThrow(/Role name "public" is reserved \(1:12\)/);
-    expect(bad('ALTER ROLE r RENAME TO "none";')).toThrow(/Role name "none" is reserved \(1:24\)/);
+    expect(bad('ALTER ROLE "public" RENAME TO x;')).toThrow(/Role name "public" is reserved \(1:11\)/);
+    expect(bad('ALTER ROLE r RENAME TO "none";')).toThrow(/Role name "none" is reserved \(1:23\)/);
     expect(firstStmt('ALTER ROLE "PUBLIC" RENAME TO x;')).toMatchObject({ name: "PUBLIC" });
     // SET takes a parameter value, never an expression.
     expect(bad("ALTER ROLE r SET x = 1 + 2;")).toThrow(/Expected ";" but found "\+"/);
@@ -18740,7 +18740,7 @@ describe("PostgreSQL CREATE / DROP RULE and CREATE / DROP TRANSFORM", () => {
       /Expected "to" but found "from"/,
     );
     expect(bad("CREATE TRANSFORM FOR int LANGUAGE 'sql' (FROM SQL WITH FUNCTION f);")).toThrow(
-      /Expected a name but found "sql" \(1:35\)/,
+      /Expected a name but found "sql" \(1:34\)/,
     );
     roundTrip(
       "CREATE OR REPLACE TRANSFORM FOR double precision LANGUAGE plpython3u (FROM SQL WITH FUNCTION f(internal), TO SQL WITH FUNCTION s.g(internal));",

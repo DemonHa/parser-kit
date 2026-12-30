@@ -7776,8 +7776,10 @@ function parseSchemaElement(ctx: ParseContext<SqlTokenType>): Stmt {
     ctx.next(); // UNLOGGED
     return croakExpected(ctx, `"table"`);
   }
-  const element =
-    createUnmappedTarget(ctx, start, orReplace) ?? parseMappedSchemaElement(ctx, start, tailStart, orReplace);
+  const element = fromCreate(
+    createUnmappedTarget(ctx, start, orReplace) ?? parseMappedSchemaElement(ctx, start, tailStart, orReplace),
+    start,
+  );
   if (element.kind === "createTableAs") {
     return ctx.croak("A schema element CREATE TABLE cannot be CREATE TABLE AS", element.span.start, element.span.end);
   }
@@ -9127,10 +9129,11 @@ function parseTempPrefix(ctx: ParseContext<SqlTokenType>): string[] {
 // The CREATE targets split in two, because only some of them accept `OR
 // REPLACE` and the two halves consume their lead word at different moments.
 //
-// PLAIN_CREATE dispatch PEEKS: each handler parses its own lead keyword, so its
-// node's span still opens on `TABLE` / `INDEX` / …. Every handler is offered the
-// position just after CREATE, but only some read it — the others build their
-// own span from their own keyword. A prefixed TABLE never comes through here:
+// PLAIN_CREATE dispatch PEEKS: each handler parses its own lead keyword, so the
+// span it builds opens on `TABLE` / `INDEX` / … (createStmt and
+// parseSchemaElement widen it to CREATE: fromCreate). Every handler is offered
+// the position just after CREATE, but only some read it — the others build
+// their own span from their own keyword. A prefixed TABLE never comes through here:
 // createWithPrefix enters createTableRest itself, with its modifiers.
 const PLAIN_CREATE: DispatchMap<Stmt, [Position]> = {
   table: { parse: (ctx, start) => createTableRest(ctx, start, []) },
@@ -9235,6 +9238,12 @@ for (const target of SCHEMA_REPLACEABLE_TARGETS) {
   if (!SCHEMA_ELEMENT_TARGETS.includes(target)) throw new Error(`Schema element target "${target}" is not admitted`);
 }
 
+// Every CREATE statement spans from its CREATE. The targets open their own
+// spans where they start reading (the keyword-led ones after CREATE, a prefixed
+// TABLE at its TEMP / UNLOGGED), so the finished node's span is widened back to
+// CREATE here, a new object so that no node sharing the old one moves with it.
+const fromCreate = (stmt: Stmt, start: Position): Stmt => ({ ...stmt, span: { start, end: stmt.span.end } });
+
 // After CREATE: an optional `OR REPLACE`, then one of the objects that permit it
 // (VIEW / MATERIALIZED VIEW / FUNCTION / PROCEDURE / AGGREGATE / TRIGGER /
 // [TRUSTED] [PROCEDURAL] LANGUAGE / RULE / TRANSFORM) — or, with no such prefix, one of the
@@ -9248,9 +9257,11 @@ for (const target of SCHEMA_REPLACEABLE_TARGETS) {
 // SEQUENCE is not parsed.
 const createStmt = custom<Stmt, SqlTokenType>((ctx) => {
   const start = ctx.position();
+  return fromCreate(createTarget(ctx, start), start);
+}, leadWord("create"));
+
+function createTarget(ctx: ParseContext<SqlTokenType>, start: Position): Stmt {
   ctx.parse(kw("create"));
-  // Two starts, and the difference is visible in every span: the replaceable
-  // bodies open theirs before CREATE, the keyword-led targets after it.
   const tailStart = ctx.position();
   const orReplace = ctx.is("ident", "or");
   if (orReplace) ctx.parse(kwseq("or", "replace"));
@@ -9266,9 +9277,9 @@ const createStmt = custom<Stmt, SqlTokenType>((ctx) => {
     return croakExpected(ctx, REPLACEABLE_CREATE_EXPECTED);
   }
   // Nothing was consumed since `tailStart` — OR REPLACE and a prefix never
-  // reach here — so every plain target spans exactly as it did before.
+  // reach here.
   return dispatch(PLAIN_CREATE, PLAIN_CREATE_EXPECTED, ctx, tailStart);
-}, leadWord("create"));
+}
 
 // The CREATE targets led by a word neither dispatch map holds — a TEMP /
 // UNLOGGED prefix (see createWithPrefix), RECURSIVE VIEW and CONSTRAINT TRIGGER
@@ -15336,14 +15347,12 @@ function explainable(ctx: ParseContext<SqlTokenType>): Explain["statement"] {
   if (ctx.is("ident", "declare")) return ctx.parse(declareCursorStmt) as DeclareCursor;
   if (ctx.is("ident", "create")) {
     // Only parsed is a CREATE TABLE told apart from CREATE TABLE AS, so the
-    // croak spans the whole statement, as CREATE SCHEMA's element check does —
-    // from CREATE, which a CREATE TABLE node's own span leaves out.
-    const start = ctx.position();
+    // croak spans the whole statement, as CREATE SCHEMA's element check does.
     const stmt = ctx.parse(createStmt);
     if (stmt.kind === "createTableAs" || (stmt.kind === "createView" && stmt.materialized)) return stmt;
     return ctx.croak(
       "EXPLAIN takes CREATE TABLE AS or CREATE MATERIALIZED VIEW but no other CREATE",
-      start,
+      stmt.span.start,
       stmt.span.end,
     );
   }

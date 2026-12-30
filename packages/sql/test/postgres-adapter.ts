@@ -6,9 +6,20 @@ import type { DialectUnderTest } from "./harness/dialect";
 // PostgreSQL as the runners in `harness/` see it. Imports nothing from the
 // other test modules, so any of them may import it.
 
-// Token types whose span starts where the token does. A quoted token's span
-// covers its body only, so no comment is put right before one.
-export const PLAIN: ReadonlySet<SqlTokenType> = new Set(["ident", "number", "op", "punc", "param"]);
+// Token types whose span starts where the token does: every type the parse
+// lexer reads but comments and the script-only ones.
+export const PLAIN: ReadonlySet<SqlTokenType> = new Set([
+  "ident",
+  "qident",
+  "string",
+  "bitstring",
+  "hexstring",
+  "nstring",
+  "number",
+  "op",
+  "punc",
+  "param",
+]);
 
 export const pg: DialectUnderTest<Stmt, ScriptItem, StringifyOptions, FormatOptions, SqlTokenType> = {
   ...postgres,

@@ -50,6 +50,10 @@ export type SqlTokenType =
 // with a letter, so each reader restores the stream and returns null when no
 // quote follows the prefix — that fall-through is what keeps `e`, `b`, `x`,
 // `u`, `end` and `explain` usable as plain names.
+//
+// Every quoted token's span is the text it was read from, prefix, quotes,
+// continuations and UESCAPE tail included, so slicing the source by a node's
+// span gives that node's text back (`postgres-spans.test.ts`).
 
 // PG's `space` class, `\f` and `\v` included. Shared with `sqlLexer`'s own
 // `whitespace` below rather than copied: a second literal would let the two
@@ -71,8 +75,7 @@ const isNewline = (char: string) => char === "\n" || char === "\r";
 // The parse lexers read through `withoutComments`, and three readers report the
 // comments they skip inside other tokens (`reportComments`): a string
 // continuation (`'a' -- x ⏎ 'b'`), a UESCAPE tail and the line after a
-// `COPY … FROM STDIN;`. `postgres.format` collects them with `collectComments`;
-// a statement's span ends at its last token's body, short of a closing quote.
+// `COPY … FROM STDIN;`. `postgres.format` collects them with `collectComments`.
 export { collectComments } from "../shared/lexer/comments";
 
 // PG's {quotecontinue}, tried with the cursor just past a closing `'`: two
@@ -169,10 +172,10 @@ const bitStringReader = (opts: {
         stream.reload(); // a `b` / `x` with no quote after it is an identifier
         return null;
       }
-      const { value, start, end } = readQuotedBody(stream, opts.form, tokenStart);
+      const { value } = readQuotedBody(stream, opts.form, tokenStart);
       const bad = [...value].find((char) => !opts.isDigit(char));
       if (bad !== undefined) stream.croak(`${opts.invalid} "${bad}"`, tokenStart, stream.position());
-      return { value, start, end };
+      return value;
     },
   });
 
@@ -182,7 +185,6 @@ const bitStringReader = (opts: {
 // escape sequence never spans the quotes between two of them.
 const readEscapeBody = (stream: InputStream, tokenStart: Position) => {
   stream.next(); // opening quote
-  const start = stream.position();
   const segments: string[] = [];
   let raw = "";
   for (;;) {
@@ -197,7 +199,6 @@ const readEscapeBody = (stream: InputStream, tokenStart: Position) => {
       raw += stream.next();
       continue;
     }
-    const end = stream.position();
     stream.next();
     if (stream.peek() === "'") {
       // Doubled, it is a quote character, kept raw as a lone `'`. The decoder
@@ -210,7 +211,7 @@ const readEscapeBody = (stream: InputStream, tokenStart: Position) => {
     segments.push(raw);
     raw = "";
     if (readQuoteContinuation(stream)) continue;
-    return { segments, start, end };
+    return segments;
   }
 };
 
@@ -451,23 +452,14 @@ const unicodeStringReader: Reader<SqlTokenType> = readers.custom("string", {
       stream.reload();
       return null;
     }
-    const {
-      value: raw,
-      start,
-      end,
-    } = quote === "'" ? readQuotedBody(stream, STRING, tokenStart) : readIdentifierBody(stream, tokenStart);
+    const { value: raw } =
+      quote === "'" ? readQuotedBody(stream, STRING, tokenStart) : readIdentifierBody(stream, tokenStart);
     const escapeChar = readUescapeTail(stream);
+    // The span is the default one, from the `U` through whatever the literal
+    // consumed: the UESCAPE tail too, when there is one.
     return {
       type: quote === "'" ? "string" : "qident",
       value: decodeUnicodeEscapes(stream, raw, escapeChar ?? "\\", tokenStart),
-      start,
-      // Body start through the end of whatever the literal consumed. With no
-      // tail that is the usual body span; with one it deliberately runs past
-      // the body's closing quote, so it is no longer a quotable slice of the
-      // source — the trade is that an enclosing node's `spanFrom` reaches the
-      // end of the text the literal took, instead of stopping 12 characters
-      // short of it. Nothing here slices source by span; errors point with it.
-      end: escapeChar === null ? end : stream.position(),
     };
   },
 });
@@ -476,7 +468,7 @@ const unicodeStringReader: Reader<SqlTokenType> = readers.custom("string", {
 const stringReader: Reader<SqlTokenType> = readers.custom("string", {
   startsWith: "'",
   display: "a string",
-  read: (stream) => readQuotedBody(stream, STRING, stream.position()),
+  read: (stream) => readQuotedBody(stream, STRING, stream.position()).value,
 });
 
 // `E'…'` — the escape string. Decoded once the whole literal is read, so an
@@ -491,8 +483,7 @@ const escapeStringReader: Reader<SqlTokenType> = readers.custom("string", {
       stream.reload(); // `end`, `explain`, a bare `e`: an identifier
       return null;
     }
-    const { segments, start, end } = readEscapeBody(stream, tokenStart);
-    return { value: decodeEscapes(stream, segments, tokenStart), start, end };
+    return decodeEscapes(stream, readEscapeBody(stream, tokenStart), tokenStart);
   },
 });
 
@@ -500,7 +491,7 @@ const escapeStringReader: Reader<SqlTokenType> = readers.custom("string", {
 const quotedIdentifierReader: Reader<SqlTokenType> = readers.custom("qident", {
   startsWith: '"',
   display: "a quoted identifier",
-  read: (stream) => readIdentifierBody(stream, stream.position()),
+  read: (stream) => readIdentifierBody(stream, stream.position()).value,
 });
 
 // `/* … */`, nested. Unlike core's `blockComment` it croaks when the input
@@ -673,7 +664,6 @@ const dollarStringReader: Reader<SqlTokenType> = readers.custom("string", {
     let value = "";
     while (!stream.eof()) {
       if (stream.peek() === "$") {
-        const end = stream.position();
         // The opener is committed, so the snapshot slot is free again.
         stream.snapshot();
         // By UTF-16 code unit, as the stream reads: a `for…of` would compare a
@@ -686,7 +676,7 @@ const dollarStringReader: Reader<SqlTokenType> = readers.custom("string", {
           }
           stream.next();
         }
-        if (matched) return { value, start, end };
+        if (matched) return value;
         stream.reload();
       }
       value += stream.next();
@@ -733,10 +723,9 @@ const paramReader: Reader<SqlTokenType> = readers.custom("param", {
 // NCHAR keyword followed by an ordinary `'…'`, which the grammar takes as a
 // `bpchar`-typed literal; here it is one token of its own type, so the grammar
 // can build that node and a bare `n` (`name`, `nulls`) stays an identifier. The
-// body is a standard string, continuation included. Its span starts at the
-// `N` — unlike the other strings' — because the node it becomes covers the
-// prefix as its type. No `display`: it is accepted only where an expression
-// is, and that position already reads "a string".
+// body is a standard string, continuation included. No `display`: it is
+// accepted only where an expression is, and that position already reads "a
+// string".
 const nationalStringReader: Reader<SqlTokenType> = readers.custom("nstring", {
   startsWith: "Nn",
   read: (stream) => {
@@ -747,8 +736,7 @@ const nationalStringReader: Reader<SqlTokenType> = readers.custom("nstring", {
       stream.reload();
       return null;
     }
-    const { value, end } = readQuotedBody(stream, STRING, tokenStart);
-    return { value, start: tokenStart, end };
+    return readQuotedBody(stream, STRING, tokenStart).value;
   },
 });
 
