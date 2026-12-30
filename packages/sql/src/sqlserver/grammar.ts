@@ -272,9 +272,12 @@ export type SelectStmt = Select;
  * A statement: a query (SELECT, a set operation or a parenthesised query, T3a
  * and T5a), CREATE TABLE, ALTER TABLE and CREATE INDEX (T4, tables.ts), and
  * CREATE / ALTER VIEW (T5a, select.ts), DROP (T6, objects.ts), SET and USE
- * (T6, procedural.ts), (T6b) procedures, functions and triggers with
- * opaque bodies and ENABLE / DISABLE TRIGGER (modules.ts), and IF,
- * BEGIN…END, DECLARE, EXEC and PRINT (procedural.ts), T8's schemas,
+ * (T6, procedural.ts), procedures, functions and triggers (T6b headers, T9
+ * bodies as statements) and ENABLE / DISABLE TRIGGER (modules.ts), IF,
+ * BEGIN…END, DECLARE, EXEC and PRINT (T6b) and WHILE, BREAK, CONTINUE,
+ * GOTO, labels, RETURN, WAITFOR, TRY…CATCH, THROW, RAISERROR, the
+ * transaction statements, cursors, EXECUTE AS, REVERT and SET on a member
+ * (T9, procedural.ts), T8's schemas,
  * types, sequences, synonyms, databases, users, roles, logins and GRANT /
  * DENY / REVOKE (objects.ts), and INSERT, UPDATE, DELETE, MERGE and TRUNCATE
  * TABLE (T7, dml.ts).

@@ -1221,6 +1221,15 @@ describe.skipIf(!enabled)("the SQL Server oracle", () => {
               const before = await traceOf(row.stmt, mode);
               const after = await traceOf(printed, mode);
               compared++;
+              // No run may leave a transaction open (the allowlist admits none; this is the check of that).
+              for (const [form, events] of [
+                ["the row", before],
+                ["its printed form", after],
+              ] as const) {
+                if (events.some((e) => e.startsWith("open transactions"))) {
+                  failures.push(`${label}: ${form} leaves a transaction open`);
+                }
+              }
               if (JSON.stringify(before) !== JSON.stringify(after)) {
                 failures.push(
                   `${label}: ${row.stmt}\n  → ${JSON.stringify(before)}\n  printed ${printed}\n  → ${JSON.stringify(after)}`,

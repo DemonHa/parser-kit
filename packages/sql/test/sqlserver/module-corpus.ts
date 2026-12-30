@@ -4,9 +4,9 @@
 // batch), and ENABLE / DISABLE TRIGGER, whose rows live in procedural-rows.ts
 // but whose sources live here alone (`holdsEnableTrigger`). The family list is
 // the printer cases, then every accepted row the parser reads under both
-// QUOTED_IDENTIFIER settings whose bodies hold no `"`; the rest, read under ON
-// alone, go to the `_ON_ONLY` list (an opaque body holding `"` means what the
-// source's setting says, which a printed statement alone doesn't carry).
+// QUOTED_IDENTIFIER settings; the rest, read under ON alone (a `"x"` that is a
+// name under ON and a string under OFF, so OFF refuses the text or reads
+// another tree), go to the `_ON_ONLY` list.
 
 import { createSqlserverGrammar } from "../../src/sqlserver/grammar";
 import { MODULE_ROWS } from "./module-rows";

@@ -1,5 +1,6 @@
-// The SQL Server modules' printer (T6b: procedures, functions and triggers
-// with opaque bodies, and ENABLE / DISABLE TRIGGER) through the shared runners
+// The SQL Server modules' printer (procedures, functions and triggers: T6b's
+// headers, T9's bodies as statements, BEGIN…END or RETURN query; and ENABLE /
+// DISABLE TRIGGER) through the shared runners
 // (harness/): P1 (parses back to the same tree) and P2 (idempotent) at every
 // width under each QUOTED_IDENTIFIER setting, P3 (the width-80 family golden,
 // which pins every node kind) and P4 (every variant and field read), plus the

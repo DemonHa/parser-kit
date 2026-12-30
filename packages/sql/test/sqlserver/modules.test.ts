@@ -1,5 +1,6 @@
-// SQL Server modules (T6b): procedure, function and trigger headers with opaque
-// bodies, and ENABLE / DISABLE TRIGGER: trees, spans and messages. What both
+// SQL Server modules: procedure, function and trigger headers (T6b) and bodies
+// (T9: statement trees, body mode, drain against recovery), and ENABLE /
+// DISABLE TRIGGER: trees, spans and messages. What both
 // servers answer is module-rows.ts's and procedural-rows.ts's (acceptance.test.ts
 // holds the parser to them); the printer is modules-print.test.ts's; 111, the
 // QUOTED_IDENTIFIER switch and recovery across batches are script.test.ts's.

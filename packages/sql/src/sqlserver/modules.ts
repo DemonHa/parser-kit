@@ -215,7 +215,12 @@ export interface ModuleDeps {
 }
 
 export interface ModuleRules {
-  /** A module, the cursor on CREATE or ALTER (`moduleAhead` says which kind). Any error drains the batch first. */
+  /**
+   * A module, the cursor on CREATE or ALTER (`moduleAhead` says which kind). An
+   * error that reaches it drains the batch first (a header's, a function
+   * body's; a procedure's or trigger's body recovers inside itself under
+   * `diagnose`), unless the servers read on (166).
+   */
   module(ctx: Ctx): ModuleStmt;
   /** ENABLE or DISABLE TRIGGER, the cursor on ENABLE or DISABLE. */
   enableTrigger(ctx: Ctx): EnableTrigger;
