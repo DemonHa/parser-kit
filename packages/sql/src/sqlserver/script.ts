@@ -13,8 +13,14 @@
 // commands (`exit`, `quit`, `reset`, `ed`, `:setvar` and the rest, `!!`),
 // which this package doesn't support. sqlcmd stops a script at a near-miss GO
 // line; at its own commands it does what each says (`exit` ends the script,
-// `reset` drops the batch and goes on). The splitter refuses both, and stops
-// there: a departure for the commands (sqlcmd extensions are out of v1).
+// `reset` drops the batch and goes on). `parseScript` refuses both, and
+// stops there: a departure for the commands (sqlcmd extensions are out of v1).
+// `diagnoseScript` (`recover`) reports a command line with the same error and
+// reads on at the next line, as sqlcmd goes on after running it: the line is
+// no part of the batch (blanked for the lexer), `reset` also drops the batch's
+// text before it, and `exit`, `quit`, `:exit` and `:quit` end the script there,
+// as they end sqlcmd's (with the pending batch dropped, as a bare `exit` or
+// `quit` drops it; sqlcmd's `exit(…)` runs it first).
 //
 // The stream lexes each batch on its own (an unclosed string or comment never
 // runs past its GO line) with the lexer of the batch's QUOTED_IDENTIFIER
@@ -90,6 +96,8 @@ export class LineTable {
 export interface Slice {
   start: number;
   end: number;
+  /** The command lines inside the batch that `diagnoseScript` reads past, blanked for the lexer. */
+  skip?: [number, number][];
   go: { count?: number; start: number; end: number; comment?: [number, number] } | null;
 }
 
@@ -106,6 +114,13 @@ const GO_COMMAND = /^[ \t]*go(?=[ \t('\-/]|$)/i;
 export const COMMAND_LINE =
   /^[ \t]*(?:(?:exit|quit|reset|ed)(?=[ \t(]|--|$)|:(?:setvar|r|on|error|out|perftrace|connect|list|listvar|reset|ed|exit|quit|serverlist|xml|help|!!)(?![\p{L}\p{N}_])|!!)/iu;
 
+// The command lines that end sqlcmd's script (`exit`, `quit`, `:exit`, `:quit`),
+// and the one that drops the pending batch (`reset`, `:reset`), once COMMAND_LINE matched.
+const ENDS_SCRIPT = /^[ \t]*:?(?:exit|quit)(?![\p{L}\p{N}_])/iu;
+const DROPS_BATCH = /^[ \t]*:?reset(?![\p{L}\p{N}_])/iu;
+
+const COMMAND_MESSAGE = "sqlcmd reads this line as one of its commands, which aren't supported";
+
 /** The largest GO count read as a number. */
 const MAX_COUNT = Number.MAX_SAFE_INTEGER;
 
@@ -113,19 +128,25 @@ const MAX_COUNT = Number.MAX_SAFE_INTEGER;
  * sqlcmd's batches, one at a time: `next()` scans to the next GO line (or the
  * end) only when called, so an error in an earlier batch comes before a
  * refused line after it. Null after the last batch. A script that ends with a
- * GO line yields no batch after it.
+ * GO line yields no batch after it. With `recover`, a command line that
+ * doesn't end the script is no refusal: its error goes to `commands` and the
+ * scan reads on at the next line.
  */
-export const splitter = (text: string, lines: LineTable) => {
+export const splitter = (text: string, lines: LineTable, recover = false) => {
   let pos = 0;
   let done = false;
+  const commands: ParseError[] = [];
   const refuse = (start: number, end: number, message: string): never => {
     done = true;
     throw new ParseError(message, lines.position(start), lines.position(end));
   };
   return {
+    /** The command lines read past (`recover`), in order. */
+    commands,
     next(): Slice | null {
       if (done) return null;
-      const start = pos;
+      let start = pos;
+      let skip: [number, number][] = [];
       // 0 plain text, then inside '…', "…", […], /* … */.
       let state: 0 | "'" | '"' | "]" | "*" = 0;
       let at = pos;
@@ -149,6 +170,7 @@ export const splitter = (text: string, lines: LineTable) => {
             return {
               start,
               end: at,
+              ...(skip.length > 0 && { skip }),
               go: {
                 ...(count !== undefined && { count }),
                 start: goStart,
@@ -159,7 +181,14 @@ export const splitter = (text: string, lines: LineTable) => {
           }
           if (GO_COMMAND.test(line)) refuse(at, at + line.length, "sqlcmd refuses this GO line");
           if (COMMAND_LINE.test(line)) {
-            refuse(at, at + line.length, "sqlcmd reads this line as one of its commands, which aren't supported");
+            if (!recover || ENDS_SCRIPT.test(line)) refuse(at, at + line.length, COMMAND_MESSAGE);
+            commands.push(new ParseError(COMMAND_MESSAGE, lines.position(at), lines.position(at + line.length)));
+            if (DROPS_BATCH.test(line)) {
+              start = Math.min(lineEnd + 1, text.length);
+              skip = [];
+            } else skip.push([at, at + line.length]);
+            at = lineEnd + 1;
+            continue;
           }
         }
         // Scan the line, the state carrying across lines inside quotes and block comments.
@@ -188,7 +217,7 @@ export const splitter = (text: string, lines: LineTable) => {
         at = lineEnd + 1;
       }
       done = true;
-      return { start, end: text.length, go: null };
+      return { start, end: text.length, go: null, ...(skip.length > 0 && { skip }) };
     },
   };
 };
@@ -233,8 +262,9 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
     private quotedIdentifier: boolean,
     oneBatch: boolean,
     input?: InputStream,
+    recover = false,
   ) {
-    this.split = oneBatch ? null : splitter(text, this.lines);
+    this.split = oneBatch ? null : splitter(text, this.lines, recover);
     this.slice = oneBatch ? { start: 0, end: text.length, go: null } : null;
     if (!oneBatch) this.advanceSlice();
     else this.open(0, input);
@@ -281,10 +311,25 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
     const slice = this.slice!;
     const at = from === 0 ? { row: 1, col: 0 } : this.lines.position(from);
     const base = createSqlserverLexer({ quotedIdentifier: this.quotedIdentifier }).lexer.tokenize(
-      input ?? createInputStream(this.text.slice(from, slice.end)),
+      input ?? createInputStream(this.batchText(from, slice)),
     );
     this.tokens = parseTokens(base, at.row - 1, at.col, this.batch);
     this.last = null;
+  }
+
+  /** The slice's text from `from`, its command lines (`skip`) written as spaces so positions stay. */
+  private batchText(from: number, slice: Slice): string {
+    if (slice.skip === undefined) return this.text.slice(from, slice.end);
+    const parts: string[] = [];
+    let at = from;
+    for (const [start, end] of slice.skip) {
+      if (end <= at) continue;
+      const blank = Math.max(start, at);
+      parts.push(this.text.slice(at, blank), " ".repeat(end - blank));
+      at = end;
+    }
+    parts.push(this.text.slice(at, slice.end));
+    return parts.join("");
   }
 
   private mark(token: Tok | null): Tok | null {
@@ -317,6 +362,11 @@ export class ScriptStream implements TokenStream<SqlserverTokenType> {
     for (const batch of this.batches) batch.stream = null;
     this.tokens = null;
     this.last = null;
+  }
+
+  /** The command lines `diagnoseScript` read past, in order. */
+  get commands(): readonly ParseError[] {
+    return this.split?.commands ?? [];
   }
 
   /** sqlcmd's refusal of a line, once: the root reports it where the batches before it end. */
@@ -421,6 +471,8 @@ export const withScript = <T>(parse: () => T): T => {
 // The text of the parse about to start (`withText`), so the next `tokenize`
 // takes it whole instead of reading its input stream a character at a time.
 let given: string | null = null;
+// Whether the parse about to start is `diagnoseScript`'s (`withDiagnosis`).
+let givenRecover = false;
 // The stream the `tokenize` inside `withText` made, which `withText` closes.
 let opened: ScriptStream | null = null;
 
@@ -430,29 +482,64 @@ let opened: ScriptStream | null = null;
  * a fresh input stream over `text`), and closes the stream that `tokenize`
  * made when the parse ends, thrown or not.
  */
-export const withText = <T>(text: string, parse: () => T): T => {
-  const outer = [given, opened] as const;
+export const withText = <T>(text: string, parse: () => T, recover = false): T => {
+  const outer = [given, opened, givenRecover] as const;
   given = text;
+  givenRecover = recover;
   opened = null;
   try {
     return parse();
   } finally {
     // `tokenize` sets it during `parse`, which TypeScript does not see.
     (opened as ScriptStream | null)?.close();
-    [given, opened] = outer;
+    [given, opened, givenRecover] = outer;
   }
 };
+
+/** Whether `a` starts after `b`. */
+const after = (a: Position, b: Position): boolean => a.row > b.row || (a.row === b.row && a.col > b.col);
+
+/**
+ * `withText` for a script's diagnosis: the splitter reads on past the command
+ * lines that don't end the script, and their errors join the diagnosis in
+ * position order (each before the first error that starts after it).
+ */
+export const withDiagnosis = <T>(
+  text: string,
+  diagnose: () => { ast: T; errors: ParseError[] },
+): { ast: T; errors: ParseError[] } =>
+  withText(
+    text,
+    () => {
+      const result = diagnose();
+      const commands = (opened as ScriptStream | null)?.commands ?? [];
+      if (commands.length === 0) return result;
+      const errors: ParseError[] = [];
+      let at = 0;
+      for (const command of commands) {
+        while (at < result.errors.length && !after(result.errors[at]!.start, command.start)) {
+          errors.push(result.errors[at++]!);
+        }
+        errors.push(command);
+      }
+      errors.push(...result.errors.slice(at));
+      return { ...result, errors };
+    },
+    true,
+  );
 
 /** A lexer over a whole script (`oneBatch`: the whole text as one batch), starting under `quotedIdentifier`. */
 export const scriptLexer = (quotedIdentifier: boolean, oneBatch: boolean): Lexer<SqlserverTokenType> => ({
   labels: createSqlserverLexer({ quotedIdentifier }).lexer.labels,
   tokenize: (input) => {
     const text = given;
+    const recover = givenRecover;
     given = null;
+    givenRecover = false;
     const stream =
       text === null
         ? new ScriptStream(readAll(input), quotedIdentifier, oneBatch)
-        : (opened = new ScriptStream(text, quotedIdentifier, oneBatch, oneBatch ? input : undefined));
+        : (opened = new ScriptStream(text, quotedIdentifier, oneBatch, oneBatch ? input : undefined, recover));
     if (!oneBatch) active = stream;
     return stream;
   },

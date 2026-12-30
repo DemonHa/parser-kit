@@ -1486,34 +1486,44 @@ internals and grammar-authoring gotchas.
     splitter refuses both and ends the script there: sqlcmd does so at a
     near-miss GO line, but runs its own commands (`exit` ends the script,
     `reset` drops the batch and goes on), which this package doesn't support
-    (sqlcmd extensions are out of v1). `ScriptStream` is the token stream
-    every statement root reads (`grammar.ts`'s `statement` and `statements`
-    roots as one batch, `script` batch by batch): each batch lexed alone with
-    its QUOTED_IDENTIFIER setting's tool lexer, a later batch's positions
-    shifted into the script's coordinates (`LineTable`). The one-batch roots
-    lex core's own input stream directly, with the text handed over whole by
-    `withText`, unshifted, the row table built only when a position is first
-    needed. Each batch then goes through `parseTokens` (lexer.ts: comments
-    dropped and reported, names folded), with end of input at its end, so
-    every scan and recovery stops there, until the script root moves it on
-    (`activeStream`, a slot `withScript` scopes to one parse), reading the GO
-    line (its `--` comment reported to `collectComments`). A SET that turns
-    QUOTED_IDENTIFIER (or ANSI_DEFAULTS, which sets it) ON or OFF calls
-    `switchQuotedIdentifier` with its last token, before anything peeks past
-    it: the stream lexes the rest of the batch, and the later batches, with
-    the other setting, whatever control flow surrounds the SET (inside a
-    module body the servers don't switch; T6b's bodies mustn't call it). Text
-    already read past the SET (only after an error in the batch: an unclosed
-    `(` makes a scan read on) can't be read again, so then the SET is an error
-    and the switch starts at the next batch. Each token's `origin` is its batch
-    object (`batchOf`), whose `stream` `withText` nulls when the parse
-    (`parse`, `diagnose`, or the one-batch roots' `parseValue`) ends, so
-    nothing reaches a finished parse's stream;
-    select.ts's `afterMatch` resets its match table when the batch changes. A
-    batch is `{ kind: "batch", statements, go: { count?, span } | null, span
-    }`; text after the last GO line with no statement in it is no batch. Never
-    parse a QUOTED_IDENTIFIER SET inside `tryParse` or after peeking past it:
-    the switch can't be rolled back.
+    (sqlcmd extensions are out of v1). `diagnoseScript` (`withDiagnosis`, the
+    splitter's `recover`) reports a command line with the same error and reads
+    on at the next line, as sqlcmd does after running it: the line is blanked
+    for the lexer (`Slice.skip`, so a statement around it reads as sqlcmd
+    sends it), `reset` / `:reset` also drops the batch's text before it, and
+    `exit`, `quit`, `:exit` and `:quit` still end the script, as they end
+    sqlcmd's (the text after them is never run), dropping the pending batch as
+    a bare `exit` or `quit` does (sqlcmd's `exit(…)` runs it first, unprobed;
+    a follow-up). Their errors join the diagnosis in position order.
+    `test/fixtures/sqlserver/sqlcmd/` holds sqlpackage's whole output, header
+    included, read by `script.test.ts` alone. `ScriptStream` is the token
+    stream every statement root reads (`grammar.ts`'s `statement` and
+    `statements` roots as one batch, `script` batch by batch): each batch
+    lexed alone with its QUOTED_IDENTIFIER setting's tool lexer, a later
+    batch's positions shifted into the script's coordinates (`LineTable`). The
+    one-batch roots lex core's own input stream directly, with the text handed
+    over whole by `withText`, unshifted, the row table built only when a
+    position is first needed. Each batch then goes through `parseTokens`
+    (lexer.ts: comments dropped and reported, names folded), with end of input
+    at its end, so every scan and recovery stops there, until the script root
+    moves it on (`activeStream`, a slot `withScript` scopes to one parse),
+    reading the GO line (its `--` comment reported to `collectComments`). A
+    SET that turns QUOTED_IDENTIFIER (or ANSI_DEFAULTS, which sets it) ON or
+    OFF calls `switchQuotedIdentifier` with its last token, before anything
+    peeks past it: the stream lexes the rest of the batch, and the later
+    batches, with the other setting, whatever control flow surrounds the SET
+    (inside a module body the servers don't switch; T6b's bodies mustn't call
+    it). Text already read past the SET (only after an error in the batch: an
+    unclosed `(` makes a scan read on) can't be read again, so then the SET is
+    an error and the switch starts at the next batch. Each token's `origin` is
+    its batch object (`batchOf`), whose `stream` `withText` nulls when the
+    parse (`parse`, `diagnose`, or the one-batch roots' `parseValue`) ends, so
+    nothing reaches a finished parse's stream; select.ts's `afterMatch` resets
+    its match table when the batch changes. A batch is `{ kind: "batch",
+    statements, go: { count?, span } | null, span }`; text after the last GO
+    line with no statement in it is no batch. Never parse a QUOTED_IDENTIFIER
+    SET inside `tryParse` or after peeking past it: the switch can't be rolled
+    back.
   - `objects.ts`: DROP TABLE | VIEW | PROC[EDURE] | FUNCTION | TRIGGER [IF
     EXISTS] name, … (a trigger list ON DATABASE | ALL SERVER) and DROP INDEX
     [IF EXISTS] `ix ON table [WITH (…)]` / legacy `table.ix` (T6a). What both

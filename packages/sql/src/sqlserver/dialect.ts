@@ -37,7 +37,10 @@ export interface SqlServerParser {
    * are refused. Throws the first `ParseError`.
    */
   readonly parseScript: (text: string) => ScriptItem[];
-  /** `parseScript`, recovering in each batch as `diagnose` does, and at each `GO` line. */
+  /**
+   * `parseScript`, recovering in each batch as `diagnose` does, and at each `GO` line. A sqlcmd command line is
+   * reported and skipped (`reset` also drops the pending batch); `exit` and `quit` end the script, as in sqlcmd.
+   */
   readonly diagnoseScript: (text: string) => Diagnosis<ScriptItem[]>;
   /** Tokenizes one batch, comments included (`comment` tokens), names as written, for highlighters and formatters. */
   readonly lexer: Lexer<SqlserverTokenType>;
