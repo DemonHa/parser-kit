@@ -7669,8 +7669,8 @@ const createDomainRest = custom<Stmt, SqlTokenType>((ctx) => {
   };
 }, leadWord("domain"));
 
-// The handlers below parse their own lead word and span from it, as the three
-// above do. None takes `IF NOT EXISTS` by attempt(): DATABASE and TABLESPACE
+// The handlers below parse their own lead word and open their span on it, as
+// the three above do (createStmt widens it to CREATE: fromCreate). None takes `IF NOT EXISTS` by attempt(): DATABASE and TABLESPACE
 // have none in PG, and SCHEMA / EXTENSION peek for `not` after `if`, which is
 // reserved, so no name can be read there in its place — a schema or extension
 // called `if` costs no backtrack.
@@ -9175,8 +9175,8 @@ const PLAIN_CREATE: DispatchMap<Stmt, [Position]> = {
 };
 
 // REPLACEABLE_CREATE dispatch CONSUMES the lead word: these bodies are entered
-// past it, and they span from before CREATE rather than after it. Key order is
-// the order the OR-REPLACE croak lists them in.
+// past it, and open their span on CREATE (the `start` they are handed). Key
+// order is the order the OR-REPLACE croak lists them in.
 const REPLACEABLE_CREATE: DispatchMap<Stmt, [Position, boolean]> = {
   view: { parse: (ctx, start, orReplace) => parseViewBody(ctx, start, false, orReplace) },
   materialized: {
@@ -9201,8 +9201,8 @@ const REPLACEABLE_CREATE: DispatchMap<Stmt, [Position, boolean]> = {
 const PLAIN_CREATE_EXPECTED = joinExpected(PLAIN_CREATE);
 // The words that can lead an accepted target after OR REPLACE through
 // createUnmappedTarget are listed too. `materialized` is in REPLACEABLE_CREATE
-// only so that a plain CREATE MATERIALIZED VIEW spans from CREATE: PG has no
-// OR REPLACE for one, so it isn't listed, and createStmt refuses it.
+// because its body is the view's, entered past its lead word as the view's is;
+// PG has no OR REPLACE for one, so it isn't listed, and createStmt refuses it.
 const REPLACEABLE_CREATE_EXPECTED = quoteList([
   ...Object.keys(REPLACEABLE_CREATE).filter((word) => word !== "materialized"),
   "recursive",
@@ -9299,10 +9299,11 @@ function createUnmappedTarget(ctx: ParseContext<SqlTokenType>, start: Position, 
 }
 
 // The target after a TEMP / UNLOGGED prefix (see parseTempPrefix), as PG's
-// OptTemp and OptNoLog place them: TABLE takes any prefix but no OR REPLACE,
-// spanning from its first modifier (`prefixStart`); [RECURSIVE] VIEW takes a
-// temp one, an unlogged view being PG's "no storage" error; MATERIALIZED VIEW
-// takes UNLOGGED alone. The view bodies span from CREATE, as without a prefix.
+// OptTemp and OptNoLog place them: TABLE takes any prefix but no OR REPLACE;
+// [RECURSIVE] VIEW takes a temp one, an unlogged view being PG's "no storage"
+// error; MATERIALIZED VIEW takes UNLOGGED alone. TABLE opens its span on its
+// first modifier (`prefixStart`) and the views on CREATE; either way the
+// finished node spans from CREATE (fromCreate).
 function createWithPrefix(
   ctx: ParseContext<SqlTokenType>,
   start: Position,
