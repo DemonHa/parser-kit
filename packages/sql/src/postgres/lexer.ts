@@ -53,7 +53,7 @@ export type SqlTokenType =
 //
 // Every quoted token's span is the text it was read from, prefix, quotes,
 // continuations and UESCAPE tail included, so slicing the source by a node's
-// span gives that node's text back (`postgres-spans.test.ts`).
+// span gives that node's text back (`test/spans.test.ts`).
 
 // PG's `space` class, `\f` and `\v` included. Shared with `sqlLexer`'s own
 // `whitespace` below rather than copied: a second literal would let the two
@@ -648,6 +648,7 @@ const numberReader: Reader<SqlTokenType> = readers.custom("number", {
 const dollarStringReader: Reader<SqlTokenType> = readers.custom("string", {
   startsWith: "$",
   read: (stream) => {
+    const tokenStart = stream.position();
     stream.snapshot();
     stream.next(); // opening `$`
     let tag = "";
@@ -660,7 +661,6 @@ const dollarStringReader: Reader<SqlTokenType> = readers.custom("string", {
     }
     stream.next(); // the opener's closing `$`
     const closer = `$${tag}$`;
-    const start = stream.position();
     let value = "";
     while (!stream.eof()) {
       if (stream.peek() === "$") {
@@ -681,7 +681,7 @@ const dollarStringReader: Reader<SqlTokenType> = readers.custom("string", {
       }
       value += stream.next();
     }
-    return stream.croak("Unterminated dollar-quoted string", start, stream.position());
+    return stream.croak("Unterminated dollar-quoted string", tokenStart, stream.position());
   },
 });
 

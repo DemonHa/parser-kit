@@ -80,6 +80,18 @@ describe("the PostgreSQL lexer's quoted tokens", () => {
     expect(tokenTexts(source)).toEqual([[type, source]]);
   });
 
+  it.each([
+    ["SELECT 'abc", 7],
+    ["SELECT E'abc", 7],
+    ["SELECT N'abc", 7],
+    ['SELECT "abc', 7],
+    ["SELECT $$abc", 7],
+    ["SELECT $t$abc", 7],
+  ])("reports %j as unterminated from its opening", (source, col) => {
+    const { errors } = postgres.diagnose(source);
+    expect(errors.map((error) => error.start)).toEqual([{ row: 1, col }]);
+  });
+
   it("keeps each piece's span its own when pieces don't continue", () => {
     expect(tokenTexts("'a' 'b'")).toEqual([
       ["string", "'a'"],
@@ -88,8 +100,8 @@ describe("the PostgreSQL lexer's quoted tokens", () => {
   });
 });
 
-// The expressions that U7 (an import that slices each expression's text by its
-// span) found wrong, and more quoted forms, with the kind each parses to.
+// Expressions that start or end with a quoted token, whose spans once left the
+// quotes or prefix out, with the kind each parses to.
 const BATTERY: [expression: string, kind: string][] = [
   ["interval '1 day'", "interval"],
   ["'a'::text", "cast"],
@@ -261,15 +273,19 @@ const EXPR_KINDS: Record<Expr["kind"], true> = {
   xmlSerialize: true,
 };
 
+// A quoted spelling that an expression reads as a column marked `quoted`, and an
+// option's value as a plain word.
+const OPTION_WORDS = new Set(['"system_user"', '"current_catalog"', '"current_schema"']);
+
 // Nodes of an expression's kind that stand where no expression does, so their
 // text reads otherwise in a select list: a count FETCH leaves out (its span is
 // the ROW word), and an option's value (a reloption, a CONNECTION LIMIT, a
 // VACUUM option), whose sign the grammar folds into the number and whose name
 // is a word, not a column.
 const notAnExpression = (node: Record<string, unknown>, text: string): boolean =>
-  node.implicit === true ||
+  (node.kind === "number" && node.implicit === true) ||
   (node.kind === "number" && /^[-+]/.test(text)) ||
-  (node.kind === "name" && node.quoted === undefined && text.startsWith('"'));
+  (node.kind === "name" && node.quoted === undefined && OPTION_WORDS.has(text));
 
 // The one target `SELECT <text>` gives, or null when the text isn't one
 // expression on its own there (a named argument, a `*`, an implicit row, a
@@ -285,10 +301,52 @@ const selectTarget = (text: string): unknown => {
   }
 };
 
+const MYSQL_SOURCES = [
+  ...MYSQL_STATEMENTS.default,
+  ...QUERIES.default,
+  ...DML.default,
+  ...SESSION.default,
+  ...DDL.default,
+  ...ACCOUNTS.default,
+  "SELECT 'a', x'0F', b'01', N'x', _utf8mb4'x', 'x' 'y', \"q\", `a`, 'a' COLLATE utf8mb4_bin, DATE '2020-01-01'",
+  "CREATE TABLE t (a varchar(3) DEFAULT 'a', b blob DEFAULT (x'0F'))",
+];
+
+const SQLITE_SOURCES = [
+  ...SQLITE_TABLES,
+  ...SQLITE_SESSION,
+  ...SQLITE_QUERIES,
+  ...SQLITE_DML,
+  "SELECT 'a', x'0F', \"a\", [a], `a`, 'a' COLLATE nocase, 'x' || 'y'",
+  "CREATE TABLE t (a text DEFAULT 'a', b blob DEFAULT x'0F')",
+];
+
+const SQLSERVER_SOURCES = [
+  ...SQLSERVER_PARITY.statements,
+  "SELECT 'a', N'x', 0x0F, [a], \"a\", 'a' COLLATE Latin1_General_CI_AS, 'x' + 'y'",
+  "CREATE TABLE t (a varchar(3) DEFAULT 'a', b varbinary(2) DEFAULT 0x0F)",
+];
+
+// The tool lexer reads `a:` as one label token; JSON_OBJECT's key is the
+// name before its `:`.
+const label = (token: Token<string>) => (token.type === "label" ? [token.value.length - 1] : []);
+
 describe("the span property", () => {
   it("holds a corpus of every dialect's sources", () => {
     // Floors, so that a corpus that stops loading can't pass by being empty.
-    expect(PG_SOURCES.length).toBeGreaterThan(2000);
+    const sizes = {
+      postgres: PG_SOURCES.length > 2000,
+      mysqlExpressions: MYSQL_EXPRESSIONS.default.length > 200,
+      mysql: MYSQL_SOURCES.length > 2000,
+      sqliteExpressions: SQLITE_EXPRESSIONS.length > 300,
+      sqlite: SQLITE_SOURCES.length > 2000,
+      sqliteScripts: SQLITE_SCRIPTS.length > 10,
+      sqlserverScalars: SQLSERVER_PARITY.scalars.length > 200,
+      sqlserverConditions: SQLSERVER_PARITY.conditions.length > 50,
+      sqlserver: SQLSERVER_SOURCES.length > 2000,
+      sqlserverScripts: SQLSERVER_PARITY.scripts.length > 10,
+    };
+    expect(Object.entries(sizes).filter(([, enough]) => !enough)).toEqual([]);
   });
 
   // PG's scanner reads `N'…'` as an NCHAR keyword, then the string, and the
@@ -320,48 +378,23 @@ describe("the span property", () => {
 
   it("MySQL: every node spans whole tokens", () => {
     expect(spanBoundaryFailures(mysqlExpressions([]), MYSQL_EXPRESSIONS.default)).toEqual([]);
-    const statements = [
-      ...MYSQL_STATEMENTS.default,
-      ...QUERIES.default,
-      ...DML.default,
-      ...SESSION.default,
-      ...DDL.default,
-      ...ACCOUNTS.default,
-      "SELECT 'a', x'0F', b'01', N'x', _utf8mb4'x', 'x' 'y', \"q\", `a`, 'a' COLLATE utf8mb4_bin, DATE '2020-01-01'",
-      "CREATE TABLE t (a varchar(3) DEFAULT 'a', b blob DEFAULT (x'0F'))",
-    ];
     // The tool lexer, which reads a versioned comment's content as SQL, as the
     // parse lexer does; the script lexer stops at an unterminated one.
-    expect(spanBoundaryFailures({ ...mysqlStatements([]), lexer: mysqlExpressions([]).lexer }, statements)).toEqual([]);
+    expect(spanBoundaryFailures({ ...mysqlStatements([]), lexer: mysqlExpressions([]).lexer }, MYSQL_SOURCES)).toEqual(
+      [],
+    );
   });
 
   it("SQLite: every node spans whole tokens", () => {
     expect(spanBoundaryFailures(sqliteExpressions(), SQLITE_EXPRESSIONS)).toEqual([]);
-    const statements = [
-      ...SQLITE_TABLES,
-      ...SQLITE_SESSION,
-      ...SQLITE_QUERIES,
-      ...SQLITE_DML,
-      "SELECT 'a', x'0F', \"a\", [a], `a`, 'a' COLLATE nocase, 'x' || 'y'",
-      "CREATE TABLE t (a text DEFAULT 'a', b blob DEFAULT x'0F')",
-    ];
-    expect(spanBoundaryFailures(sqliteStatements(), statements)).toEqual([]);
+    expect(spanBoundaryFailures(sqliteStatements(), SQLITE_SOURCES)).toEqual([]);
     expect(spanBoundaryFailures(sqliteScripts(), SQLITE_SCRIPTS)).toEqual([]);
   });
-
-  // The tool lexer reads `a:` as one label token; JSON_OBJECT's key is the
-  // name before its `:`.
-  const label = (token: Token<string>) => (token.type === "label" ? [token.value.length - 1] : []);
 
   it("SQL Server: every node spans whole tokens", () => {
     expect(spanBoundaryFailures(sqlserverExpressions(), SQLSERVER_PARITY.scalars, label)).toEqual([]);
     expect(spanBoundaryFailures(sqlserverConditions(), SQLSERVER_PARITY.conditions, label)).toEqual([]);
-    const statements = [
-      ...SQLSERVER_PARITY.statements,
-      "SELECT 'a', N'x', 0x0F, [a], \"a\", 'a' COLLATE Latin1_General_CI_AS, 'x' + 'y'",
-      "CREATE TABLE t (a varchar(3) DEFAULT 'a', b varbinary(2) DEFAULT 0x0F)",
-    ];
-    expect(spanBoundaryFailures(sqlserverStatements(), statements)).toEqual([]);
+    expect(spanBoundaryFailures(sqlserverStatements(), SQLSERVER_SOURCES)).toEqual([]);
     expect(spanBoundaryFailures(sqlserverScripts(), SQLSERVER_PARITY.scripts)).toEqual([]);
   });
 });
