@@ -22,10 +22,11 @@ import { bounded } from "./harness/bounded";
 // run 8 times, and on one of 8N bytes, run once: the same amount of text. Per
 // byte, linear time gives about 1×, quadratic about 8×; the bound, 2.5×, sits
 // between them with room for noise either way. The two timings are about as
-// long, so neither is lost in a timer's resolution or a fixed cost, and each is
-// the fastest of a few runs, so a GC pause or a busy CI core doesn't count; a
-// case over the bound is measured again (up to three times), which noise
-// passes and a superlinear cost doesn't. Every run is under a time bound
+// long, so neither is lost in a timer's resolution or a fixed cost. A case over
+// the bound is measured again (up to three times, keeping the lowest), which a
+// GC pause or a busy CI core passes and a superlinear cost doesn't. One run of
+// each size per attempt keeps the file light: it runs beside the other test
+// files, some with time bounds of their own. Every run is under a time bound
 // (`harness/bounded.ts`), so a regression fails instead of hanging.
 
 interface ScriptReader {
@@ -35,7 +36,6 @@ interface ScriptReader {
 
 const FACTOR = 8;
 const BOUND = 2.5;
-const RUNS = 2;
 const ATTEMPTS = 3;
 
 /** `unit` repeated to at least `bytes` characters, between `head` and `tail`. */
@@ -69,16 +69,12 @@ const timed = ([entry, run]: Entry, text: string, times: number) =>
   ).ms;
 
 /**
- * Per byte, how much longer `entry` takes on `large` (run once) than on `small` (run `FACTOR` times), each the
- * fastest of `RUNS` runs. The runs alternate, small first (it warms the code up), so a burst of load on a busy
- * machine slows both.
+ * Per byte, how much longer `entry` takes on `large` (run once) than on `small` (run `FACTOR` times). The small
+ * input runs first: it warms the code up.
  */
 const slowdown = (entry: Entry, small: string, large: string) => {
-  let [fast, slow] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
-  for (let run = 0; run < RUNS; run++) {
-    fast = Math.min(fast, timed(entry, small, FACTOR));
-    slow = Math.min(slow, timed(entry, large, 1));
-  }
+  const fast = timed(entry, small, FACTOR);
+  const slow = timed(entry, large, 1);
   return slow / large.length / (fast / (small.length * FACTOR));
 };
 
@@ -144,7 +140,7 @@ describe("MySQL script parsing is linear in the input's size", () => {
       "mysql commands",
       mysql,
       (bytes) => `${repeat("\\u db\n", bytes / 2, "", "\n".repeat(bytes / 2))}SELECT 1\\G\n`,
-      32 * KB,
+      64 * KB,
     ));
   // The same, with a new delimiter (one written nowhere else) each time.
   it("DELIMITER commands with a new delimiter each", () =>
@@ -173,7 +169,7 @@ describe("the other dialects' script parsing is linear in the input's size", () 
   const dialects: [string, ScriptReader, string, number][] = [
     ["postgres", postgres, "SELECT 1;\n\\set x 1\n", 4 * KB],
     // Each statement searched the script's line breaks from the first (so short statements show it most).
-    ["sqlite", sqlite, "END;\n.print hi\nEND;\nEND;\n", 8 * KB],
+    ["sqlite", sqlite, "END;\n.print hi\nEND;\nEND;\n", 16 * KB],
     ["sqlserver", sqlserver, "SELECT 1;\nGO\n", 4 * KB],
   ];
   for (const [name, reader, unit, bytes] of dialects) {

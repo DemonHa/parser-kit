@@ -2095,13 +2095,13 @@ internals and grammar-authoring gotchas.
   the croak, read on) over the same cases (`unterminated-cases.ts`).
   `script-scaling.test.ts` holds every dialect's `parseScript` and
   `diagnoseScript` (and, on many failing statements, `diagnose`) to time
-  linear in the input's size (N bytes run 8 times
-  against 8N bytes run once, per byte under 2.5×, re-measured up to three
-  times), over shapes that each made an old quadratic cost show: MySQL's
-  splitter once rescanned the rest of the input or the statement so far on
-  every line, and SQLite's script root the script's line breaks on every
-  statement, and its recovery a set of every statement end on every failing
-  one. A splitter or script root must not search past the line or the
+  linear in the input's size (N bytes run 8 times against 8N bytes run once,
+  per byte under 2.5×, re-measured up to three times; one run per size keeps
+  it light beside the timed truncation files), over shapes that each made an
+  old quadratic cost show: MySQL's splitter once rescanned the rest of the
+  input or the statement so far on every line, SQLite's script root the
+  script's line breaks on every statement, and its recovery a set of every
+  statement end on every failing one. A splitter or script root must not search past the line or the
   statement it is on, or rebuild what it has read, for each line or
   statement.
   `format.test.ts` holds `postgres.format` to its guarantees (same items back,
