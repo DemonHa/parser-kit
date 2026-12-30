@@ -411,7 +411,7 @@ try {
 
 ## SQL Server
 
-(unreleased) `@parser-kit/sql/sqlserver`. T-SQL needs no `;` between statements, and a script is a list of `GO`-separated batches.
+(since 0.7.0) `@parser-kit/sql/sqlserver`. T-SQL needs no `;` between statements, and a script is a list of `GO`-separated batches.
 
 ```ts
 import { ParseError } from "@parser-kit/core";

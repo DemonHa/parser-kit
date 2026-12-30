@@ -1,5 +1,13 @@
 # @parser-kit/sql
 
+## 0.7.0
+
+### Minor Changes
+
+- [#208](https://github.com/DemonHa/parser-kit/pull/208) [`32a7cf1`](https://github.com/DemonHa/parser-kit/commit/32a7cf153f703fdf3f8d4aa7ab8e63e9377a3116) Thanks [@DemonHa](https://github.com/DemonHa)! - Add the SQL Server (T-SQL) dialect, on its own subpaths: `@parser-kit/sql/sqlserver` (`sqlserver`: `parse`, `diagnose`, `parseScript`, `diagnoseScript`, `lexer`, `scriptLexer`, `withMode`, `stringify`, `stringifyScript`, `format`) and the parse-only `@parser-kit/sql/sqlserver/parser`. It reads SQL Server 2022, and what 2019 accepts, checked against both servers: CREATE / ALTER TABLE and indexes (IDENTITY, computed and temporal columns, CLUSTERED / NONCLUSTERED keys, storage and options), SELECT (TOP, INTO, APPLY, PIVOT / UNPIVOT, OFFSET … FETCH, FOR XML / JSON, table and query hints), INSERT / UPDATE / DELETE with OUTPUT and FROM … JOIN, MERGE, views, procedures, functions and triggers with their bodies as statement trees, schemas, types, sequences, synonyms, users, roles and logins, GRANT / DENY / REVOKE, and the procedural statements (DECLARE, SET, IF, WHILE, TRY … CATCH, THROW, RAISERROR, EXEC, cursors and transactions). Statements need no `;` between them. `parseScript` reads sqlcmd and SSMS scripts as `GO`-separated batches (`GO n` keeps its count), carrying `SET QUOTED_IDENTIFIER` from batch to batch; `withMode(["QUOTED_IDENTIFIER_OFF"])` reads `"…"` as a string. The printer ends every statement with `;` and brackets names only where they need it; `format` keeps every comment. Not yet supported: `UPDATE STATISTICS`, OPENDATASOURCE, CHANGETABLE, SERVER and APPLICATION ROLE, sqlcmd's `:` commands, CLR types and modules, ALTER DATABASE and CREATE DATABASE's file and option clauses, DATABASE SCOPED CREDENTIAL, AUDIT SPECIFICATION, ENCRYPTION KEY, ALTER AUTHORIZATION, the implicit EXEC, Service Broker, BEGIN ATOMIC, and OPEN / CLOSE SYMMETRIC and MASTER KEY.
+  
+  The package root (`@parser-kit/sql`) is unchanged: SQL Server is not re-exported there.
+
 ## 0.6.1
 
 ### Patch Changes

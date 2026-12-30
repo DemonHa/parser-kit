@@ -4,12 +4,12 @@ description: "Parse, analyse, rewrite, print or format PostgreSQL, MySQL, SQLite
 license: MIT
 metadata:
   package: "@parser-kit/sql"
-  package-version: "0.6.1"
+  package-version: "0.7.0"
 ---
 
 # Using @parser-kit/sql
 
-A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17**, **MySQL 8.4** (since 0.5.0), with what 8.0 accepts, **SQLite 3.55** (since 0.6.0), with what 3.39 accepts, and **SQL Server 2022** (unreleased), with what 2019 accepts, each on its own subpath. Other dialects (Oracle, Azure Synapse, SQL Server 2025's additions, …) are not supported: don't use it for them. Everything below but the [MySQL](#mysql), [SQLite](#sqlite) and [SQL Server](#sql-server) sections is PostgreSQL's, the closing Limits included (the other dialects' limits are in their own sections). Their objects have the same methods; SQL Server's `parseScript` returns batches (`ScriptItem` is a `Batch` of statements), not statements.
+A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17**, **MySQL 8.4** (since 0.5.0), with what 8.0 accepts, **SQLite 3.55** (since 0.6.0), with what 3.39 accepts, and **SQL Server 2022** (since 0.7.0), with what 2019 accepts, each on its own subpath. Other dialects (Oracle, Azure Synapse, SQL Server 2025's additions, …) are not supported: don't use it for them. Everything below but the [MySQL](#mysql), [SQLite](#sqlite) and [SQL Server](#sql-server) sections is PostgreSQL's, the closing Limits included (the other dialects' limits are in their own sections). Their objects have the same methods; SQL Server's `parseScript` returns batches (`ScriptItem` is a `Batch` of statements), not statements.
 
 ## Read first
 
@@ -26,8 +26,8 @@ A typed SQL parser built on `@parser-kit/core`. Its dialects are **PostgreSQL 17
 | `@parser-kit/sql/mysql/parser` (since 0.5.0) | A parse-only `mysql` (a `MysqlParser`, whose `withMode` returns parse-only objects), the AST types, `Diagnosis`, `MysqlParser`, `MysqlTokenType` and `MysqlSqlMode`. The printer adds about 18 KB min+gz to the parser's 55 KB. |
 | `@parser-kit/sql/sqlite` (since 0.6.0) | `sqlite` (parse, print, format, `complete`) and SQLite's AST types unqualified (`Stmt`, `Expr`, `ScriptItem`, `DotCommand`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `SqliteScriptPrintOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `SqliteFormatOptions`, `SqliteDialect`, `SqliteParser`, `SqliteTokenType`, `Diagnosis` and `NotPrintableError` (the same class as `/postgres`'s). SQLite is on this subpath only, not on the root. |
 | `@parser-kit/sql/sqlite/parser` (since 0.6.0) | A parse-only `sqlite` (a `SqliteParser`), the AST types, `Diagnosis`, `SqliteParser` and `SqliteTokenType`. The printer and formatter add about 11 KB min+gz to the parser's 25 KB. |
-| `@parser-kit/sql/sqlserver` (unreleased) | `sqlserver` (parse, print, format, `withMode`) and SQL Server's AST types unqualified (`Stmt`, `Expr`, `Batch`, `GoLine`, `ScriptItem`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `SqlServerDialect`, `SqlServerParser`, `SqlServerTokenType`, `SqlServerMode`, `Diagnosis` and `NotPrintableError` (the same class as `/postgres`'s). SQL Server is on this subpath only, not on the root. |
-| `@parser-kit/sql/sqlserver/parser` (unreleased) | A parse-only `sqlserver` (a `SqlServerParser`, whose `withMode` returns parse-only objects), the AST types, `Diagnosis`, `SqlServerParser`, `SqlServerTokenType` and `SqlServerMode`. The printer and formatter add about 17 KB min+gz to the parser's 54 KB. |
+| `@parser-kit/sql/sqlserver` (since 0.7.0) | `sqlserver` (parse, print, format, `withMode`) and SQL Server's AST types unqualified (`Stmt`, `Expr`, `Batch`, `GoLine`, `ScriptItem`, …), plus `StringifyOptions`, `StringifyScriptOptions`, `StringifyInput`, `StringifyScriptInput`, `FormatOptions`, `SqlServerDialect`, `SqlServerParser`, `SqlServerTokenType`, `SqlServerMode`, `Diagnosis` and `NotPrintableError` (the same class as `/postgres`'s). SQL Server is on this subpath only, not on the root. |
+| `@parser-kit/sql/sqlserver/parser` (since 0.7.0) | A parse-only `sqlserver` (a `SqlServerParser`, whose `withMode` returns parse-only objects), the AST types, `Diagnosis`, `SqlServerParser`, `SqlServerTokenType` and `SqlServerMode`. The printer and formatter add about 17 KB min+gz to the parser's 54 KB. |
 | `@parser-kit/sql` | PostgreSQL only, for compatibility: the same `postgres` object, `NotPrintableError`, `PostgresDialect`, `PostgresParser`, `PostgresTokenType` and `Diagnosis`, with the AST types under the `Postgres` namespace (`Postgres.Stmt`). Prefer the subpaths. The printer's option and input types (`StringifyOptions`, `FormatOptions`, …) are exported from `@parser-kit/sql/postgres` only. |
 | `@parser-kit/sql/postgres/parser` | A parse-only `postgres` (a `PostgresParser`, no `stringify` / `stringifyScript` / `format`), the AST types, `Diagnosis`, `PostgresParser` and `PostgresTokenType`, but none of the printer's types, `PostgresDialect` or `NotPrintableError`. Use it in bundles that only parse: the printer and formatter add about 27 KB min+gz to the parser's 62 KB. |
 
@@ -126,7 +126,7 @@ The full list is the README's [AST conventions](https://github.com/DemonHa/parse
 
 ## SQL Server
 
-(unreleased) `import { sqlserver } from "@parser-kit/sql/sqlserver"`. It reads T-SQL as SQL Server 2022 and what 2019 accepts: a statement parses when either server's parser takes it. Examples: [references/recipes.md](references/recipes.md#sql-server).
+(since 0.7.0) `import { sqlserver } from "@parser-kit/sql/sqlserver"`. It reads T-SQL as SQL Server 2022 and what 2019 accepts: a statement parses when either server's parser takes it. Examples: [references/recipes.md](references/recipes.md#sql-server).
 
 | Call | Reads | Returns |
 |---|---|---|
