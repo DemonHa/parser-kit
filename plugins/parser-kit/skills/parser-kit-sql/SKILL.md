@@ -4,7 +4,7 @@ description: "Parse, analyse, rewrite, print or format PostgreSQL, MySQL, SQLite
 license: MIT
 metadata:
   package: "@parser-kit/sql"
-  package-version: "0.7.1"
+  package-version: "0.7.2"
 ---
 
 # Using @parser-kit/sql
@@ -143,7 +143,7 @@ The full list is the README's [AST conventions](https://github.com/DemonHa/parse
 - **Names are kept as written**, with their case; brackets are dropped where the name doesn't need them. Keywords are case-insensitive.
 - **`format`** keeps every comment; no comment crosses a `GO` line, and comments inside a statement move before it (inside a procedure's or trigger's body, before its body statement).
 - **It parses, it doesn't bind.** Like `SET PARSEONLY ON`, it accepts statements that the server refuses only when compiling (an unknown table, a type mismatch).
-- **Not supported yet:** `UPDATE STATISTICS`, OPENDATASOURCE and CHANGETABLE; SERVER ROLE and APPLICATION ROLE; sqlcmd's `:` commands and `exit` / `quit` / `reset` / `ed` / `!!` lines (refused with an error; `diagnoseScript` reports each and reads on at the next line, `reset` dropping the pending batch, but stops at `exit` / `quit`, as sqlcmd does (unreleased)); CLR types and modules (`EXTERNAL NAME`); ALTER DATABASE, and CREATE DATABASE's file and option clauses; DATABASE SCOPED CREDENTIAL, AUDIT SPECIFICATION, ENCRYPTION KEY and ALTER AUTHORIZATION; the implicit EXEC (a procedure name alone as a batch's first statement); Service Broker; BEGIN ATOMIC; OPEN / CLOSE SYMMETRIC KEY and MASTER KEY.
+- **Not supported yet:** `UPDATE STATISTICS`, OPENDATASOURCE and CHANGETABLE; SERVER ROLE and APPLICATION ROLE; sqlcmd's `:` commands and `exit` / `quit` / `reset` / `ed` / `!!` lines (refused with an error; `diagnoseScript` reports each and reads on at the next line, `reset` dropping the pending batch, but stops at `exit` / `quit`, as sqlcmd does (since 0.7.2)); CLR types and modules (`EXTERNAL NAME`); ALTER DATABASE, and CREATE DATABASE's file and option clauses; DATABASE SCOPED CREDENTIAL, AUDIT SPECIFICATION, ENCRYPTION KEY and ALTER AUTHORIZATION; the implicit EXEC (a procedure name alone as a batch's first statement); Service Broker; BEGIN ATOMIC; OPEN / CLOSE SYMMETRIC KEY and MASTER KEY.
 - **Coming from node-sql-parser's TransactSQL mode:** `astify` is `sqlserver.parse`, `sqlify` is `sqlserver.stringify`; the AST is entirely different.
 
 ## Limits
