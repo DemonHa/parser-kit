@@ -73,9 +73,10 @@ internals and grammar-authoring gotchas.
     lex their content as SQL through a lexer mode, and input that ends inside
     one croaks "Unterminated versioned comment" once, then ends (core ends a
     mode silently; a stream that croaked on every read at the end hung
-    `diagnose`'s recovery, which records a lexer error and reads on). The parse stream folds
-    unquoted names' ASCII letters so keywords match exactly, and
-    `rawName(token)` gives a name back as written (MySQL table names can be
+    `diagnose`'s recovery, which records a lexer error and reads on; the
+    script lexer, `script.ts`, throws its first error once in the same way).
+    The parse stream folds unquoted names' ASCII letters so keywords match
+    exactly, and `rawName(token)` gives a name back as written (MySQL table names can be
     case-sensitive). Adjacent strings stay separate tokens: the grammar joins
     them, where MySQL does. A `@@` name backticked right after `@@` is a
     `qsysvar` token (one name, never a scope: `` @@`global.x` `` names the
@@ -2081,7 +2082,9 @@ internals and grammar-authoring gotchas.
   inside each lexical construct), `truncation.ts` with one
   `truncation.<dialect>[.<n>].test.ts` per part (every parity source cut at
   every few bytes through `diagnose` and `diagnoseScript`, a test per 250
-  sources) and `mysql/unterminated.test.ts` (open versioned comments).
+  sources) and `mysql/unterminated.test.ts` (open versioned comments);
+  `lexer-progress.test.ts` reads every public lexer as recovery does (record
+  the croak, read on) over the same cases (`unterminated-cases.ts`).
   `format.test.ts` holds `postgres.format` to its guarantees (same items back,
   every comment kept, idempotent) over the corpora and `format-cases.ts`.
   `stringify.test.ts` round-trips the corpus, the parity lists, the accepted
