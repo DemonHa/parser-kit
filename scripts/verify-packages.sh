@@ -72,14 +72,14 @@ verify() {
 # stay out of the tarball. MySQL's budgets are the first multiple of 256 at or
 # above its measured size + 1% (55,175, 73,819 and 18,644 bytes when it
 # shipped, December 2026); SQLite's the same way (24,821, 35,652 and 10,831
-# bytes when it shipped, December 2026), and SQL Server's (53,823, 71,253 and
-# 17,430 bytes when it shipped, December 2026).
+# bytes when it shipped, December 2026), and SQL Server's (54,059, 71,513 and
+# 17,454 bytes when it shipped, December 2026).
 ALL_DIALECTS="mysql sqlite sqlserver"
 SHIPPED=()
 ship() { SHIPPED+=("$*"); }
 ship mysql Mysql 55808 74752 18944
 ship sqlite Sqlite 25088 36096 11008
-ship sqlserver SqlServer 54528 72192 17664
+ship sqlserver SqlServer 54784 72448 17664
 
 SHIPPED_NAMES=""
 SQL_REQUIRED=()

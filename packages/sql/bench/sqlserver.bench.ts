@@ -7,21 +7,21 @@ import { SQLSERVER_BATTERY } from "../test/sqlserver-coverage";
 
 // The SQL Server dialect (`@parser-kit/sql/sqlserver`) against node-sql-parser
 // in its TransactSQL mode, on input both accept: the coverage battery's `both`
-// rows, one group per area. Each row is timed through `sqlserver.parse` (one
-// batch), except a row with a `GO` line, which only `sqlserver.parseScript`
-// splits. Printing compares `sqlserver.stringify` with `sqlify`, each on its
-// own parser's AST of the same statements, built outside the timed loop. The
-// SSMS and sqlpackage fixtures (test/fixtures/sqlserver/) are timed for this
-// package alone, as whole scripts. Group names carry no counts
-// (CONTRIBUTING.md). `pnpm bench:merge packages/sql/bench/sqlserver.bench.ts`
-// refreshes only these groups in bench-baseline.json.
+// rows, one group per area, through `sqlserver.parse` (one batch). The
+// "scripts and batches" rows hold GO lines, so that area is timed as whole
+// scripts (`sqlserver.parseScript`) against node-sql-parser on the same text,
+// and left out of the per-area loop. Printing compares `sqlserver.stringify`
+// with `sqlify`, each on its own parser's AST of the same statements, built
+// outside the timed loop. The SSMS and sqlpackage fixtures
+// (test/fixtures/sqlserver/) are timed for this package alone, as whole
+// scripts. Group names carry no counts (CONTRIBUTING.md). `pnpm bench:merge
+// packages/sql/bench/sqlserver.bench.ts` refreshes only these groups in
+// bench-baseline.json.
 
 const nodeParser = new Parser();
 const opt = { database: "TransactSQL" };
 
-const GO_LINE = /^[ \t]*go(?:[ \t]+\d+)?[ \t]*$/im;
-const read = (sql: string): unknown => (GO_LINE.test(sql) ? sqlserver.parseScript(sql) : sqlserver.parse(sql));
-
+const SCRIPTS = "scripts and batches";
 const SHARED = SQLSERVER_BATTERY.filter((row) => row.expect === "both");
 
 // One-off coverage summary (printed at collection time): how many battery
@@ -38,23 +38,35 @@ const SHARED = SQLSERVER_BATTERY.filter((row) => row.expect === "both");
     }).length;
   // eslint-disable-next-line no-console
   console.log(
-    `\n[coverage] @parser-kit/sql (SQL Server): ${accepts(read)}/${SQLSERVER_BATTERY.length} battery statements | ` +
+    `\n[coverage] @parser-kit/sql (SQL Server): ${accepts((sql) => sqlserver.parseScript(sql))}/${SQLSERVER_BATTERY.length} battery statements | ` +
       `node-sql-parser (TransactSQL): ${accepts((sql) => nodeParser.astify(sql, opt))}/${SQLSERVER_BATTERY.length}\n`,
   );
 }
-const AREAS = [...new Set(SHARED.map((row) => row.area))];
+
+const AREAS = [...new Set(SHARED.map((row) => row.area))].filter((area) => area !== SCRIPTS);
 
 for (const area of AREAS) {
   const sqls = SHARED.filter((row) => row.area === area).map((row) => row.sql);
   describe(`sqlserver parse: ${area}`, () => {
     bench("@parser-kit/sql sqlserver.parse", () => {
-      for (const sql of sqls) read(sql);
+      for (const sql of sqls) sqlserver.parse(sql);
     });
     bench("node-sql-parser astify (TransactSQL)", () => {
       for (const sql of sqls) nodeParser.astify(sql, opt);
     });
   });
 }
+
+const scripts = SHARED.filter((row) => row.area === SCRIPTS).map((row) => row.sql);
+
+describe(`sqlserver parseScript: ${SCRIPTS}`, () => {
+  bench("@parser-kit/sql sqlserver.parseScript", () => {
+    for (const sql of scripts) sqlserver.parseScript(sql);
+  });
+  bench("node-sql-parser astify (TransactSQL)", () => {
+    for (const sql of scripts) nodeParser.astify(sql, opt);
+  });
+});
 
 const FIXTURE_DIR = new URL("../test/fixtures/sqlserver/", import.meta.url);
 const FIXTURES = readdirSync(FIXTURE_DIR)
@@ -68,11 +80,11 @@ describe("sqlserver parseScript: SSMS and sqlpackage fixtures", () => {
   });
 });
 
-// Printing: statements both sides parse and print (one batch each, so no GO rows).
+// Printing: statements both sides parse and print (one batch each, so not the script rows).
 const ours: Stmt[] = [];
 const theirs: unknown[] = [];
-for (const { sql } of SHARED) {
-  if (GO_LINE.test(sql)) continue;
+for (const { area, sql } of SHARED) {
+  if (area === SCRIPTS) continue;
   try {
     const ast = nodeParser.astify(sql, opt);
     nodeParser.sqlify(ast as never, opt);
