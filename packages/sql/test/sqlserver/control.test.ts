@@ -305,6 +305,15 @@ describe("RAISERROR", () => {
     expect(errorOf("RAISERROR ('x', 16)")).toBe('Expected "," but found ")" (1:18)');
     // oracle: raiserror: an expression argument
     expect(errorOf("RAISERROR ('x', 16, 1, 1+1)")).toBe('Expected ")" but found "+" (1:24)');
+    // oracle: raiserror: options then a parenthesised query
+    expect(list("RAISERROR ('x', 10, 1) WITH NOWAIT (SELECT 1)").map((s) => s.kind)).toEqual([
+      "raiserror",
+      "parenQuery",
+    ]);
+    // oracle: check: raiserror: WITH is always its options (195)
+    expect(errorOf("RAISERROR ('x', 16, 1) WITH c AS (SELECT 1 a) SELECT a FROM c")).toBe(
+      'Expected LOG, NOWAIT or SETERROR but found "c" (1:28)',
+    );
     // oracle: check: raiserror: an unknown option (195)
     expect(errorOf("RAISERROR ('x', 16, 1) WITH FOO")).toBe('Expected LOG, NOWAIT or SETERROR but found "foo" (1:28)');
     // oracle: raiserror: the legacy form

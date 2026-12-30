@@ -179858,6 +179858,46 @@
   },
   {
     "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER INSERT AS ;;",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "rejected",
+        "errors": [
+          102
+        ]
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "CREATE TRIGGER tr ON t AFTER INSERT AS ; SELECT 1",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
     "sql": "CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(a) PRINT 1",
     "modes": [
       "DEFAULT"
@@ -188389,6 +188429,63 @@
     "v2019": {
       "DEFAULT": {
         "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "RAISERROR ('x', 10, 1) WITH NOWAIT (SELECT 1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "RAISERROR ('x', 10, 1) WITH NOWAIT\n(SELECT 1)",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "accepted"
+      }
+    }
+  },
+  {
+    "kind": "stmt",
+    "sql": "RAISERROR ('x', 16, 1) WITH c AS (SELECT 1 a) SELECT a FROM c",
+    "modes": [
+      "DEFAULT"
+    ],
+    "v2022": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
+      }
+    },
+    "v2019": {
+      "DEFAULT": {
+        "status": "invalid",
+        "errors": [
+          195
+        ]
       }
     }
   },

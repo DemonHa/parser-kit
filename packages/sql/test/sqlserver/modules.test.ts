@@ -144,6 +144,10 @@ describe("bodies (T9)", () => {
     // oracle: procedure: an empty body
     expect(one("CREATE PROC p AS")).toMatchObject({ body: [] });
     expect(one("CREATE PROC p AS ;")).toMatchObject({ body: [] });
+    // oracle: body: a trigger's `;`s alone
+    expect(errorOf("CREATE TRIGGER tr ON t AFTER INSERT AS ;;")).toMatch(/^Expected a statement/);
+    // oracle: body: a trigger's `;` then a statement
+    expect(one("CREATE TRIGGER tr ON t AFTER INSERT AS ; SELECT 1")).toMatchObject({ body: [{ kind: "select" }] });
     // oracle: trigger: an empty body
     expect(errorOf("CREATE TRIGGER tr ON t AFTER INSERT AS")).toBe(
       "Expected a statement but found end of input (1:38)",

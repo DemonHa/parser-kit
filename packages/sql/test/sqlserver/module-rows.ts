@@ -593,6 +593,8 @@ export const MODULE_ROWS: readonly StmtRow[] = [
     "body: MERGE without its `;` in a procedure (10713)",
     [10713],
   ),
+  no("CREATE TRIGGER tr ON t AFTER INSERT AS ;;", "body: a trigger's `;`s alone", { errors: [102] }),
+  ok("CREATE TRIGGER tr ON t AFTER INSERT AS ; SELECT 1", "body: a trigger's `;` then a statement"),
   // --- T9: UPDATE(column), a trigger's condition ---
   ok("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE(a) PRINT 1", "updated: in a trigger"),
   ok("CREATE TRIGGER tr ON t AFTER UPDATE AS IF UPDATE([a b]) PRINT 1", "updated: a quoted column", {

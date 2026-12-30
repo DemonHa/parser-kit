@@ -176558,6 +176558,244 @@
     ]
   },
   {
+    "source": "RAISERROR ('x', 10, 1) WITH NOWAIT (SELECT 1)",
+    "ast": [
+      {
+        "kind": "raiserror",
+        "message": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 11
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "severity": {
+          "kind": "number",
+          "raw": "10",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 16
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "state": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 20
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "arguments": [],
+        "options": [
+          "nowait"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      },
+      {
+        "kind": "parenQuery",
+        "query": {
+          "kind": "select",
+          "items": [
+            {
+              "kind": "expr",
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 43
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 44
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 43
+                },
+                "end": {
+                  "row": 1,
+                  "col": 44
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 36
+            },
+            "end": {
+              "row": 1,
+              "col": 44
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 35
+          },
+          "end": {
+            "row": 1,
+            "col": 45
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "RAISERROR ('x', 10, 1) WITH NOWAIT\n(SELECT 1)",
+    "ast": [
+      {
+        "kind": "raiserror",
+        "message": {
+          "kind": "string",
+          "value": "x",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 11
+            },
+            "end": {
+              "row": 1,
+              "col": 14
+            }
+          }
+        },
+        "severity": {
+          "kind": "number",
+          "raw": "10",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 16
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          }
+        },
+        "state": {
+          "kind": "number",
+          "raw": "1",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 20
+            },
+            "end": {
+              "row": 1,
+              "col": 21
+            }
+          }
+        },
+        "arguments": [],
+        "options": [
+          "nowait"
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 34
+          }
+        }
+      },
+      {
+        "kind": "parenQuery",
+        "query": {
+          "kind": "select",
+          "items": [
+            {
+              "kind": "expr",
+              "expr": {
+                "kind": "number",
+                "raw": "1",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 9
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 8
+                },
+                "end": {
+                  "row": 2,
+                  "col": 9
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 1
+            },
+            "end": {
+              "row": 2,
+              "col": 9
+            }
+          }
+        },
+        "span": {
+          "start": {
+            "row": 2,
+            "col": 0
+          },
+          "end": {
+            "row": 2,
+            "col": 10
+          }
+        }
+      }
+    ]
+  },
+  {
     "source": "DECLARE c CURSOR LOCAL FAST_FORWARD READ_ONLY FOR SELECT name FROM sys.objects",
     "ast": [
       {
@@ -213848,6 +214086,82 @@
           "end": {
             "row": 1,
             "col": 75
+          }
+        }
+      }
+    ]
+  },
+  {
+    "source": "CREATE TRIGGER tr ON t AFTER INSERT AS ; SELECT 1",
+    "ast": [
+      {
+        "kind": "createTrigger",
+        "name": [
+          "tr"
+        ],
+        "target": {
+          "kind": "object",
+          "name": [
+            "t"
+          ]
+        },
+        "timing": "after",
+        "events": [
+          "insert"
+        ],
+        "options": [],
+        "body": [
+          {
+            "kind": "select",
+            "items": [
+              {
+                "kind": "expr",
+                "expr": {
+                  "kind": "number",
+                  "raw": "1",
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 48
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 49
+                    }
+                  }
+                },
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 48
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 49
+                  }
+                }
+              }
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 41
+              },
+              "end": {
+                "row": 1,
+                "col": 49
+              }
+            }
+          }
+        ],
+        "span": {
+          "start": {
+            "row": 1,
+            "col": 0
+          },
+          "end": {
+            "row": 1,
+            "col": 49
           }
         }
       }

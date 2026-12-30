@@ -397,8 +397,14 @@ export const moduleRules = ({
     if (isWord(head, "external") && isWord(ctx.peekAhead(1), "name")) {
       return ctx.croak("CLR modules are not supported yet");
     }
-    if (required && (head === null || (isPunc(head, ";") && ctx.peekAhead(1) === null))) {
-      return expected(ctx, "a statement");
+    if (required) {
+      // A trigger's body has a statement: `AS`, `AS ;` and `AS ;;` are 102 on both servers.
+      let at = 0;
+      while (isPunc(ctx.peekAhead(at), ";")) at++;
+      if (ctx.peekAhead(at) === null) {
+        for (let i = 0; i < at - 1; i++) ctx.next();
+        return expected(ctx, "a statement");
+      }
     }
     return withinBody(ctx, () => bodyList(ctx));
   };

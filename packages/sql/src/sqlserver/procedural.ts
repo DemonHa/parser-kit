@@ -1069,15 +1069,8 @@ export const proceduralRules = ({
         }
         expectPunc(ctx, ")");
         const options: Raiserror["options"] = [];
-        // WITH and a word is RAISERROR's options (another word is the servers' 195), unless a CTE
-        // follows (`WITH c AS (` or `WITH c (`), which the statement list refuses without a `;` (319).
-        const after = ctx.peekAhead(2);
-        if (
-          isWord(ctx.peek(), "with") &&
-          ctx.peekAhead(1)?.type === "ident" &&
-          !isWord(after, "as") &&
-          !isPunc(after, "(")
-        ) {
+        // A WITH after RAISERROR is always its options, as both servers read it (`WITH c AS (…)` is 195).
+        if (isWord(ctx.peek(), "with")) {
           ctx.next();
           for (;;) {
             const option = ctx.peek();

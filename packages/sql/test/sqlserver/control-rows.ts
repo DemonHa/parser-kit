@@ -250,6 +250,16 @@ export const CONTROL_ROWS: readonly StmtRow[] = [
   check("IF UPDATE(a) PRINT 1", "updated: outside a trigger (140)"),
   ok("lbl: ENABLE TRIGGER tr ON t", "label: then ENABLE TRIGGER"),
   ok("lbl:\nDISABLE TRIGGER tr ON t", "label: then DISABLE TRIGGER on the next line"),
+  ok("RAISERROR ('x', 10, 1) WITH NOWAIT (SELECT 1)", "raiserror: options then a parenthesised query"),
+  ok(
+    "RAISERROR ('x', 10, 1) WITH NOWAIT\n(SELECT 1)",
+    "raiserror: options then a parenthesised query on the next line",
+  ),
+  refused(
+    "RAISERROR ('x', 16, 1) WITH c AS (SELECT 1 a) SELECT a FROM c",
+    "raiserror: WITH is always its options (195)",
+    [195],
+  ),
   // --- cursors, EXEC's forms, EXECUTE AS, REVERT and SET on a member ---
   ok("DECLARE c CURSOR FOR SELECT 1", "cursor: the plain form"),
   ok("DECLARE c CURSOR LOCAL FAST_FORWARD READ_ONLY FOR SELECT name FROM sys.objects", "cursor: options"),
