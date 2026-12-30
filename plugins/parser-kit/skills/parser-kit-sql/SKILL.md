@@ -4,7 +4,7 @@ description: "Parse, analyse, rewrite, print or format PostgreSQL, MySQL, SQLite
 license: MIT
 metadata:
   package: "@parser-kit/sql"
-  package-version: "0.7.3"
+  package-version: "0.7.4"
 ---
 
 # Using @parser-kit/sql
