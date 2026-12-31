@@ -25,8 +25,13 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
     and their types), `enum.ts` (`enum`: values), `attribute.ts` (field and block attributes, read generically),
     `root.ts` (`BLOCKS`, the registry: a block is one module plus one line there, and the top-level loop) and
     `recovery.ts`. Each module defines its AST types; `src/ast.ts` re-exports them.
-  - To come, as in dbml: `files.ts` (schema folders), `print/` (the `./print` entry) and `resolve/` (the
-    `./resolve` entry). The root `vitest.config.ts` already aliases `@parser-kit/prisma`, `/resolve` and `/print`.
+  - `resolve/` — the `./resolve` entry (`resolve()`, below): `index.ts` (the entry), `model.ts` (the resolved
+    model's types, prefixed `Resolved…`), `resolve.ts` (the passes), `attributes.ts` (the attribute visitor and the
+    argument coercions), `defaults.ts` (which `@default` fits which field), `documentation.ts` (the engine's
+    documentation), `errors.ts` (reporting and how messages show values) and `reserved.ts` (the engine's reserved
+    names). It imports the AST's types, never the grammar or the lexer (`test/resolve.test.ts` checks).
+  - To come, as in dbml: `files.ts` (schema folders) and `print/` (the `./print` entry). The root
+    `vitest.config.ts` already aliases `@parser-kit/prisma`, `/resolve` and `/print`.
 - `test/` — vitest, one file per area (`lexer`, `config`, `model`, `enum`, `attribute`, `comment`, `recovery`,
   `entry`, `lazy-entry`, `parity` with `parity.*.golden.json` and `malformed.ts`, `lexer-reference` over
   `lexer-samples.ts` and the corpus, and `acceptance`, the differential against the engines, over the documents
@@ -38,6 +43,10 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   - `corpus.test.ts` — the manifest against the files, each entry's verdict on both engines, and each engine test's
     recorded errors against engine 7.
   - `oracle/` — the oracle harness (below).
+  - `resolve.test.ts` — the model, documentation, each check's error, the preview warnings, and `resolve()` on
+    every mutant's recovered tree; `resolve.differential.test.ts` — the resolve differential (below), with
+    `resolve/projection.ts` (the model in DMMF's shape) and `resolve/semantic.ts` (the `SEMANTIC` and `PREVIEW`
+    entries).
 
 ## The oracle (`test/oracle/`)
 
@@ -116,8 +125,24 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   body, the last comment run before a field or enum value documents it even across blank lines and block attributes;
   in a run, `///` and `/* */` lines count (`/* */` trimmed), `//` lines are skipped, and the lines are joined with
   `\n`; a trailing `///` or `/* */` comment is appended on a new line. At the top level, a run documents a block only
-  when it ends on the line directly above it.
+  when it ends on the line directly above it (and one above a `datasource` or `generator` passes on to the next block).
+  A `/* */` line that isn't its run's first keeps part of its `/*`: the engine cuts two characters off its match,
+  which starts at the line's indentation (`resolve/documentation.ts`).
 - **Syntax errors only in `diagnose`.** Semantic checks live in `resolve()` and mirror the engine's, and no more.
+- **`resolve()`** (declarations so far; relations are the next slice) ports the engine's passes in its order:
+  names, types, attributes (an attribute set is visited by name; what no visit takes is unknown, and an argument no
+  visit takes is not an argument), then the validations (unique criteria, database-name clashes, composite types
+  outside MongoDB, unknown default functions, native-type prefixes), which run only when nothing earlier failed, as
+  the engine returns early. A construct behind a preview feature gets a warning, never an error, and stops nothing.
+  Errors and warnings are plain `ParseError`s, sorted by position; a bad item is reported and left out. The model
+  holds no AST nodes; each entity has a `source`.
+- **The resolve differential** (`test/resolve.differential.test.ts`), on both engines: every single-file covered
+  document both accept resolves with no errors and projects onto `get_dmmf`'s datamodel (relation fields and
+  `isReadOnly` aside, until relations); every `SEMANTIC` entry, and every engine test both reject with this slice's
+  categories only, gets a `resolve` error on an engine's line; every `PREVIEW` entry a warning; on every mutant that
+  parses, `resolve` errs exactly when an engine has a semantic error of these categories (`config`, `connector`,
+  `not-checked` and relations-only answers are excluded and counted). Its counts are pinned; there is no allowlisted
+  difference yet (one would be an R-n entry, with its reason, there and in the README).
 - **Every intended difference from the engine** goes in the differential's allowlist (`DIFFERENCES` in
   `test/acceptance.test.ts`) with a reason and in the README's "Differences from Prisma" list. The differential's
   summary test pins its counts; a moved number is called out in the PR.

@@ -38,6 +38,76 @@ describe("classify", () => {
     expect(classify(message).class).toBe(expected);
   });
 
+  // From the resolve slice's SEMANTIC and PREVIEW entries.
+  it.each([
+    ["Error validating: The character `-` is not allowed in Field names.", "semantic", "names"],
+    ["Error validating: The character `-` is not allowed in Enum Value names.", "semantic", "names"],
+    [
+      'Error validating model "PrismaClient": The model name `PrismaClient` is invalid. It is a reserved name. Please change it. Read more at https://pris.ly/d/naming-models',
+      "semantic",
+      "names",
+    ],
+    [
+      "Error validating enum `async`: The enum name `async` is invalid. It is a reserved name. Please change it. Read more at https://www.prisma.io/docs/reference/tools-and-interfaces/prisma-schema/data-model#naming-enums",
+      "semantic",
+      "names",
+    ],
+    ['"String" is a reserved scalar type name and cannot be used.', "semantic", "names"],
+    [
+      'Type "string" is neither a built-in type, nor refers to another model, composite type, or enum. Did you mean "String"?',
+      "semantic",
+      "types",
+    ],
+    [
+      'Error validating composite type "T": A refers to a model, making this a relation field. Relation fields inside composite types are not supported.',
+      "semantic",
+      "types",
+    ],
+    ["Expected a string value, but received numeric value `1`.", "semantic", "attributes"],
+    [
+      'Error parsing attribute "@map": You provided multiple unnamed arguments. This is not possible. Did you forget the brackets? Did you mean `["a", "b"]`?',
+      "semantic",
+      "attributes",
+    ],
+    [
+      "The prefix pg is invalid. It must be equal to the name of an existing datasource e.g. db. Did you mean to use db.Text?",
+      "semantic",
+      "attributes",
+    ],
+    ['Error parsing attribute "@id": Fields that are marked as id must be required.', "semantic", "keys"],
+    ['Error parsing attribute "@index": Unknown index type: BTreemodel.', "semantic", "attributes"],
+    [
+      'Error parsing attribute "@updatedAt": Fields that are marked with @updatedAt must be of type DateTime.',
+      "semantic",
+      "defaults",
+    ],
+    [
+      'Error parsing attribute "@updatedAt": Fields that are marked with @updatedAt cannot be lists.',
+      "semantic",
+      "defaults",
+    ],
+    [
+      'Error parsing attribute "@@index": Partial indexes are a preview feature. Add "partialIndexes" to previewFeatures in your generator block.',
+      "preview",
+      undefined,
+    ],
+    ["Defining shard keys requires enabling the `shardKeys` preview feature.", "preview", undefined],
+    [
+      "The `extensions` property is only available with the `postgresqlExtensions` preview feature.",
+      "preview",
+      undefined,
+    ],
+    [
+      'The preview feature "partialIndexes" is not known. Expected one of: fullTextSearchPostgres, metrics, views',
+      "config",
+      undefined,
+    ],
+  ])("%s → %s %s", (message, expectedClass, category) => {
+    expect(classify(message)).toEqual(
+      category === undefined ? { class: expectedClass } : { class: expectedClass, category },
+    );
+  });
+
   it("gives a semantic message its category", () => {
     expect(
       classify('Type "Foo" is neither a built-in type, nor refers to another model, composite type, or enum.'),

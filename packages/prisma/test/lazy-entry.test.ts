@@ -41,4 +41,24 @@ describe("the entry builds nothing at import", () => {
     prismaSchema.diagnose("x");
     expect(calls).toEqual({ lexer: 1, grammar: 1 });
   });
+
+  it("builds nothing when the resolve entry is imported", async () => {
+    vi.resetModules();
+    vi.doMock("@parser-kit/core", async (importOriginal) => {
+      const real = await importOriginal<typeof import("@parser-kit/core")>();
+      return {
+        ...real,
+        defineLexer: ((...args: Parameters<typeof real.defineLexer>) => {
+          calls.lexer++;
+          return real.defineLexer(...args);
+        }) as typeof real.defineLexer,
+        defineGrammar: ((...args: Parameters<typeof real.defineGrammar>) => {
+          calls.grammar++;
+          return (real.defineGrammar as (...a: unknown[]) => unknown)(...args);
+        }) as typeof real.defineGrammar,
+      };
+    });
+    await import("../src/resolve/index");
+    expect(calls).toEqual({ lexer: 0, grammar: 0 });
+  });
 });

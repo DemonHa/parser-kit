@@ -1,0 +1,21 @@
+// What resolve() reads, on SQL Server: clustered keys and indexes, and named default constraints.
+
+datasource db {
+  provider = "sqlserver"
+}
+
+model Order {
+  id      Int      @id(clustered: false) @default(autoincrement())
+  number  String   @unique(clustered: true)
+  placed  DateTime @default(now(), map: "order_placed_default")
+  status  String   @default("new", map: "order_status_default")
+
+  @@index([placed], clustered: false)
+}
+
+model Line {
+  orderId Int
+  item    Int
+
+  @@id([orderId, item], clustered: true)
+}

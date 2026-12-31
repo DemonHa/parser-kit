@@ -33,6 +33,9 @@ start their line, so the oracle's normalisation finds them (`../oracle/normalise
 | `hand/views.prisma` | Views behind the `views` preview feature |
 | `hand/composite-types-mongodb.prisma` | MongoDB composite types, `auto()` and `@db.ObjectId` keys |
 | `hand/keywords-as-names.prisma` | Block keywords, `Unsupported`, `true` and `false` as model, field, type and enum-value names |
+| `hand/resolve-postgresql.prisma` | What `resolve()` reads on PostgreSQL: defaults of every kind, named ids and uniques, index arguments, `Unsupported` and ignored fields and models, documentation in its forms |
+| `hand/resolve-mysql.prisma` | What `resolve()` reads on MySQL: `@@fulltext`, index `length` and `sort` |
+| `hand/resolve-sqlserver.prisma` | What `resolve()` reads on SQL Server: `clustered` keys and indexes, named default constraints |
 
 ## database-io
 

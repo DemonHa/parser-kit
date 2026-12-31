@@ -49,3 +49,36 @@ describe("@parser-kit/prisma", () => {
     expectTypeOf<entry.Property["value"]>().toEqualTypeOf<entry.Expression | null>();
   });
 });
+
+describe("@parser-kit/prisma/resolve", () => {
+  it("exports resolve, and no other value", async () => {
+    const resolveEntry = await import("../src/resolve/index");
+    expect(Object.keys(resolveEntry)).toEqual(["resolve"]);
+  });
+
+  it("types resolve and its model", async () => {
+    const { resolve } = await import("../src/resolve/index");
+    type R = typeof import("../src/resolve/index");
+    expectTypeOf(resolve).toEqualTypeOf<
+      (document: PrismaDocument) => {
+        model: import("../src/resolve/index").PrismaModel;
+        errors: ParseError[];
+        warnings: ParseError[];
+      }
+    >();
+    type M = import("../src/resolve/index").PrismaModel;
+    expectTypeOf<keyof M>().toEqualTypeOf<"datasource" | "generators" | "models" | "views" | "types" | "enums">();
+    expectTypeOf<M["models"][number]>().toEqualTypeOf<import("../src/resolve/index").ResolvedModel>();
+    expectTypeOf<M["types"][number]>().toEqualTypeOf<import("../src/resolve/index").ResolvedCompositeType>();
+    expectTypeOf<M["enums"][number]["values"][number]>().toEqualTypeOf<
+      import("../src/resolve/index").ResolvedEnumValue
+    >();
+    expectTypeOf<import("../src/resolve/index").ResolvedField["kind"]>().toEqualTypeOf<
+      "scalar" | "enum" | "relation" | "composite" | "unsupported"
+    >();
+    expectTypeOf<import("../src/resolve/index").DefaultValue["kind"]>().toEqualTypeOf<
+      "string" | "number" | "boolean" | "enum" | "list" | "function"
+    >();
+    expectTypeOf<R["resolve"]>().toEqualTypeOf(resolve);
+  });
+});

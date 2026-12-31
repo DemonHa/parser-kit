@@ -185,7 +185,7 @@ describe("the acceptance differential: mutants (engine answers from verdicts.gol
   });
 
   it("pins the counts", () => {
-    expect(tally(outcomes.map(([, outcome]) => outcome))).toEqual({ agreed: 1884, "hidden-from-7": 13, "D-1": 3 });
+    expect(tally(outcomes.map(([, outcome]) => outcome))).toEqual({ agreed: 2034, "hidden-from-7": 13, "D-1": 3 });
   });
 });
 
@@ -209,6 +209,6 @@ describe.skipIf(!loaded.ok)(`the acceptance differential: the covered documents,
 
   it("pins the counts", () => {
     const all = covered.map((document) => live(document.name, document.text));
-    expect(tally(all)).toEqual({ agreed: 93 });
+    expect(tally(all)).toEqual({ agreed: 96 });
   });
 });

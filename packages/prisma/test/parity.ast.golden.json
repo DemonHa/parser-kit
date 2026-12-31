@@ -64657,6 +64657,5415 @@
     }
   },
   {
+    "name": "hand/resolve-mysql.prisma",
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "comment",
+          "text": " What resolve() reads, on MySQL: fulltext indexes, index lengths and sort orders.",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 83
+            }
+          }
+        },
+        {
+          "type": "datasource",
+          "name": {
+            "value": "db",
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 11
+              },
+              "end": {
+                "row": 3,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "mysql",
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 20
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 2
+                },
+                "end": {
+                  "row": 4,
+                  "col": 20
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 3,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "model",
+          "name": {
+            "value": "Article",
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 6
+              },
+              "end": {
+                "row": 7,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 14
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": [
+                    {
+                      "name": {
+                        "value": "length",
+                        "span": {
+                          "start": {
+                            "row": 8,
+                            "col": 19
+                          },
+                          "end": {
+                            "row": 8,
+                            "col": 25
+                          }
+                        }
+                      },
+                      "value": {
+                        "kind": "number",
+                        "value": 10,
+                        "span": {
+                          "start": {
+                            "row": 8,
+                            "col": 27
+                          },
+                          "end": {
+                            "row": 8,
+                            "col": 29
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 8,
+                          "col": 19
+                        },
+                        "end": {
+                          "row": 8,
+                          "col": 29
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 8,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 8,
+                      "col": 30
+                    }
+                  }
+                },
+                {
+                  "type": "fieldAttribute",
+                  "namespace": "db",
+                  "name": "VarChar",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "number",
+                        "value": 36,
+                        "span": {
+                          "start": {
+                            "row": 8,
+                            "col": 43
+                          },
+                          "end": {
+                            "row": 8,
+                            "col": 45
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 8,
+                          "col": 43
+                        },
+                        "end": {
+                          "row": 8,
+                          "col": 45
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 8,
+                      "col": 31
+                    },
+                    "end": {
+                      "row": 8,
+                      "col": 46
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 2
+                },
+                "end": {
+                  "row": 8,
+                  "col": 46
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "slug",
+                "span": {
+                  "start": {
+                    "row": 9,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 9,
+                    "col": 6
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 9,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 9,
+                    "col": 14
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "unique",
+                  "args": [
+                    {
+                      "name": {
+                        "value": "length",
+                        "span": {
+                          "start": {
+                            "row": 9,
+                            "col": 23
+                          },
+                          "end": {
+                            "row": 9,
+                            "col": 29
+                          }
+                        }
+                      },
+                      "value": {
+                        "kind": "number",
+                        "value": 100,
+                        "span": {
+                          "start": {
+                            "row": 9,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 9,
+                            "col": 34
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 9,
+                          "col": 23
+                        },
+                        "end": {
+                          "row": 9,
+                          "col": 34
+                        }
+                      }
+                    },
+                    {
+                      "name": {
+                        "value": "sort",
+                        "span": {
+                          "start": {
+                            "row": 9,
+                            "col": 36
+                          },
+                          "end": {
+                            "row": 9,
+                            "col": 40
+                          }
+                        }
+                      },
+                      "value": {
+                        "kind": "constant",
+                        "value": "Desc",
+                        "span": {
+                          "start": {
+                            "row": 9,
+                            "col": 42
+                          },
+                          "end": {
+                            "row": 9,
+                            "col": 46
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 9,
+                          "col": 36
+                        },
+                        "end": {
+                          "row": 9,
+                          "col": 46
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 9,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 9,
+                      "col": 47
+                    }
+                  }
+                },
+                {
+                  "type": "fieldAttribute",
+                  "namespace": "db",
+                  "name": "VarChar",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "number",
+                        "value": 255,
+                        "span": {
+                          "start": {
+                            "row": 9,
+                            "col": 60
+                          },
+                          "end": {
+                            "row": 9,
+                            "col": 63
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 9,
+                          "col": 60
+                        },
+                        "end": {
+                          "row": 9,
+                          "col": 63
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 9,
+                      "col": 48
+                    },
+                    "end": {
+                      "row": 9,
+                      "col": 64
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 9,
+                  "col": 2
+                },
+                "end": {
+                  "row": 9,
+                  "col": 64
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "title",
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 7
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 14
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": "db",
+                  "name": "VarChar",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "number",
+                        "value": 255,
+                        "span": {
+                          "start": {
+                            "row": 10,
+                            "col": 27
+                          },
+                          "end": {
+                            "row": 10,
+                            "col": 30
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 10,
+                          "col": 27
+                        },
+                        "end": {
+                          "row": 10,
+                          "col": 30
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 10,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 10,
+                      "col": 31
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 10,
+                  "col": 2
+                },
+                "end": {
+                  "row": 10,
+                  "col": 31
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "body",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 6
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 8
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 14
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": "db",
+                  "name": "Text",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 11,
+                      "col": 15
+                    },
+                    "end": {
+                      "row": 11,
+                      "col": 23
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 11,
+                  "col": 2
+                },
+                "end": {
+                  "row": 11,
+                  "col": 23
+                }
+              }
+            },
+            {
+              "type": "blockAttribute",
+              "namespace": null,
+              "name": "index",
+              "args": [
+                {
+                  "name": null,
+                  "value": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "function",
+                        "name": "title",
+                        "args": [
+                          {
+                            "name": {
+                              "value": "length",
+                              "span": {
+                                "start": {
+                                  "row": 13,
+                                  "col": 17
+                                },
+                                "end": {
+                                  "row": 13,
+                                  "col": 23
+                                }
+                              }
+                            },
+                            "value": {
+                              "kind": "number",
+                              "value": 20,
+                              "span": {
+                                "start": {
+                                  "row": 13,
+                                  "col": 25
+                                },
+                                "end": {
+                                  "row": 13,
+                                  "col": 27
+                                }
+                              }
+                            },
+                            "span": {
+                              "start": {
+                                "row": 13,
+                                "col": 17
+                              },
+                              "end": {
+                                "row": 13,
+                                "col": 27
+                              }
+                            }
+                          },
+                          {
+                            "name": {
+                              "value": "sort",
+                              "span": {
+                                "start": {
+                                  "row": 13,
+                                  "col": 29
+                                },
+                                "end": {
+                                  "row": 13,
+                                  "col": 33
+                                }
+                              }
+                            },
+                            "value": {
+                              "kind": "constant",
+                              "value": "Asc",
+                              "span": {
+                                "start": {
+                                  "row": 13,
+                                  "col": 35
+                                },
+                                "end": {
+                                  "row": 13,
+                                  "col": 38
+                                }
+                              }
+                            },
+                            "span": {
+                              "start": {
+                                "row": 13,
+                                "col": 29
+                              },
+                              "end": {
+                                "row": 13,
+                                "col": 38
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 13,
+                            "col": 11
+                          },
+                          "end": {
+                            "row": 13,
+                            "col": 39
+                          }
+                        }
+                      },
+                      {
+                        "kind": "constant",
+                        "value": "slug",
+                        "span": {
+                          "start": {
+                            "row": 13,
+                            "col": 41
+                          },
+                          "end": {
+                            "row": 13,
+                            "col": 45
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 13,
+                        "col": 10
+                      },
+                      "end": {
+                        "row": 13,
+                        "col": 46
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 13,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 13,
+                      "col": 46
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "map",
+                    "span": {
+                      "start": {
+                        "row": 13,
+                        "col": 48
+                      },
+                      "end": {
+                        "row": 13,
+                        "col": 51
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "article_title_idx",
+                    "span": {
+                      "start": {
+                        "row": 13,
+                        "col": 53
+                      },
+                      "end": {
+                        "row": 13,
+                        "col": 72
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 13,
+                      "col": 48
+                    },
+                    "end": {
+                      "row": 13,
+                      "col": 72
+                    }
+                  }
+                }
+              ],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 13,
+                  "col": 2
+                },
+                "end": {
+                  "row": 13,
+                  "col": 73
+                }
+              }
+            },
+            {
+              "type": "blockAttribute",
+              "namespace": null,
+              "name": "fulltext",
+              "args": [
+                {
+                  "name": null,
+                  "value": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "constant",
+                        "value": "title",
+                        "span": {
+                          "start": {
+                            "row": 14,
+                            "col": 14
+                          },
+                          "end": {
+                            "row": 14,
+                            "col": 19
+                          }
+                        }
+                      },
+                      {
+                        "kind": "constant",
+                        "value": "body",
+                        "span": {
+                          "start": {
+                            "row": 14,
+                            "col": 21
+                          },
+                          "end": {
+                            "row": 14,
+                            "col": 25
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 14,
+                        "col": 13
+                      },
+                      "end": {
+                        "row": 14,
+                        "col": 26
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 14,
+                      "col": 13
+                    },
+                    "end": {
+                      "row": 14,
+                      "col": 26
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "map",
+                    "span": {
+                      "start": {
+                        "row": 14,
+                        "col": 28
+                      },
+                      "end": {
+                        "row": 14,
+                        "col": 31
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "article_search",
+                    "span": {
+                      "start": {
+                        "row": 14,
+                        "col": 33
+                      },
+                      "end": {
+                        "row": 14,
+                        "col": 49
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 14,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 14,
+                      "col": 49
+                    }
+                  }
+                }
+              ],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 14,
+                  "col": 2
+                },
+                "end": {
+                  "row": 14,
+                  "col": 50
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 7,
+              "col": 0
+            },
+            "end": {
+              "row": 15,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 15,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "hand/resolve-postgresql.prisma",
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "comment",
+          "text": " What resolve() reads, on PostgreSQL: defaults of every kind, ids and uniques with their names,",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 97
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " index arguments, Unsupported and ignored fields and models, and documentation in its forms.",
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 94
+            }
+          }
+        },
+        {
+          "type": "datasource",
+          "name": {
+            "value": "db",
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 11
+              },
+              "end": {
+                "row": 4,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "postgresql",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 25
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 2
+                },
+                "end": {
+                  "row": 5,
+                  "col": 25
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "enum",
+          "name": {
+            "value": "Status",
+            "span": {
+              "start": {
+                "row": 9,
+                "col": 5
+              },
+              "end": {
+                "row": 9,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [
+            {
+              "type": "comment",
+              "text": " The state of a ticket.",
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 0
+                },
+                "end": {
+                  "row": 8,
+                  "col": 26
+                }
+              },
+              "doc": true
+            }
+          ],
+          "comment": null,
+          "members": [
+            {
+              "type": "enumValue",
+              "name": {
+                "value": "OPEN",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 6
+                  }
+                }
+              },
+              "attributes": [],
+              "documentation": [
+                {
+                  "type": "comment",
+                  "text": " Not started.",
+                  "span": {
+                    "start": {
+                      "row": 10,
+                      "col": 2
+                    },
+                    "end": {
+                      "row": 10,
+                      "col": 18
+                    }
+                  },
+                  "doc": true
+                }
+              ],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 11,
+                  "col": 2
+                },
+                "end": {
+                  "row": 11,
+                  "col": 6
+                }
+              }
+            },
+            {
+              "type": "enumValue",
+              "name": {
+                "value": "DONE",
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 6
+                  }
+                }
+              },
+              "attributes": [],
+              "documentation": [],
+              "comment": {
+                "type": "comment",
+                "text": " Finished.",
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 20
+                  }
+                },
+                "doc": true
+              },
+              "span": {
+                "start": {
+                  "row": 12,
+                  "col": 2
+                },
+                "end": {
+                  "row": 12,
+                  "col": 6
+                }
+              }
+            },
+            {
+              "type": "blockAttribute",
+              "namespace": null,
+              "name": "map",
+              "args": [
+                {
+                  "name": null,
+                  "value": {
+                    "kind": "string",
+                    "value": "ticket_status",
+                    "span": {
+                      "start": {
+                        "row": 14,
+                        "col": 8
+                      },
+                      "end": {
+                        "row": 14,
+                        "col": 23
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 14,
+                      "col": 8
+                    },
+                    "end": {
+                      "row": 14,
+                      "col": 23
+                    }
+                  }
+                }
+              ],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 14,
+                  "col": 2
+                },
+                "end": {
+                  "row": 14,
+                  "col": 24
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 9,
+              "col": 0
+            },
+            "end": {
+              "row": 15,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "model",
+          "name": {
+            "value": "Ticket",
+            "span": {
+              "start": {
+                "row": 19,
+                "col": 6
+              },
+              "end": {
+                "row": 19,
+                "col": 12
+              }
+            }
+          },
+          "documentation": [
+            {
+              "type": "comment",
+              "text": " A ticket.",
+              "span": {
+                "start": {
+                  "row": 17,
+                  "col": 0
+                },
+                "end": {
+                  "row": 17,
+                  "col": 13
+                }
+              },
+              "doc": true
+            },
+            {
+              "type": "comment",
+              "text": " Second line.",
+              "span": {
+                "start": {
+                  "row": 18,
+                  "col": 0
+                },
+                "end": {
+                  "row": 18,
+                  "col": 16
+                }
+              },
+              "doc": true
+            }
+          ],
+          "comment": null,
+          "members": [
+            {
+              "type": "comment",
+              "text": " The id.",
+              "span": {
+                "start": {
+                  "row": 20,
+                  "col": 2
+                },
+                "end": {
+                  "row": 20,
+                  "col": 13
+                }
+              },
+              "doc": true
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 22,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 22,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 22,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 22,
+                    "col": 18
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 22,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 22,
+                      "col": 25
+                    }
+                  }
+                },
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "function",
+                        "name": "uuid",
+                        "args": [
+                          {
+                            "name": null,
+                            "value": {
+                              "kind": "number",
+                              "value": 4,
+                              "span": {
+                                "start": {
+                                  "row": 22,
+                                  "col": 40
+                                },
+                                "end": {
+                                  "row": 22,
+                                  "col": 41
+                                }
+                              }
+                            },
+                            "span": {
+                              "start": {
+                                "row": 22,
+                                "col": 40
+                              },
+                              "end": {
+                                "row": 22,
+                                "col": 41
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 22,
+                            "col": 35
+                          },
+                          "end": {
+                            "row": 22,
+                            "col": 42
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 22,
+                          "col": 35
+                        },
+                        "end": {
+                          "row": 22,
+                          "col": 42
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 22,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 22,
+                      "col": 43
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 22,
+                  "col": 2
+                },
+                "end": {
+                  "row": 22,
+                  "col": 43
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "slug",
+                "span": {
+                  "start": {
+                    "row": 23,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 23,
+                    "col": 6
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 23,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 23,
+                    "col": 18
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "unique",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 23,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 23,
+                      "col": 29
+                    }
+                  }
+                },
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "function",
+                        "name": "cuid",
+                        "args": [
+                          {
+                            "name": null,
+                            "value": {
+                              "kind": "number",
+                              "value": 2,
+                              "span": {
+                                "start": {
+                                  "row": 23,
+                                  "col": 44
+                                },
+                                "end": {
+                                  "row": 23,
+                                  "col": 45
+                                }
+                              }
+                            },
+                            "span": {
+                              "start": {
+                                "row": 23,
+                                "col": 44
+                              },
+                              "end": {
+                                "row": 23,
+                                "col": 45
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 23,
+                            "col": 39
+                          },
+                          "end": {
+                            "row": 23,
+                            "col": 46
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 23,
+                          "col": 39
+                        },
+                        "end": {
+                          "row": 23,
+                          "col": 46
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 23,
+                      "col": 30
+                    },
+                    "end": {
+                      "row": 23,
+                      "col": 47
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 23,
+                  "col": 2
+                },
+                "end": {
+                  "row": 23,
+                  "col": 47
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "shortCode",
+                "span": {
+                  "start": {
+                    "row": 24,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 24,
+                    "col": 11
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 24,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 24,
+                    "col": 18
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "function",
+                        "name": "nanoid",
+                        "args": [
+                          {
+                            "name": null,
+                            "value": {
+                              "kind": "number",
+                              "value": 16,
+                              "span": {
+                                "start": {
+                                  "row": 24,
+                                  "col": 38
+                                },
+                                "end": {
+                                  "row": 24,
+                                  "col": 40
+                                }
+                              }
+                            },
+                            "span": {
+                              "start": {
+                                "row": 24,
+                                "col": 38
+                              },
+                              "end": {
+                                "row": 24,
+                                "col": 40
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 24,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 24,
+                            "col": 41
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 24,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 24,
+                          "col": 41
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 24,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 24,
+                      "col": 42
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 24,
+                  "col": 2
+                },
+                "end": {
+                  "row": 24,
+                  "col": 42
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "sortKey",
+                "span": {
+                  "start": {
+                    "row": 25,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 25,
+                    "col": 9
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 25,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 25,
+                    "col": 18
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "function",
+                        "name": "ulid",
+                        "args": [],
+                        "span": {
+                          "start": {
+                            "row": 25,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 25,
+                            "col": 37
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 25,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 25,
+                          "col": 37
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 25,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 25,
+                      "col": 38
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 25,
+                  "col": 2
+                },
+                "end": {
+                  "row": 25,
+                  "col": 38
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "title",
+                "span": {
+                  "start": {
+                    "row": 26,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 26,
+                    "col": 7
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 26,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 26,
+                    "col": 18
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "string",
+                        "value": "untitled",
+                        "span": {
+                          "start": {
+                            "row": 26,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 26,
+                            "col": 41
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 26,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 26,
+                          "col": 41
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 26,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 26,
+                      "col": 42
+                    }
+                  }
+                },
+                {
+                  "type": "fieldAttribute",
+                  "namespace": "db",
+                  "name": "VarChar",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "number",
+                        "value": 120,
+                        "span": {
+                          "start": {
+                            "row": 26,
+                            "col": 55
+                          },
+                          "end": {
+                            "row": 26,
+                            "col": 58
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 26,
+                          "col": 55
+                        },
+                        "end": {
+                          "row": 26,
+                          "col": 58
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 26,
+                      "col": 43
+                    },
+                    "end": {
+                      "row": 26,
+                      "col": 59
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 26,
+                  "col": 2
+                },
+                "end": {
+                  "row": 26,
+                  "col": 59
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "price",
+                "span": {
+                  "start": {
+                    "row": 27,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 27,
+                    "col": 7
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Decimal",
+                "span": {
+                  "start": {
+                    "row": 27,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 27,
+                    "col": 19
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "number",
+                        "value": 1.5,
+                        "span": {
+                          "start": {
+                            "row": 27,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 27,
+                            "col": 35
+                          }
+                        },
+                        "raw": "1.50"
+                      },
+                      "span": {
+                        "start": {
+                          "row": 27,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 27,
+                          "col": 35
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 27,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 27,
+                      "col": 36
+                    }
+                  }
+                },
+                {
+                  "type": "fieldAttribute",
+                  "namespace": "db",
+                  "name": "Decimal",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "number",
+                        "value": 10,
+                        "span": {
+                          "start": {
+                            "row": 27,
+                            "col": 49
+                          },
+                          "end": {
+                            "row": 27,
+                            "col": 51
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 27,
+                          "col": 49
+                        },
+                        "end": {
+                          "row": 27,
+                          "col": 51
+                        }
+                      }
+                    },
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "number",
+                        "value": 2,
+                        "span": {
+                          "start": {
+                            "row": 27,
+                            "col": 53
+                          },
+                          "end": {
+                            "row": 27,
+                            "col": 54
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 27,
+                          "col": 53
+                        },
+                        "end": {
+                          "row": 27,
+                          "col": 54
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 27,
+                      "col": 37
+                    },
+                    "end": {
+                      "row": 27,
+                      "col": 55
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 27,
+                  "col": 2
+                },
+                "end": {
+                  "row": 27,
+                  "col": 55
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "offset",
+                "span": {
+                  "start": {
+                    "row": 28,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 28,
+                    "col": 8
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 28,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 28,
+                    "col": 15
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "number",
+                        "value": -1,
+                        "span": {
+                          "start": {
+                            "row": 28,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 28,
+                            "col": 33
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 28,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 28,
+                          "col": 33
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 28,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 28,
+                      "col": 34
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 28,
+                  "col": 2
+                },
+                "end": {
+                  "row": 28,
+                  "col": 34
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "views",
+                "span": {
+                  "start": {
+                    "row": 29,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 29,
+                    "col": 7
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "BigInt",
+                "span": {
+                  "start": {
+                    "row": 29,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 29,
+                    "col": 18
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "number",
+                        "value": 0,
+                        "span": {
+                          "start": {
+                            "row": 29,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 29,
+                            "col": 32
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 29,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 29,
+                          "col": 32
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 29,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 29,
+                      "col": 33
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 29,
+                  "col": 2
+                },
+                "end": {
+                  "row": 29,
+                  "col": 33
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "open",
+                "span": {
+                  "start": {
+                    "row": 30,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 30,
+                    "col": 6
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Boolean",
+                "span": {
+                  "start": {
+                    "row": 30,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 30,
+                    "col": 19
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "constant",
+                        "value": "true",
+                        "span": {
+                          "start": {
+                            "row": 30,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 30,
+                            "col": 35
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 30,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 30,
+                          "col": 35
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 30,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 30,
+                      "col": 36
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 30,
+                  "col": 2
+                },
+                "end": {
+                  "row": 30,
+                  "col": 36
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "status",
+                "span": {
+                  "start": {
+                    "row": 31,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 31,
+                    "col": 8
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Status",
+                "span": {
+                  "start": {
+                    "row": 31,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 31,
+                    "col": 18
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "constant",
+                        "value": "OPEN",
+                        "span": {
+                          "start": {
+                            "row": 31,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 31,
+                            "col": 35
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 31,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 31,
+                          "col": 35
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 31,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 31,
+                      "col": 36
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 31,
+                  "col": 2
+                },
+                "end": {
+                  "row": 31,
+                  "col": 36
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "tags",
+                "span": {
+                  "start": {
+                    "row": 32,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 32,
+                    "col": 6
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 32,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 32,
+                    "col": 20
+                  }
+                },
+                "list": true
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "array",
+                        "items": [
+                          {
+                            "kind": "string",
+                            "value": "a",
+                            "span": {
+                              "start": {
+                                "row": 32,
+                                "col": 32
+                              },
+                              "end": {
+                                "row": 32,
+                                "col": 35
+                              }
+                            }
+                          },
+                          {
+                            "kind": "string",
+                            "value": "b",
+                            "span": {
+                              "start": {
+                                "row": 32,
+                                "col": 37
+                              },
+                              "end": {
+                                "row": 32,
+                                "col": 40
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 32,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 32,
+                            "col": 41
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 32,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 32,
+                          "col": 41
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 32,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 32,
+                      "col": 42
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 32,
+                  "col": 2
+                },
+                "end": {
+                  "row": 32,
+                  "col": 42
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "states",
+                "span": {
+                  "start": {
+                    "row": 33,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 33,
+                    "col": 8
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Status",
+                "span": {
+                  "start": {
+                    "row": 33,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 33,
+                    "col": 20
+                  }
+                },
+                "list": true
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "array",
+                        "items": [
+                          {
+                            "kind": "constant",
+                            "value": "OPEN",
+                            "span": {
+                              "start": {
+                                "row": 33,
+                                "col": 32
+                              },
+                              "end": {
+                                "row": 33,
+                                "col": 36
+                              }
+                            }
+                          },
+                          {
+                            "kind": "constant",
+                            "value": "DONE",
+                            "span": {
+                              "start": {
+                                "row": 33,
+                                "col": 38
+                              },
+                              "end": {
+                                "row": 33,
+                                "col": 42
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 33,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 33,
+                            "col": 43
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 33,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 33,
+                          "col": 43
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 33,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 33,
+                      "col": 44
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 33,
+                  "col": 2
+                },
+                "end": {
+                  "row": 33,
+                  "col": 44
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "weights",
+                "span": {
+                  "start": {
+                    "row": 34,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 34,
+                    "col": 9
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Float",
+                "span": {
+                  "start": {
+                    "row": 34,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 34,
+                    "col": 19
+                  }
+                },
+                "list": true
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "array",
+                        "items": [
+                          {
+                            "kind": "number",
+                            "value": 1.5,
+                            "span": {
+                              "start": {
+                                "row": 34,
+                                "col": 32
+                              },
+                              "end": {
+                                "row": 34,
+                                "col": 35
+                              }
+                            },
+                            "raw": "1.5"
+                          },
+                          {
+                            "kind": "number",
+                            "value": 2,
+                            "span": {
+                              "start": {
+                                "row": 34,
+                                "col": 37
+                              },
+                              "end": {
+                                "row": 34,
+                                "col": 38
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 34,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 34,
+                            "col": 39
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 34,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 34,
+                          "col": 39
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 34,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 34,
+                      "col": 40
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 34,
+                  "col": 2
+                },
+                "end": {
+                  "row": 34,
+                  "col": 40
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "data",
+                "span": {
+                  "start": {
+                    "row": 35,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 35,
+                    "col": 6
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Json",
+                "span": {
+                  "start": {
+                    "row": 35,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 35,
+                    "col": 16
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "string",
+                        "value": "{}",
+                        "span": {
+                          "start": {
+                            "row": 35,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 35,
+                            "col": 35
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 35,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 35,
+                          "col": 35
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 35,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 35,
+                      "col": 36
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 35,
+                  "col": 2
+                },
+                "end": {
+                  "row": 35,
+                  "col": 36
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "createdAt",
+                "span": {
+                  "start": {
+                    "row": 36,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 36,
+                    "col": 11
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "DateTime",
+                "span": {
+                  "start": {
+                    "row": 36,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 36,
+                    "col": 20
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "function",
+                        "name": "now",
+                        "args": [],
+                        "span": {
+                          "start": {
+                            "row": 36,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 36,
+                            "col": 36
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 36,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 36,
+                          "col": 36
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 36,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 36,
+                      "col": 37
+                    }
+                  }
+                },
+                {
+                  "type": "fieldAttribute",
+                  "namespace": "db",
+                  "name": "Timestamptz",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "number",
+                        "value": 3,
+                        "span": {
+                          "start": {
+                            "row": 36,
+                            "col": 54
+                          },
+                          "end": {
+                            "row": 36,
+                            "col": 55
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 36,
+                          "col": 54
+                        },
+                        "end": {
+                          "row": 36,
+                          "col": 55
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 36,
+                      "col": 38
+                    },
+                    "end": {
+                      "row": 36,
+                      "col": 56
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 36,
+                  "col": 2
+                },
+                "end": {
+                  "row": 36,
+                  "col": 56
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "serial",
+                "span": {
+                  "start": {
+                    "row": 37,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 37,
+                    "col": 8
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 37,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 37,
+                    "col": 15
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "function",
+                        "name": "dbgenerated",
+                        "args": [
+                          {
+                            "name": null,
+                            "value": {
+                              "kind": "string",
+                              "value": "nextval('ticket_serial')",
+                              "span": {
+                                "start": {
+                                  "row": 37,
+                                  "col": 43
+                                },
+                                "end": {
+                                  "row": 37,
+                                  "col": 69
+                                }
+                              }
+                            },
+                            "span": {
+                              "start": {
+                                "row": 37,
+                                "col": 43
+                              },
+                              "end": {
+                                "row": 37,
+                                "col": 69
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 37,
+                            "col": 31
+                          },
+                          "end": {
+                            "row": 37,
+                            "col": 70
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 37,
+                          "col": 31
+                        },
+                        "end": {
+                          "row": 37,
+                          "col": 70
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 37,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 37,
+                      "col": 71
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 37,
+                  "col": 2
+                },
+                "end": {
+                  "row": 37,
+                  "col": 71
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "location",
+                "span": {
+                  "start": {
+                    "row": 38,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 38,
+                    "col": 10
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "unsupported",
+                "value": "point",
+                "span": {
+                  "start": {
+                    "row": 38,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 38,
+                    "col": 33
+                  }
+                },
+                "optional": true
+              },
+              "attributes": [],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 38,
+                  "col": 2
+                },
+                "end": {
+                  "row": 38,
+                  "col": 33
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "legacy",
+                "span": {
+                  "start": {
+                    "row": 39,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 39,
+                    "col": 8
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 39,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 39,
+                    "col": 16
+                  }
+                },
+                "optional": true
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "ignore",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 39,
+                      "col": 22
+                    },
+                    "end": {
+                      "row": 39,
+                      "col": 29
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 39,
+                  "col": 2
+                },
+                "end": {
+                  "row": 39,
+                  "col": 29
+                }
+              }
+            },
+            {
+              "type": "comment",
+              "text": " A plain comment, skipped.",
+              "span": {
+                "start": {
+                  "row": 40,
+                  "col": 2
+                },
+                "end": {
+                  "row": 40,
+                  "col": 30
+                }
+              }
+            },
+            {
+              "type": "comment",
+              "text": " A block comment. ",
+              "span": {
+                "start": {
+                  "row": 41,
+                  "col": 2
+                },
+                "end": {
+                  "row": 41,
+                  "col": 24
+                }
+              },
+              "block": true
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "notes",
+                "span": {
+                  "start": {
+                    "row": 42,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 42,
+                    "col": 7
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 42,
+                    "col": 12
+                  },
+                  "end": {
+                    "row": 42,
+                    "col": 19
+                  }
+                },
+                "optional": true
+              },
+              "attributes": [],
+              "documentation": [],
+              "comment": {
+                "type": "comment",
+                "text": " Trailing.",
+                "span": {
+                  "start": {
+                    "row": 42,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 42,
+                    "col": 35
+                  }
+                },
+                "doc": true
+              },
+              "span": {
+                "start": {
+                  "row": 42,
+                  "col": 2
+                },
+                "end": {
+                  "row": 42,
+                  "col": 19
+                }
+              }
+            },
+            {
+              "type": "blockAttribute",
+              "namespace": null,
+              "name": "unique",
+              "args": [
+                {
+                  "name": null,
+                  "value": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "constant",
+                        "value": "title",
+                        "span": {
+                          "start": {
+                            "row": 44,
+                            "col": 12
+                          },
+                          "end": {
+                            "row": 44,
+                            "col": 17
+                          }
+                        }
+                      },
+                      {
+                        "kind": "constant",
+                        "value": "status",
+                        "span": {
+                          "start": {
+                            "row": 44,
+                            "col": 19
+                          },
+                          "end": {
+                            "row": 44,
+                            "col": 25
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 44,
+                        "col": 11
+                      },
+                      "end": {
+                        "row": 44,
+                        "col": 26
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 44,
+                      "col": 11
+                    },
+                    "end": {
+                      "row": 44,
+                      "col": 26
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "name",
+                    "span": {
+                      "start": {
+                        "row": 44,
+                        "col": 28
+                      },
+                      "end": {
+                        "row": 44,
+                        "col": 32
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "titleStatus",
+                    "span": {
+                      "start": {
+                        "row": 44,
+                        "col": 34
+                      },
+                      "end": {
+                        "row": 44,
+                        "col": 47
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 44,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 44,
+                      "col": 47
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "map",
+                    "span": {
+                      "start": {
+                        "row": 44,
+                        "col": 49
+                      },
+                      "end": {
+                        "row": 44,
+                        "col": 52
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "ticket_title_status_key",
+                    "span": {
+                      "start": {
+                        "row": 44,
+                        "col": 54
+                      },
+                      "end": {
+                        "row": 44,
+                        "col": 79
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 44,
+                      "col": 49
+                    },
+                    "end": {
+                      "row": 44,
+                      "col": 79
+                    }
+                  }
+                }
+              ],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 44,
+                  "col": 2
+                },
+                "end": {
+                  "row": 44,
+                  "col": 80
+                }
+              }
+            },
+            {
+              "type": "blockAttribute",
+              "namespace": null,
+              "name": "index",
+              "args": [
+                {
+                  "name": null,
+                  "value": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "function",
+                        "name": "title",
+                        "args": [
+                          {
+                            "name": {
+                              "value": "ops",
+                              "span": {
+                                "start": {
+                                  "row": 45,
+                                  "col": 17
+                                },
+                                "end": {
+                                  "row": 45,
+                                  "col": 20
+                                }
+                              }
+                            },
+                            "value": {
+                              "kind": "function",
+                              "name": "raw",
+                              "args": [
+                                {
+                                  "name": null,
+                                  "value": {
+                                    "kind": "string",
+                                    "value": "text_pattern_ops",
+                                    "span": {
+                                      "start": {
+                                        "row": 45,
+                                        "col": 26
+                                      },
+                                      "end": {
+                                        "row": 45,
+                                        "col": 44
+                                      }
+                                    }
+                                  },
+                                  "span": {
+                                    "start": {
+                                      "row": 45,
+                                      "col": 26
+                                    },
+                                    "end": {
+                                      "row": 45,
+                                      "col": 44
+                                    }
+                                  }
+                                }
+                              ],
+                              "span": {
+                                "start": {
+                                  "row": 45,
+                                  "col": 22
+                                },
+                                "end": {
+                                  "row": 45,
+                                  "col": 45
+                                }
+                              }
+                            },
+                            "span": {
+                              "start": {
+                                "row": 45,
+                                "col": 17
+                              },
+                              "end": {
+                                "row": 45,
+                                "col": 45
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 45,
+                            "col": 11
+                          },
+                          "end": {
+                            "row": 45,
+                            "col": 46
+                          }
+                        }
+                      },
+                      {
+                        "kind": "function",
+                        "name": "createdAt",
+                        "args": [
+                          {
+                            "name": {
+                              "value": "sort",
+                              "span": {
+                                "start": {
+                                  "row": 45,
+                                  "col": 58
+                                },
+                                "end": {
+                                  "row": 45,
+                                  "col": 62
+                                }
+                              }
+                            },
+                            "value": {
+                              "kind": "constant",
+                              "value": "Desc",
+                              "span": {
+                                "start": {
+                                  "row": 45,
+                                  "col": 64
+                                },
+                                "end": {
+                                  "row": 45,
+                                  "col": 68
+                                }
+                              }
+                            },
+                            "span": {
+                              "start": {
+                                "row": 45,
+                                "col": 58
+                              },
+                              "end": {
+                                "row": 45,
+                                "col": 68
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 45,
+                            "col": 48
+                          },
+                          "end": {
+                            "row": 45,
+                            "col": 69
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 45,
+                        "col": 10
+                      },
+                      "end": {
+                        "row": 45,
+                        "col": 70
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 45,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 45,
+                      "col": 70
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "map",
+                    "span": {
+                      "start": {
+                        "row": 45,
+                        "col": 72
+                      },
+                      "end": {
+                        "row": 45,
+                        "col": 75
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "ticket_title_idx",
+                    "span": {
+                      "start": {
+                        "row": 45,
+                        "col": 77
+                      },
+                      "end": {
+                        "row": 45,
+                        "col": 95
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 45,
+                      "col": 72
+                    },
+                    "end": {
+                      "row": 45,
+                      "col": 95
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "type",
+                    "span": {
+                      "start": {
+                        "row": 45,
+                        "col": 97
+                      },
+                      "end": {
+                        "row": 45,
+                        "col": 101
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "constant",
+                    "value": "BTree",
+                    "span": {
+                      "start": {
+                        "row": 45,
+                        "col": 103
+                      },
+                      "end": {
+                        "row": 45,
+                        "col": 108
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 45,
+                      "col": 97
+                    },
+                    "end": {
+                      "row": 45,
+                      "col": 108
+                    }
+                  }
+                }
+              ],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 45,
+                  "col": 2
+                },
+                "end": {
+                  "row": 45,
+                  "col": 109
+                }
+              }
+            },
+            {
+              "type": "blockAttribute",
+              "namespace": null,
+              "name": "index",
+              "args": [
+                {
+                  "name": null,
+                  "value": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "function",
+                        "name": "data",
+                        "args": [
+                          {
+                            "name": {
+                              "value": "ops",
+                              "span": {
+                                "start": {
+                                  "row": 46,
+                                  "col": 16
+                                },
+                                "end": {
+                                  "row": 46,
+                                  "col": 19
+                                }
+                              }
+                            },
+                            "value": {
+                              "kind": "constant",
+                              "value": "JsonbPathOps",
+                              "span": {
+                                "start": {
+                                  "row": 46,
+                                  "col": 21
+                                },
+                                "end": {
+                                  "row": 46,
+                                  "col": 33
+                                }
+                              }
+                            },
+                            "span": {
+                              "start": {
+                                "row": 46,
+                                "col": 16
+                              },
+                              "end": {
+                                "row": 46,
+                                "col": 33
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 46,
+                            "col": 11
+                          },
+                          "end": {
+                            "row": 46,
+                            "col": 34
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 46,
+                        "col": 10
+                      },
+                      "end": {
+                        "row": 46,
+                        "col": 35
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 46,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 46,
+                      "col": 35
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "type",
+                    "span": {
+                      "start": {
+                        "row": 46,
+                        "col": 37
+                      },
+                      "end": {
+                        "row": 46,
+                        "col": 41
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "constant",
+                    "value": "Gin",
+                    "span": {
+                      "start": {
+                        "row": 46,
+                        "col": 43
+                      },
+                      "end": {
+                        "row": 46,
+                        "col": 46
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 46,
+                      "col": 37
+                    },
+                    "end": {
+                      "row": 46,
+                      "col": 46
+                    }
+                  }
+                }
+              ],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 46,
+                  "col": 2
+                },
+                "end": {
+                  "row": 46,
+                  "col": 47
+                }
+              }
+            },
+            {
+              "type": "blockAttribute",
+              "namespace": null,
+              "name": "index",
+              "args": [
+                {
+                  "name": null,
+                  "value": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "function",
+                        "name": "offset",
+                        "args": [
+                          {
+                            "name": {
+                              "value": "sort",
+                              "span": {
+                                "start": {
+                                  "row": 47,
+                                  "col": 18
+                                },
+                                "end": {
+                                  "row": 47,
+                                  "col": 22
+                                }
+                              }
+                            },
+                            "value": {
+                              "kind": "constant",
+                              "value": "Asc",
+                              "span": {
+                                "start": {
+                                  "row": 47,
+                                  "col": 24
+                                },
+                                "end": {
+                                  "row": 47,
+                                  "col": 27
+                                }
+                              }
+                            },
+                            "span": {
+                              "start": {
+                                "row": 47,
+                                "col": 18
+                              },
+                              "end": {
+                                "row": 47,
+                                "col": 27
+                              }
+                            }
+                          }
+                        ],
+                        "span": {
+                          "start": {
+                            "row": 47,
+                            "col": 11
+                          },
+                          "end": {
+                            "row": 47,
+                            "col": 28
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 47,
+                        "col": 10
+                      },
+                      "end": {
+                        "row": 47,
+                        "col": 29
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 47,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 47,
+                      "col": 29
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "name",
+                    "span": {
+                      "start": {
+                        "row": 47,
+                        "col": 31
+                      },
+                      "end": {
+                        "row": 47,
+                        "col": 35
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "ticket_offset_idx",
+                    "span": {
+                      "start": {
+                        "row": 47,
+                        "col": 37
+                      },
+                      "end": {
+                        "row": 47,
+                        "col": 56
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 47,
+                      "col": 31
+                    },
+                    "end": {
+                      "row": 47,
+                      "col": 56
+                    }
+                  }
+                }
+              ],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 47,
+                  "col": 2
+                },
+                "end": {
+                  "row": 47,
+                  "col": 57
+                }
+              }
+            },
+            {
+              "type": "blockAttribute",
+              "namespace": null,
+              "name": "map",
+              "args": [
+                {
+                  "name": null,
+                  "value": {
+                    "kind": "string",
+                    "value": "tickets",
+                    "span": {
+                      "start": {
+                        "row": 48,
+                        "col": 8
+                      },
+                      "end": {
+                        "row": 48,
+                        "col": 17
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 48,
+                      "col": 8
+                    },
+                    "end": {
+                      "row": 48,
+                      "col": 17
+                    }
+                  }
+                }
+              ],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 48,
+                  "col": 2
+                },
+                "end": {
+                  "row": 48,
+                  "col": 18
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 19,
+              "col": 0
+            },
+            "end": {
+              "row": 49,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "model",
+          "name": {
+            "value": "Assignment",
+            "span": {
+              "start": {
+                "row": 51,
+                "col": 6
+              },
+              "end": {
+                "row": 51,
+                "col": 16
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "ticketId",
+                "span": {
+                  "start": {
+                    "row": 52,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 52,
+                    "col": 10
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 52,
+                    "col": 11
+                  },
+                  "end": {
+                    "row": 52,
+                    "col": 17
+                  }
+                }
+              },
+              "attributes": [],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 52,
+                  "col": 2
+                },
+                "end": {
+                  "row": 52,
+                  "col": 17
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "userId",
+                "span": {
+                  "start": {
+                    "row": 53,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 53,
+                    "col": 8
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 53,
+                    "col": 11
+                  },
+                  "end": {
+                    "row": 53,
+                    "col": 14
+                  }
+                }
+              },
+              "attributes": [],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 53,
+                  "col": 2
+                },
+                "end": {
+                  "row": 53,
+                  "col": 14
+                }
+              }
+            },
+            {
+              "type": "blockAttribute",
+              "namespace": null,
+              "name": "id",
+              "args": [
+                {
+                  "name": null,
+                  "value": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "constant",
+                        "value": "ticketId",
+                        "span": {
+                          "start": {
+                            "row": 55,
+                            "col": 8
+                          },
+                          "end": {
+                            "row": 55,
+                            "col": 16
+                          }
+                        }
+                      },
+                      {
+                        "kind": "constant",
+                        "value": "userId",
+                        "span": {
+                          "start": {
+                            "row": 55,
+                            "col": 18
+                          },
+                          "end": {
+                            "row": 55,
+                            "col": 24
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 55,
+                        "col": 7
+                      },
+                      "end": {
+                        "row": 55,
+                        "col": 25
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 55,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 55,
+                      "col": 25
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "name",
+                    "span": {
+                      "start": {
+                        "row": 55,
+                        "col": 27
+                      },
+                      "end": {
+                        "row": 55,
+                        "col": 31
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "ticketUser",
+                    "span": {
+                      "start": {
+                        "row": 55,
+                        "col": 33
+                      },
+                      "end": {
+                        "row": 55,
+                        "col": 45
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 55,
+                      "col": 27
+                    },
+                    "end": {
+                      "row": 55,
+                      "col": 45
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "map",
+                    "span": {
+                      "start": {
+                        "row": 55,
+                        "col": 47
+                      },
+                      "end": {
+                        "row": 55,
+                        "col": 50
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "assignment_pk",
+                    "span": {
+                      "start": {
+                        "row": 55,
+                        "col": 52
+                      },
+                      "end": {
+                        "row": 55,
+                        "col": 67
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 55,
+                      "col": 47
+                    },
+                    "end": {
+                      "row": 55,
+                      "col": 67
+                    }
+                  }
+                }
+              ],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 55,
+                  "col": 2
+                },
+                "end": {
+                  "row": 55,
+                  "col": 68
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 51,
+              "col": 0
+            },
+            "end": {
+              "row": 56,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "model",
+          "name": {
+            "value": "Archive",
+            "span": {
+              "start": {
+                "row": 58,
+                "col": 6
+              },
+              "end": {
+                "row": 58,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 59,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 59,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 59,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 59,
+                    "col": 10
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 59,
+                      "col": 31
+                    },
+                    "end": {
+                      "row": 59,
+                      "col": 34
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 59,
+                  "col": 2
+                },
+                "end": {
+                  "row": 59,
+                  "col": 34
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "geom",
+                "span": {
+                  "start": {
+                    "row": 60,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 60,
+                    "col": 6
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "unsupported",
+                "value": "geometry",
+                "span": {
+                  "start": {
+                    "row": 60,
+                    "col": 7
+                  },
+                  "end": {
+                    "row": 60,
+                    "col": 30
+                  }
+                }
+              },
+              "attributes": [],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 60,
+                  "col": 2
+                },
+                "end": {
+                  "row": 60,
+                  "col": 30
+                }
+              }
+            },
+            {
+              "type": "blockAttribute",
+              "namespace": null,
+              "name": "ignore",
+              "args": null,
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 62,
+                  "col": 2
+                },
+                "end": {
+                  "row": 62,
+                  "col": 10
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 58,
+              "col": 0
+            },
+            "end": {
+              "row": 63,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 63,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "hand/resolve-sqlserver.prisma",
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "comment",
+          "text": " What resolve() reads, on SQL Server: clustered keys and indexes, and named default constraints.",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 98
+            }
+          }
+        },
+        {
+          "type": "datasource",
+          "name": {
+            "value": "db",
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 11
+              },
+              "end": {
+                "row": 3,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "sqlserver",
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 24
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 2
+                },
+                "end": {
+                  "row": 4,
+                  "col": 24
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 3,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "model",
+          "name": {
+            "value": "Order",
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 6
+              },
+              "end": {
+                "row": 7,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 13
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": [
+                    {
+                      "name": {
+                        "value": "clustered",
+                        "span": {
+                          "start": {
+                            "row": 8,
+                            "col": 23
+                          },
+                          "end": {
+                            "row": 8,
+                            "col": 32
+                          }
+                        }
+                      },
+                      "value": {
+                        "kind": "constant",
+                        "value": "false",
+                        "span": {
+                          "start": {
+                            "row": 8,
+                            "col": 34
+                          },
+                          "end": {
+                            "row": 8,
+                            "col": 39
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 8,
+                          "col": 23
+                        },
+                        "end": {
+                          "row": 8,
+                          "col": 39
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 8,
+                      "col": 19
+                    },
+                    "end": {
+                      "row": 8,
+                      "col": 40
+                    }
+                  }
+                },
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "function",
+                        "name": "autoincrement",
+                        "args": [],
+                        "span": {
+                          "start": {
+                            "row": 8,
+                            "col": 50
+                          },
+                          "end": {
+                            "row": 8,
+                            "col": 65
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 8,
+                          "col": 50
+                        },
+                        "end": {
+                          "row": 8,
+                          "col": 65
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 8,
+                      "col": 41
+                    },
+                    "end": {
+                      "row": 8,
+                      "col": 66
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 2
+                },
+                "end": {
+                  "row": 8,
+                  "col": 66
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "number",
+                "span": {
+                  "start": {
+                    "row": 9,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 9,
+                    "col": 8
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 9,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 9,
+                    "col": 16
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "unique",
+                  "args": [
+                    {
+                      "name": {
+                        "value": "clustered",
+                        "span": {
+                          "start": {
+                            "row": 9,
+                            "col": 27
+                          },
+                          "end": {
+                            "row": 9,
+                            "col": 36
+                          }
+                        }
+                      },
+                      "value": {
+                        "kind": "constant",
+                        "value": "true",
+                        "span": {
+                          "start": {
+                            "row": 9,
+                            "col": 38
+                          },
+                          "end": {
+                            "row": 9,
+                            "col": 42
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 9,
+                          "col": 27
+                        },
+                        "end": {
+                          "row": 9,
+                          "col": 42
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 9,
+                      "col": 19
+                    },
+                    "end": {
+                      "row": 9,
+                      "col": 43
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 9,
+                  "col": 2
+                },
+                "end": {
+                  "row": 9,
+                  "col": 43
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "placed",
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 8
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "DateTime",
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 18
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "function",
+                        "name": "now",
+                        "args": [],
+                        "span": {
+                          "start": {
+                            "row": 10,
+                            "col": 28
+                          },
+                          "end": {
+                            "row": 10,
+                            "col": 33
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 10,
+                          "col": 28
+                        },
+                        "end": {
+                          "row": 10,
+                          "col": 33
+                        }
+                      }
+                    },
+                    {
+                      "name": {
+                        "value": "map",
+                        "span": {
+                          "start": {
+                            "row": 10,
+                            "col": 35
+                          },
+                          "end": {
+                            "row": 10,
+                            "col": 38
+                          }
+                        }
+                      },
+                      "value": {
+                        "kind": "string",
+                        "value": "order_placed_default",
+                        "span": {
+                          "start": {
+                            "row": 10,
+                            "col": 40
+                          },
+                          "end": {
+                            "row": 10,
+                            "col": 62
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 10,
+                          "col": 35
+                        },
+                        "end": {
+                          "row": 10,
+                          "col": 62
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 10,
+                      "col": 19
+                    },
+                    "end": {
+                      "row": 10,
+                      "col": 63
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 10,
+                  "col": 2
+                },
+                "end": {
+                  "row": 10,
+                  "col": 63
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "status",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 8
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "String",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 16
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "default",
+                  "args": [
+                    {
+                      "name": null,
+                      "value": {
+                        "kind": "string",
+                        "value": "new",
+                        "span": {
+                          "start": {
+                            "row": 11,
+                            "col": 28
+                          },
+                          "end": {
+                            "row": 11,
+                            "col": 33
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 11,
+                          "col": 28
+                        },
+                        "end": {
+                          "row": 11,
+                          "col": 33
+                        }
+                      }
+                    },
+                    {
+                      "name": {
+                        "value": "map",
+                        "span": {
+                          "start": {
+                            "row": 11,
+                            "col": 35
+                          },
+                          "end": {
+                            "row": 11,
+                            "col": 38
+                          }
+                        }
+                      },
+                      "value": {
+                        "kind": "string",
+                        "value": "order_status_default",
+                        "span": {
+                          "start": {
+                            "row": 11,
+                            "col": 40
+                          },
+                          "end": {
+                            "row": 11,
+                            "col": 62
+                          }
+                        }
+                      },
+                      "span": {
+                        "start": {
+                          "row": 11,
+                          "col": 35
+                        },
+                        "end": {
+                          "row": 11,
+                          "col": 62
+                        }
+                      }
+                    }
+                  ],
+                  "span": {
+                    "start": {
+                      "row": 11,
+                      "col": 19
+                    },
+                    "end": {
+                      "row": 11,
+                      "col": 63
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 11,
+                  "col": 2
+                },
+                "end": {
+                  "row": 11,
+                  "col": 63
+                }
+              }
+            },
+            {
+              "type": "blockAttribute",
+              "namespace": null,
+              "name": "index",
+              "args": [
+                {
+                  "name": null,
+                  "value": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "constant",
+                        "value": "placed",
+                        "span": {
+                          "start": {
+                            "row": 13,
+                            "col": 11
+                          },
+                          "end": {
+                            "row": 13,
+                            "col": 17
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 13,
+                        "col": 10
+                      },
+                      "end": {
+                        "row": 13,
+                        "col": 18
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 13,
+                      "col": 10
+                    },
+                    "end": {
+                      "row": 13,
+                      "col": 18
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "clustered",
+                    "span": {
+                      "start": {
+                        "row": 13,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 13,
+                        "col": 29
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "constant",
+                    "value": "false",
+                    "span": {
+                      "start": {
+                        "row": 13,
+                        "col": 31
+                      },
+                      "end": {
+                        "row": 13,
+                        "col": 36
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 13,
+                      "col": 20
+                    },
+                    "end": {
+                      "row": 13,
+                      "col": 36
+                    }
+                  }
+                }
+              ],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 13,
+                  "col": 2
+                },
+                "end": {
+                  "row": 13,
+                  "col": 37
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 7,
+              "col": 0
+            },
+            "end": {
+              "row": 14,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "model",
+          "name": {
+            "value": "Line",
+            "span": {
+              "start": {
+                "row": 16,
+                "col": 6
+              },
+              "end": {
+                "row": 16,
+                "col": 10
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "orderId",
+                "span": {
+                  "start": {
+                    "row": 17,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 17,
+                    "col": 9
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 17,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 17,
+                    "col": 13
+                  }
+                }
+              },
+              "attributes": [],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 17,
+                  "col": 2
+                },
+                "end": {
+                  "row": 17,
+                  "col": 13
+                }
+              }
+            },
+            {
+              "type": "field",
+              "name": {
+                "value": "item",
+                "span": {
+                  "start": {
+                    "row": 18,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 18,
+                    "col": 6
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 18,
+                    "col": 10
+                  },
+                  "end": {
+                    "row": 18,
+                    "col": 13
+                  }
+                }
+              },
+              "attributes": [],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 18,
+                  "col": 2
+                },
+                "end": {
+                  "row": 18,
+                  "col": 13
+                }
+              }
+            },
+            {
+              "type": "blockAttribute",
+              "namespace": null,
+              "name": "id",
+              "args": [
+                {
+                  "name": null,
+                  "value": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "constant",
+                        "value": "orderId",
+                        "span": {
+                          "start": {
+                            "row": 20,
+                            "col": 8
+                          },
+                          "end": {
+                            "row": 20,
+                            "col": 15
+                          }
+                        }
+                      },
+                      {
+                        "kind": "constant",
+                        "value": "item",
+                        "span": {
+                          "start": {
+                            "row": 20,
+                            "col": 17
+                          },
+                          "end": {
+                            "row": 20,
+                            "col": 21
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 20,
+                        "col": 7
+                      },
+                      "end": {
+                        "row": 20,
+                        "col": 22
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 20,
+                      "col": 7
+                    },
+                    "end": {
+                      "row": 20,
+                      "col": 22
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "value": "clustered",
+                    "span": {
+                      "start": {
+                        "row": 20,
+                        "col": 24
+                      },
+                      "end": {
+                        "row": 20,
+                        "col": 33
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "constant",
+                    "value": "true",
+                    "span": {
+                      "start": {
+                        "row": 20,
+                        "col": 35
+                      },
+                      "end": {
+                        "row": 20,
+                        "col": 39
+                      }
+                    }
+                  },
+                  "span": {
+                    "start": {
+                      "row": 20,
+                      "col": 24
+                    },
+                    "end": {
+                      "row": 20,
+                      "col": 39
+                    }
+                  }
+                }
+              ],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 20,
+                  "col": 2
+                },
+                "end": {
+                  "row": 20,
+                  "col": 40
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 16,
+              "col": 0
+            },
+            "end": {
+              "row": 21,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 21,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
     "name": "hand/views.prisma",
     "ast": {
       "type": "document",

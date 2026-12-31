@@ -1,0 +1,63 @@
+// What resolve() reads, on PostgreSQL: defaults of every kind, ids and uniques with their names,
+// index arguments, Unsupported and ignored fields and models, and documentation in its forms.
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// The state of a ticket.
+enum Status {
+  /// Not started.
+  OPEN
+  DONE /// Finished.
+
+  @@map("ticket_status")
+}
+
+/// A ticket.
+/// Second line.
+model Ticket {
+  /// The id.
+
+  id        String    @id @default(uuid(4))
+  slug      String    @unique @default(cuid(2))
+  shortCode String    @default(nanoid(16))
+  sortKey   String    @default(ulid())
+  title     String    @default("untitled") @db.VarChar(120)
+  price     Decimal   @default(1.50) @db.Decimal(10, 2)
+  offset    Int       @default(-1)
+  views     BigInt    @default(0)
+  open      Boolean   @default(true)
+  status    Status    @default(OPEN)
+  tags      String[]  @default(["a", "b"])
+  states    Status[]  @default([OPEN, DONE])
+  weights   Float[]   @default([1.5, 2])
+  data      Json      @default("{}")
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  serial    Int       @default(dbgenerated("nextval('ticket_serial')"))
+  location  Unsupported("point")?
+  legacy    Int?      @ignore
+  // A plain comment, skipped.
+  /* A block comment. */
+  notes     String?   /// Trailing.
+
+  @@unique([title, status], name: "titleStatus", map: "ticket_title_status_key")
+  @@index([title(ops: raw("text_pattern_ops")), createdAt(sort: Desc)], map: "ticket_title_idx", type: BTree)
+  @@index([data(ops: JsonbPathOps)], type: Gin)
+  @@index([offset(sort: Asc)], name: "ticket_offset_idx")
+  @@map("tickets")
+}
+
+model Assignment {
+  ticketId String
+  userId   Int
+
+  @@id([ticketId, userId], name: "ticketUser", map: "assignment_pk")
+}
+
+model Archive {
+  id   Int                     @id
+  geom Unsupported("geometry")
+
+  @@ignore
+}
