@@ -408,6 +408,35 @@ model B {
     ]);
   });
 
+  it("leaves out a relation whose @relation doesn't read", () => {
+    const { model, errors } = run(pg(USER_POST.replace("fields: [authorId]", "fields: [nope]")));
+    expect(errors).not.toEqual([]);
+    expect(model.relations).toEqual([]);
+    expect(model.models.flatMap((m) => m.fields.map((f) => f.relation))).toEqual([null, null, null, null, null]);
+  });
+
+  it("keeps a relation inferred twice once, when an earlier error stops the checks that would drop both", () => {
+    const text = pg(`model A {
+  id  Int  @id
+  bId Int? @unique
+  b   B?   @relation(fields: [bId], references: [id])
+}
+
+model B {
+  id  Int  @id
+  aId Int? @unique
+  a   A?   @relation(fields: [aId], references: [id])
+  x   Nope
+}
+`);
+    const { model, errors } = run(text);
+    expect(errors.map((e) => e.start.row)).toEqual([15]);
+    expect(model.relations.map((r) => r.ends.map((e) => `${e.model}.${e.field}`))).toEqual([["A.b", "B.a"]]);
+    expect(model.models.flatMap((m) => m.fields.filter((f) => f.kind === "relation").map((f) => f.relation))).toEqual([
+      0, 0,
+    ]);
+  });
+
   it("reports ambiguous relations between two models", () => {
     const text = pg(`model User {
   id      Int    @id

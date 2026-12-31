@@ -646,12 +646,10 @@ export const SEMANTIC: readonly SemanticEntry[] = [
     category: "relations",
     line: 8,
     text: mongo(
-      MONGO_M2M.replace("  tagIds String[] @db.ObjectId\n", "  tagIds String[] @db.ObjectId\n")
-        .replace(
-          "  postIds String[] @db.ObjectId\n",
-          "  postIds String[] @db.ObjectId\n  code    String   @unique @db.ObjectId\n",
-        )
-        .replace("references: [id])\n}\n\nmodel Tag", "references: [code])\n}\n\nmodel Tag"),
+      MONGO_M2M.replace(
+        "  postIds String[] @db.ObjectId\n",
+        "  postIds String[] @db.ObjectId\n  code    String   @unique @db.ObjectId\n",
+      ).replace("references: [id])\n}\n\nmodel Tag", "references: [code])\n}\n\nmodel Tag"),
     ),
   },
   {
