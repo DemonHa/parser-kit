@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import config from "../../../../scripts/prisma-oracle.json";
 import { CORPUS, mutatedEntries, schemaFiles } from "../corpus/corpus";
 import { classify } from "./classes";
-import { allMutants, mutantsOf, textHash } from "./mutants";
+import { allMutants, mutantsOf, setHash, textHash } from "./mutants";
 import { formatGolden, GOLDEN_PATH, readGolden } from "./verdicts";
 
 const doc =
@@ -46,14 +46,43 @@ describe("mutantsOf", () => {
 describe("the corpus's mutants", () => {
   const mutants = allMutants();
 
-  it("draw only from the valid single-file documents of the mutated groups", () => {
+  it("draw only from the valid documents of the mutated groups, every file of a set included", () => {
     const sources = new Set(mutants.map((m) => m.source));
     expect([...sources].sort()).toEqual(
       mutatedEntries()
-        .map((e) => e.path)
+        .flatMap((e) => schemaFiles(e).map(([path]) => path))
         .sort(),
     );
+    expect(mutatedEntries().filter((e) => e.group === "multi")).toHaveLength(3);
     expect(CORPUS.some((e) => e.group === "engine-tests" && sources.has(e.path))).toBe(false);
+  });
+
+  it("give a set file's mutant the whole set, in order, with only that file mutated, and hash the whole set", () => {
+    for (const entry of mutatedEntries().filter((e) => e.files !== undefined)) {
+      const files = schemaFiles(entry);
+      for (const [k, [path, text]] of files.entries()) {
+        const own = mutants.filter((m) => m.source === path);
+        expect(own.map((m) => m.text)).toEqual(mutantsOf(path, text).map((m) => m.text));
+        for (const mutant of own) {
+          const expected = files.map((file, j) => (j === k ? ([path, mutant.text] as const) : file));
+          expect(mutant.files).toEqual(expected);
+          expect(mutant.hash).toBe(setHash(expected));
+        }
+      }
+    }
+    expect(mutants.filter((m) => m.files === undefined).every((m) => m.hash === textHash(m.text))).toBe(true);
+  });
+
+  it("change a set mutant's hash when a sibling, the file list or its order changes", () => {
+    const a = [
+      ["s/a.prisma", "model A {\n  id Int @id\n}\n"],
+      ["s/b.prisma", "model B {\n  id Int @id\n}\n"],
+    ] as const;
+    const hash = setHash(a);
+    expect(setHash([a[0], [a[1][0], `${a[1][1]}\n`]])).not.toBe(hash);
+    expect(setHash([a[1], a[0]])).not.toBe(hash);
+    expect(setHash([a[0]])).not.toBe(hash);
+    expect(setHash([a[0], ["s/c.prisma", a[1][1]]])).not.toBe(hash);
   });
 
   it(`stay under the cap of ${config.mutantCap}`, () => {

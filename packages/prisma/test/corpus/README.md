@@ -93,7 +93,7 @@ seed the semantic checks of later slices and are checked whole, never mutated.
 
 ## multi
 
-Schema folders (`prismaSchemaFolder`). None of the real projects above uses one, so two are hand-made:
+Schema folders (`prismaSchemaFolder`), each checked whole, and mutated a file at a time (each mutant asked with its whole folder). None of the real projects above uses one, so two are hand-made:
 
 | Folder | Source | Licence |
 |---|---|---|
