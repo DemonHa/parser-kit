@@ -28,7 +28,7 @@ path. The printer comes next too.
 
 ### What `resolve()` doesn't check
 
-As the engine does, and on purpose:
+Checks the engine makes that `resolve()` leaves out on purpose:
 
 - native types per connector (which `@db.X` exist and their arguments): `nativeType` is kept as written;
 - connector capabilities, apart from composite types outside MongoDB and CockroachDB's `sequence()`;

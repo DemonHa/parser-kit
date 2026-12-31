@@ -364,6 +364,14 @@ describe("errors", () => {
     expect(errorsOf(mongo('type T {\n  t T?\n}\nmodel A {\n  id String @id @map("_id")\n  t T\n}\n'))).toEqual([]);
   });
 
+  it("ends on a cycle its walk enters past its first type, and still reports it", { timeout: 2000 }, () => {
+    const text = mongo(
+      'type A {\n  b B\n}\ntype B {\n  c C\n}\ntype C {\n  d D\n}\ntype D {\n  c C\n}\nmodel M {\n  id String @id @map("_id")\n  a A\n}\n',
+    );
+    expect(errorsOf(text).length).toBeGreaterThan(0);
+    expect(errorsOf(text).every((e) => e.includes("holds itself"))).toBe(true);
+  });
+
   it("reports defaults that don't fit", () => {
     expect(errorsOf(pg('model A {\n  id Int @id\n  a Int @default("x")\n}\n'))).toEqual([
       '7: Expected a Int default but found a string ("x")',

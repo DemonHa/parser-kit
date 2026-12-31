@@ -144,8 +144,8 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
 - **Syntax errors only in `diagnose`.** Semantic checks live in `resolve()` and mirror the engine's, and no more.
 - **`resolve()`** (declarations so far; relations are the next slice) ports the engine's passes in its order:
   names, types, attributes (an attribute set is visited by name; what no visit takes is unknown, and an argument no
-  visit takes is not an argument), then the validations (unique criteria, database-name clashes, composite types
-  outside MongoDB, unknown default functions, native-type prefixes), which run only when nothing earlier failed, as
+  visit takes is not an argument), then the validations (unique criteria, keys with no fields, key client names, database-name clashes for models and enums,
+  composite types outside MongoDB and composite cycles, unknown default functions, native-type prefixes), which run only when nothing earlier failed, as
   the engine returns early. A construct behind a preview feature gets a warning, never an error, and stops nothing.
   For a document, errors and warnings are plain `ParseError`s, sorted by position; for a schema folder
   (`PrismaSchemaFiles`, one namespace across its files) they are `FileError`s, in file order, then by position, and

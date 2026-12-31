@@ -1111,7 +1111,8 @@ const nativeArg = (expression: Expression): string =>
 
 /**
  * A composite type that holds itself through required fields, as the engine walks them: each type's
- * required fields, depth first, from the last; an error on the field that closes the cycle.
+ * required fields, depth first, from the last; an error on the field that closes the cycle. The walk
+ * enters each type once per root, so it ends on any schema.
  */
 const checkCompositeCycles = (
   report: Reporter,
@@ -1134,7 +1135,9 @@ const checkCompositeCycles = (
     const type = states.get(field)?.type;
     if (type?.kind !== "composite") continue;
     if (type.target === owner || visited[0] === type.target) errors.push({ type: type.target, field });
-    else {
+    // Unlike the engine's walk, never enter a type twice from one root: a cycle that doesn't pass
+    // through the first type would otherwise be walked forever. It is still reported from its own types' roots.
+    else if (!visited.includes(type.target)) {
       visited.push(type.target);
       for (const next of required(type.target)) stack.push({ field: next, owner: type.target, root: false });
     }
