@@ -157,7 +157,8 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   parses, `resolve` errs exactly when an engine has a semantic error of these categories (`config`, `connector`,
   `not-checked` and relations-only answers are excluded and counted; an `attributes` error on a datasource or
   generator line, a value of the wrong kind in configuration, counts as `config`). Its counts are pinned; there is no allowlisted
-  difference yet (one would be an R-n entry, with its reason, there and in the README).
+  difference yet (one would be an R-n entry, with its reason, there and in the README); the composite-cycle walk's,
+  which no engine answer can show, is in the README.
 - **Every intended difference from the engine** goes in the differential's allowlist (`DIFFERENCES` in
   `test/acceptance.test.ts`) with a reason and in the README's "Differences from Prisma" list. The differential's
   summary test pins its counts; a moved number is called out in the PR.

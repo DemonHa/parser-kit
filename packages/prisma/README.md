@@ -35,6 +35,10 @@ Checks the engine makes that `resolve()` leaves out on purpose:
 - datasource and generator configuration (`url`, `env()`, providers, preview feature names);
 - database name lengths and constraint-name clashes per provider, and `lint`'s deprecations.
 
+`resolve()` differs from the engine in one place: its walk for composite types that hold themselves enters each
+type once per starting field. The engine's walk can loop for ever on a required cycle it enters past its first type
+(`A → B → C → D → C`), and reports a field reached by two paths twice; `resolve()` reports the cycle, once.
+
 Where the engine stops early on one of these (a configuration error, say), it never reaches its model-level
 validations; `resolve()` doesn't see that error, so it may report a validation error the engine doesn't.
 

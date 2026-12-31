@@ -341,6 +341,13 @@ describe("errors", () => {
     expect(errorsOf(pg("model A {\n  a Int[]\n  b Int\n  @@unique([a, b])\n}\n"))).toEqual([]);
   });
 
+  it("judges a composite path's unique criterion by its last field, as the engine does", () => {
+    expect(errorsOf(mongo("type T {\n  b String?\n}\nmodel N {\n  a T\n  @@unique([a.b])\n}\n"))).toEqual([
+      "8: The model N needs a unique criterion on required fields: @id, @unique, @@id or @@unique",
+    ]);
+    expect(errorsOf(mongo("type T {\n  b String\n}\nmodel N {\n  a T?\n  @@unique([a.b])\n}\n"))).toEqual([]);
+  });
+
   it("reports a custom id or unique name that a field, or another name, already has", () => {
     expect(errorsOf(pg('model A {\n  id Int @id\n  b Int\n  @@unique([b, id], name: "b")\n}\n'))).toEqual([
       "5: The name b of a @@unique is already a field's name in A",

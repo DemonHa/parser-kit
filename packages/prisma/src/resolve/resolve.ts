@@ -526,8 +526,10 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
     const relations: string[] = [];
     const found: FieldState[] = [];
     const fieldNamed = (name: string) => state.fields.find((f) => f.ast.name.value === name);
+    const seen = new Set<string>();
     for (const item of read) {
       let root: FieldState | undefined;
+      let leaf: FieldState | undefined;
       if (item.path.includes(".")) {
         const parts = item.path.split(".");
         root = fieldNamed(parts[0]!);
@@ -545,13 +547,15 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
         }
         let type: CompositeType = root.type.target;
         let bad: string | null = null;
+        leaf = root;
         for (let i = 1; i < parts.length; i++) {
           const next = fieldsOf(type).find((f) => f.name.value === parts[i]);
           if (next === undefined) {
             bad = `${parts[i]} in type ${type.name.value}`;
             break;
           }
-          const nextType = states.get(next)?.type;
+          leaf = states.get(next);
+          const nextType = leaf?.type;
           if (nextType?.kind === "composite") type = nextType.target;
           else if (i < parts.length - 1) {
             bad = item.path;
@@ -573,11 +577,13 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
           continue;
         }
       }
-      if (read.filter((r) => r.path === item.path).length > 1 && found.includes(root)) {
+      if (seen.has(item.path)) {
         report.error(`${display(attribute)} names the field ${item.path} twice`, attribute.span);
         return null;
       }
-      found.push(root);
+      seen.add(item.path);
+      // A composite path counts by its last field, as the engine's unique criteria do.
+      found.push(leaf ?? root);
     }
     if (unknown.length > 0)
       report.error(
