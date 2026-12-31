@@ -31,8 +31,20 @@ const SETS: [string, Case[]][] = [
     "recovered malformed trees",
     MALFORMED.map(({ name, text }) => ({ name, tree: () => prismaSchema.diagnose(text).ast })),
   ],
-  ["corpus mutants", allMutants().map(({ id, text }) => ({ name: id, tree: () => treeOf(text) }))],
 ];
+
+// The mutants come in sets of 10 from one source document, so no test nears vitest's 5 s limit on a
+// busy runner: ~2,400 mutants in one test ran past it on CI, and a large document's 50 take ~0.3 s locally.
+const CHUNK = 10;
+const bySource = new Map<string, Case[]>();
+for (const { id, source, text } of allMutants()) {
+  const cases = bySource.get(source) ?? [];
+  cases.push({ name: id, tree: () => treeOf(text) });
+  bySource.set(source, cases);
+}
+for (const [source, cases] of bySource)
+  for (let at = 0; at < cases.length; at += CHUNK)
+    SETS.push([`mutants ${at}-${at + CHUNK - 1} of ${source}`, cases.slice(at, at + CHUNK)]);
 
 describe.each(SETS)("%s", (_set, cases) => {
   it.each(OPTIONS.map((options) => [JSON.stringify(options), options] as const))(
