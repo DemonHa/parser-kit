@@ -1,5 +1,101 @@
 [
   {
+    "name": "database-io/schema.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/attributes/cuid/reject_string_argument.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/attributes/cuid/string_column_with_int_2_arg_valid.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/attributes/index/indexes_on_relation_fields_must_error.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/attributes/index/sqlite_disallows_unique_length_prefix.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/attributes/index/unknown_field.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/attributes/map/duplicate_models_with_map_on_both_sides.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/attributes/map/map_must_error_for_relation_fields.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/attributes/nanoid/require_minimum_value.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/attributes/schema/multiple_schemas_valid.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/attributes/schema/non_existing_schema.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/capabilities/mongodb_does_not_support_autoincrement.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/capabilities/mongodb_supports_composite_types.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/comments/mixed_line_docs_field_block.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/comments/multi_line_block.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/comments/muti_line_field.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/comments/single_line_block.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/comments/single_line_docs_field_block.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/comments/single_line_field.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/composite_types/ignore_field_attribute_is_not_allowed.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/composite_types/index_attributes_on_composite_types.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/composite_types/map_field_attribute_is_allowed.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/composite_types/relation_field_attribute_not_allowed.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/composite_types/unique_index_field_clash.prisma",
+    "errors": []
+  },
+  {
     "name": "engine-tests/datasource/url_named_arg.prisma",
     "errors": []
   },
@@ -8,7 +104,147 @@
     "errors": []
   },
   {
+    "name": "engine-tests/enums/value_with_non_ascii_ident_should_not_error.prisma",
+    "errors": []
+  },
+  {
     "name": "engine-tests/generator/missing_property_value.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/models/field_with_non_ascii_ident_should_not_error.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/models/field_with_same_map_should_not_error.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/models/model_with_non_ascii_ident_should_not_error.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/relations/model_has_relation_to_a_view.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/relations/relation_field_with_ignored_or_unspported_fields_does_not_need_ignore.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/relations/set_null_is_not_valid_on_required_fields.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/relations/set_null_still_valid_on_optional_fields.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/relations/views_m2m.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/types/mongodb/invalid_int_usage_in_model.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/types/mongodb/invalid_string_usage_in_type.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/views/basic_view.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/views/duplicate_field.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/views/duplicate_view_names.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/views/field_name_starts_with_number.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/views/garbage_field_definition.prisma",
+    "errors": [
+      {
+        "message": "Expected a type but found a new line (12:5)",
+        "end": {
+          "row": 13,
+          "col": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "engine-tests/views/name_starts_with_number.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/views/no_preview_feature.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/views/reserved_name.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/accelerate-accelerate-hacker-news.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/databases-cockroachdb.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/databases-mongodb.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/databases-postgresql-supabase.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/databases-sql-server.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/databases-turso.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/orm-ai-sdk-nextjs.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/orm-authjs-nextjs.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/orm-betterauth-nextjs.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/orm-graphql-auth.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/orm-postgis-express.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/orm-starter.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/orm-testing-express.prisma",
+    "errors": []
+  },
+  {
+    "name": "examples/orm-typedsql.prisma",
     "errors": []
   },
   {
@@ -33,6 +269,114 @@
   },
   {
     "name": "hand/config-values.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/composite-types-mongodb.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/enums.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/keywords-as-names.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/models-attributes-mysql.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/models-attributes-postgresql.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/models-basic.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/models-comments.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/views.prisma",
+    "errors": []
+  },
+  {
+    "name": "multi/align_blocks/User.prisma",
+    "errors": []
+  },
+  {
+    "name": "multi/align_blocks/db.prisma",
+    "errors": []
+  },
+  {
+    "name": "multi/database-io/boards.prisma",
+    "errors": []
+  },
+  {
+    "name": "multi/database-io/db.prisma",
+    "errors": []
+  },
+  {
+    "name": "multi/database-io/teams.prisma",
+    "errors": []
+  },
+  {
+    "name": "multi/database-io/users.prisma",
+    "errors": []
+  },
+  {
+    "name": "multi/shop/catalog.prisma",
+    "errors": []
+  },
+  {
+    "name": "multi/shop/enums.prisma",
+    "errors": []
+  },
+  {
+    "name": "multi/shop/orders.prisma",
+    "errors": []
+  },
+  {
+    "name": "multi/shop/schema.prisma",
+    "errors": []
+  },
+  {
+    "name": "real/blitz-app.prisma",
+    "errors": []
+  },
+  {
+    "name": "real/create-redwood-app.prisma",
+    "errors": []
+  },
+  {
+    "name": "real/create-t3-app-base.prisma",
+    "errors": []
+  },
+  {
+    "name": "real/create-t3-app-with-auth-planetscale.prisma",
+    "errors": []
+  },
+  {
+    "name": "real/create-t3-app-with-auth.prisma",
+    "errors": []
+  },
+  {
+    "name": "real/create-t3-app-with-better-auth.prisma",
+    "errors": []
+  },
+  {
+    "name": "real/prisma-docs-generator.prisma",
+    "errors": []
+  },
+  {
+    "name": "real/umami-mysql.prisma",
+    "errors": []
+  },
+  {
+    "name": "real/umami-postgresql.prisma",
     "errors": []
   },
   {
@@ -382,7 +726,7 @@
     "source": "generator a {\n} x\n",
     "errors": [
       {
-        "message": "Expected \"datasource\" or \"generator\" but found \"x\" (2:2)",
+        "message": "Expected \"datasource\", \"generator\", \"model\", \"enum\", \"type\" or \"view\" but found \"x\" (2:2)",
         "end": {
           "row": 2,
           "col": 3
@@ -439,7 +783,7 @@
     "source": "generator a {\n} }\n",
     "errors": [
       {
-        "message": "Expected \"datasource\" or \"generator\" but found \"}\" (2:2)",
+        "message": "Expected \"datasource\", \"generator\", \"model\", \"enum\", \"type\" or \"view\" but found \"}\" (2:2)",
         "end": {
           "row": 2,
           "col": 3
@@ -2066,7 +2410,7 @@
     "source": "Generator client {\n  provider = \"x\"\n}\n",
     "errors": [
       {
-        "message": "Expected \"datasource\" or \"generator\" but found \"Generator\" (1:0)",
+        "message": "Expected \"datasource\", \"generator\", \"model\", \"enum\", \"type\" or \"view\" but found \"Generator\" (1:0)",
         "end": {
           "row": 1,
           "col": 9
@@ -2093,7 +2437,7 @@
     "source": "foo {\n  a = 1\n}\ngenerator g {\n}\n",
     "errors": [
       {
-        "message": "Expected \"datasource\" or \"generator\" but found \"foo\" (1:0)",
+        "message": "Expected \"datasource\", \"generator\", \"model\", \"enum\", \"type\" or \"view\" but found \"foo\" (1:0)",
         "end": {
           "row": 1,
           "col": 3
@@ -2146,28 +2490,2172 @@
     }
   },
   {
-    "name": "model, for now",
-    "source": "model A {\n  id Int @id\n}\n",
+    "name": "field with a colon",
+    "source": "model A {\n  id: Int @id\n}\n",
     "errors": [
       {
-        "message": "Expected \"datasource\" or \"generator\" but found \"model\" (1:0)",
+        "message": "Expected a type but found \":\" (2:4)",
         "end": {
-          "row": 1,
+          "row": 2,
           "col": 5
         }
       }
     ],
     "ast": {
       "type": "document",
-      "members": [],
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
       "span": {
         "start": {
-          "row": 4,
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "field with !",
+    "source": "model A {\n  id Int! @id\n}\n",
+    "errors": [
+      {
+        "message": "Unexpected character \"!\" (2:8)",
+        "end": {
+          "row": 2,
+          "col": 9
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "legacy list type",
+    "source": "model A {\n  id Int @id\n  b [Int]\n}\n",
+    "errors": [
+      {
+        "message": "Expected a type but found \"[\" (3:4)",
+        "end": {
+          "row": 3,
+          "col": 5
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
           "col": 0
         },
         "end": {
           "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "field with no type",
+    "source": "model A {\n  id Int @id\n  b @unique\n}\n",
+    "errors": [
+      {
+        "message": "Expected a type but found \"@\" (3:4)",
+        "end": {
+          "row": 3,
+          "col": 5
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
           "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "space inside []",
+    "source": "model A {\n  id Int @id\n  b Int[ ]\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"]\" right after \"[\" but found a space (3:8)",
+        "end": {
+          "row": 3,
+          "col": 9
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "? before []",
+    "source": "model A {\n  id Int @id\n  b Int?[]\n}\n",
+    "errors": [
+      {
+        "message": "Expected an attribute or a new line but found \"[\" (3:8)",
+        "end": {
+          "row": 3,
+          "col": 9
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "spaced Unsupported",
+    "source": "model A {\n  id Int @id\n  b Unsupported (\"x\")\n}\n",
+    "errors": [
+      {
+        "message": "Expected an attribute or a new line but found \"(\" (3:16)",
+        "end": {
+          "row": 3,
+          "col": 17
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "Unsupported with a number",
+    "source": "model A {\n  id Int @id\n  b Unsupported(1)\n}\n",
+    "errors": [
+      {
+        "message": "Expected a string but found \"1\" (3:16)",
+        "end": {
+          "row": 3,
+          "col": 17
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "path as a type",
+    "source": "model A {\n  id Int @id\n  b db.String\n}\n",
+    "errors": [
+      {
+        "message": "Expected an attribute or a new line but found \".\" (3:6)",
+        "end": {
+          "row": 3,
+          "col": 7
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "two fields on a line",
+    "source": "model A {\n  id Int @id b Int\n}\n",
+    "errors": [
+      {
+        "message": "Expected an attribute or a new line but found \"b\" (2:13)",
+        "end": {
+          "row": 2,
+          "col": 14
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "block attribute after a field",
+    "source": "model A {\n  id Int @id @@map(\"x\")\n}\n",
+    "errors": [
+      {
+        "message": "Expected an attribute or a new line but found \"@@\" (2:13)",
+        "end": {
+          "row": 2,
+          "col": 15
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "field attribute alone",
+    "source": "model A {\n  id Int @id\n  @map(\"x\")\n}\n",
+    "errors": [
+      {
+        "message": "Expected a field, a block attribute or \"}\" but found \"@\" (3:2)",
+        "end": {
+          "row": 3,
+          "col": 3
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "empty block attribute",
+    "source": "model A {\n  id Int @id\n  @@\n}\n",
+    "errors": [
+      {
+        "message": "Expected an attribute name but found a new line (3:4)",
+        "end": {
+          "row": 4,
+          "col": 0
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "spaced attribute path",
+    "source": "model A {\n  b String @db. VarChar(2)\n}\n",
+    "errors": [
+      {
+        "message": "Expected an attribute or a new line but found \"VarChar\" (2:16)",
+        "end": {
+          "row": 2,
+          "col": 23
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "attribute arguments across lines",
+    "source": "model A {\n  id Int @id @default(\n  1)\n}\n",
+    "errors": [
+      {
+        "message": "Expected an argument or \")\" but found a new line (2:22)",
+        "end": {
+          "row": 3,
+          "col": 0
+        }
+      },
+      {
+        "message": "Expected a type but found \")\" (3:3)",
+        "end": {
+          "row": 3,
+          "col": 4
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "comment before an attribute",
+    "source": "model A {\n  id Int /* c */ @id\n}\n",
+    "errors": [
+      {
+        "message": "Expected a new line but found \"@\" (2:17)",
+        "end": {
+          "row": 2,
+          "col": 18
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "type alias",
+    "source": "type A = String\nmodel B {\n  id Int @id\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"{\" but found \"=\" (1:7)",
+        "end": {
+          "row": 1,
+          "col": 8
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "B",
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 6
+              },
+              "end": {
+                "row": 2,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 8
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 2
+                },
+                "end": {
+                  "row": 3,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 2,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "field after { in a model",
+    "source": "model A { id Int @id\n}\n",
+    "errors": [
+      {
+        "message": "Expected a new line after \"{\" but found \"id\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 12
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 2,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "} after a field",
+    "source": "model A {\n  id Int @id }\n",
+    "errors": [
+      {
+        "message": "Expected \"}\" to close this block but found the end of input (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      },
+      {
+        "message": "Expected an attribute or a new line but found \"}\" (2:13)",
+        "end": {
+          "row": 2,
+          "col": 14
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 9
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    }
+  },
+  {
+    "name": "unclosed model",
+    "source": "model A {\n  id Int @id\n",
+    "errors": [
+      {
+        "message": "Expected \"}\" to close this block but found the end of input (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "A",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 6
+              },
+              "end": {
+                "row": 1,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 8
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 12
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 2,
+          "col": 12
+        }
+      }
+    }
+  },
+  {
+    "name": "failed model header with keyword-named fields",
+    "source": "model A B {\n  id Int @id\n  type String\n  model String\n  view String\n}\nmodel C {\n  id Int @id\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"{\" but found \"B\" (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "model",
+          "name": {
+            "value": "C",
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 6
+              },
+              "end": {
+                "row": 7,
+                "col": 7
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "field",
+              "name": {
+                "value": "id",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 4
+                  }
+                }
+              },
+              "fieldType": {
+                "kind": "named",
+                "name": "Int",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 8
+                  }
+                }
+              },
+              "attributes": [
+                {
+                  "type": "fieldAttribute",
+                  "namespace": null,
+                  "name": "id",
+                  "args": null,
+                  "span": {
+                    "start": {
+                      "row": 8,
+                      "col": 9
+                    },
+                    "end": {
+                      "row": 8,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 2
+                },
+                "end": {
+                  "row": 8,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 7,
+              "col": 0
+            },
+            "end": {
+              "row": 9,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 7,
+          "col": 0
+        },
+        "end": {
+          "row": 9,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "two enum values on a line",
+    "source": "enum E {\n  A B\n}\n",
+    "errors": [
+      {
+        "message": "Expected an attribute or a new line but found \"B\" (2:4)",
+        "end": {
+          "row": 2,
+          "col": 5
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "enum",
+          "name": {
+            "value": "E",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "typed enum value",
+    "source": "enum E {\n  A Int\n}\n",
+    "errors": [
+      {
+        "message": "Expected an attribute or a new line but found \"Int\" (2:4)",
+        "end": {
+          "row": 2,
+          "col": 7
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "enum",
+          "name": {
+            "value": "E",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "block attribute after an enum value",
+    "source": "enum E {\n  A @@map(\"x\")\n}\n",
+    "errors": [
+      {
+        "message": "Expected an attribute or a new line but found \"@@\" (2:4)",
+        "end": {
+          "row": 2,
+          "col": 6
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "enum",
+          "name": {
+            "value": "E",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "string enum value",
+    "source": "enum E {\n  \"A\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected a value, a block attribute or \"}\" but found a string (2:2)",
+        "end": {
+          "row": 2,
+          "col": 5
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "enum",
+          "name": {
+            "value": "E",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 6
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
         }
       }
     }
@@ -2177,7 +4665,7 @@
     "source": "}\n",
     "errors": [
       {
-        "message": "Expected \"datasource\" or \"generator\" but found \"}\" (1:0)",
+        "message": "Expected \"datasource\", \"generator\", \"model\", \"enum\", \"type\" or \"view\" but found \"}\" (1:0)",
         "end": {
           "row": 1,
           "col": 1
@@ -2204,7 +4692,7 @@
     "source": "foo bar\ngenerator g {\n  p = \"x\"\n}\n",
     "errors": [
       {
-        "message": "Expected \"datasource\" or \"generator\" but found \"foo\" (1:0)",
+        "message": "Expected \"datasource\", \"generator\", \"model\", \"enum\", \"type\" or \"view\" but found \"foo\" (1:0)",
         "end": {
           "row": 1,
           "col": 3

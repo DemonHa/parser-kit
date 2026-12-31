@@ -25,6 +25,14 @@ start their line, so the oracle's normalisation finds them (`../oracle/normalise
 | `hand/config-values.prisma` | Every kind of value: numbers, negatives, paths, calls, nested arrays, Unicode and keyword keys |
 | `hand/config-providers.prisma` | A MongoDB datasource and community generators |
 | `hand/config-keywords.prisma` | Block keywords as block names |
+| `hand/models-basic.prisma` | A blog: every scalar type, optional and list fields, ids, defaults and relations |
+| `hand/models-attributes-postgresql.prisma` | PostgreSQL: every field and block attribute, index arguments (`sort`, `ops`, `raw`, `type`), native types, `@@schema` |
+| `hand/models-attributes-mysql.prisma` | MySQL: `@@fulltext`, index `length`, MySQL native types |
+| `hand/models-comments.prisma` | Comments in every place a model or enum body allows: docs, trailing, after `{` and `}`, above a block attribute |
+| `hand/enums.prisma` | Enums with mapped values and names, schemas, enum defaults and lists |
+| `hand/views.prisma` | Views behind the `views` preview feature |
+| `hand/composite-types-mongodb.prisma` | MongoDB composite types, `auto()` and `@db.ObjectId` keys |
+| `hand/keywords-as-names.prisma` | Block keywords, `Unsupported`, `true` and `false` as model, field, type and enum-value names |
 
 ## database-io
 

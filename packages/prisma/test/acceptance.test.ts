@@ -17,7 +17,6 @@
 import type { ParseError } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
 import { prismaSchema } from "../src/index";
-import { schemaFiles } from "./corpus/corpus";
 import { COVERED } from "./covered";
 import { classify } from "./oracle/classes";
 import { ask, ENGINE_VERSIONS, type EngineVersion, loadEngines } from "./oracle/engines";
@@ -127,7 +126,7 @@ const loaded = loadEngines();
 const skipped = loaded.ok ? "" : ` (skipped: ${loaded.reason})`;
 
 const covered = COVERED;
-const mutants = allMutants().filter((mutant) => covered.some((entry) => entry.path === mutant.source));
+const mutants = allMutants();
 
 const tally = (outcomes: Outcome[]) => {
   const counts: Record<string, number> = {};
@@ -173,8 +172,8 @@ describe("the acceptance differential: mutants (engine answers from verdicts.gol
   const golden = readGolden();
   const outcomes = mutants.map((mutant) => [mutant, compare(mutant.text, golden[mutant.id]!, !mutant.exempt)] as const);
 
-  it("covers every mutant of the covered documents", () => {
-    expect(mutants.length).toBe(covered.filter((e) => e.group === "hand").length * 50);
+  it("covers every mutant, each of a covered document", () => {
+    expect(mutants.filter((mutant) => !covered.some((document) => document.name === mutant.source))).toEqual([]);
     for (const mutant of mutants) expect(golden[mutant.id]?.hash, mutant.id).toBe(mutant.hash);
   });
 
@@ -186,17 +185,30 @@ describe("the acceptance differential: mutants (engine answers from verdicts.gol
   });
 
   it("pins the counts", () => {
-    expect(tally(outcomes.map(([, outcome]) => outcome))).toEqual({ agreed: 294, "hidden-from-7": 5, "D-1": 1 });
+    expect(tally(outcomes.map(([, outcome]) => outcome))).toEqual({ agreed: 1884, "hidden-from-7": 13, "D-1": 3 });
   });
 });
 
 describe.skipIf(!loaded.ok)(`the acceptance differential: the covered documents, asked live${skipped}`, () => {
-  it.each(covered.map((entry) => [entry.path, entry] as const))("%s", (_, entry) => {
-    const [[path, text]] = schemaFiles(entry) as [[string, string]];
+  const outcomes = new Map<string, Outcome>();
+  const live = (name: string, text: string): Outcome => {
     if (!loaded.ok) throw new Error(loaded.reason);
+    const cached = outcomes.get(name);
+    if (cached !== undefined) return cached;
     const answer = {} as EngineAnswer;
     for (const version of ENGINE_VERSIONS)
-      answer[version] = ask(loaded.engines[version], [[path, text]]).map((e) => [e.line, e.message] as GoldenError);
-    expect(compare(text, answer)).toEqual({ kind: "agreed" });
+      answer[version] = ask(loaded.engines[version], [[name, text]]).map((e) => [e.line, e.message] as GoldenError);
+    const outcome = compare(text, answer);
+    outcomes.set(name, outcome);
+    return outcome;
+  };
+
+  it.each(covered.map((document) => [document.name, document] as const))("%s", (name, document) => {
+    expect(live(name, document.text).kind).not.toBe("mismatch");
+  });
+
+  it("pins the counts", () => {
+    const all = covered.map((document) => live(document.name, document.text));
+    expect(tally(all)).toEqual({ agreed: 93 });
   });
 });

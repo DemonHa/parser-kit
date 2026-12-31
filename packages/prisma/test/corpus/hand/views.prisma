@@ -1,0 +1,31 @@
+// Views, behind the `views` preview feature, next to the models they read.
+
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["views"]
+}
+
+model Order {
+  id       Int     @id @default(autoincrement())
+  total    Decimal
+  customer String
+}
+
+/// Totals per customer.
+view CustomerTotal {
+  customer String  @unique
+  total    Decimal
+  orders   Int
+
+  @@map("customer_totals")
+}
+
+view RecentOrder {
+  id       Int     @unique
+  total    Decimal
+  customer String?
+}

@@ -1,0 +1,34 @@
+// Enums with mapped values, mapped names, schemas, and a model that uses them.
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["base", "billing"]
+}
+
+enum Role {
+  USER
+  ADMIN     @map("admin")
+  SUPPORT   @map("support_agent")
+
+  @@schema("base")
+}
+
+/// How an invoice stands.
+enum InvoiceState {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+
+  @@map("invoice_state")
+  @@schema("billing")
+}
+
+model Member {
+  id    Int          @id
+  role  Role         @default(USER)
+  state InvoiceState @default(DRAFT)
+  roles Role[]       @default([USER, ADMIN])
+
+  @@schema("base")
+}

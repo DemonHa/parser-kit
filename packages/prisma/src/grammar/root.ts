@@ -13,6 +13,8 @@ import {
   takeDocumentation,
 } from "./common";
 import { type Datasource, type Generator, readConfigBlock } from "./config";
+import { type Enum, readEnum } from "./enum";
+import { type CompositeType, type Model, readModelBlock, type View } from "./model";
 import { report, skipToBlock } from "./recovery";
 
 // The top level: a document is a run of blocks, each led by its keyword, with comments and blank
@@ -30,9 +32,13 @@ interface BlockKind {
 export const BLOCKS: readonly BlockKind[] = [
   { keyword: "datasource", read: readConfigBlock },
   { keyword: "generator", read: readConfigBlock },
+  { keyword: "model", read: readModelBlock },
+  { keyword: "enum", read: readEnum },
+  { keyword: "type", read: readModelBlock },
+  { keyword: "view", read: readModelBlock },
 ];
 
-export type Block = Datasource | Generator;
+export type Block = Datasource | Generator | Model | Enum | CompositeType | View;
 export type TopMember = Block | Comment;
 
 export interface PrismaDocument {
@@ -42,7 +48,7 @@ export interface PrismaDocument {
   span: Span;
 }
 
-// `"datasource" or "generator"`. Pure, so a bundle that doesn't parse drops it.
+// `"datasource", "generator", "model", "enum", "type" or "view"`. Pure, so a bundle that doesn't parse drops it.
 const EXPECTED_BLOCK = /* @__PURE__ */ (() =>
   BLOCKS.map((block) => `"${block.keyword}"`)
     .join(", ")
@@ -50,7 +56,9 @@ const EXPECTED_BLOCK = /* @__PURE__ */ (() =>
 
 // Under `diagnose`, a bad line is reported, and parsing resumes at the next line whose first token is
 // a block keyword: the lines between (a failed header's body, a `word { … }` block, stray `}` lines)
-// are part of that one error, much as the engine reads a `word {` block as one error.
+// are part of that one error, much as the engine reads a `word {` block as one error. Inside the body
+// of a failed header (`model A B {`), a keyword resumes only at the very start of its line, up to the
+// line that starts with `}` (see `skipToBlock` in recovery.ts).
 const startsBlock = (token: { type: string; value: string }): boolean =>
   token.type === "ident" && BLOCKS.some((block) => block.keyword === token.value);
 

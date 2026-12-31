@@ -1,0 +1,33 @@
+// MongoDB: composite types embedded in models, ObjectId keys and `auto()` defaults.
+
+datasource db {
+  provider = "mongodb"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+type Address {
+  street String
+  city   String
+  zip    String? @map("postal_code")
+  geo    Point?
+}
+
+type Point {
+  lat Float
+  lng Float
+}
+
+model Company {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  address   Address
+  branches  Address[]
+  ownerIds  String[]  @db.ObjectId
+  createdAt DateTime  @default(now())
+
+  @@unique([address.city, name])
+  @@map("companies")
+}

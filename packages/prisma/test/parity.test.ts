@@ -1,8 +1,7 @@
 import { ParseError } from "@parser-kit/core";
 import { expect, it } from "vitest";
 import { prismaSchema } from "../src/index";
-import { schemaFiles } from "./corpus/corpus";
-import { COVERED } from "./covered";
+import { COVERED, SYNTAX_INVALID } from "./covered";
 import { MALFORMED } from "./malformed";
 
 // --- byte-exact parity harness ---
@@ -30,10 +29,7 @@ const serialise = (entries: unknown[]) => `${JSON.stringify(entries, null, 2)}\n
 // `message` already carries the start position; `end` is not in it.
 const describeError = (error: ParseError) => ({ message: error.message, end: error.end });
 
-const documents = COVERED.map((entry) => {
-  const [[path, text]] = schemaFiles(entry) as [[string, string]];
-  return { name: path, text };
-});
+const documents = COVERED.map(({ name, text, syntaxValid }) => ({ name, text, syntaxValid }));
 
 it("names every document and malformed entry uniquely", () => {
   const names = [...documents, ...MALFORMED].map((sample) => sample.name);
@@ -41,7 +37,9 @@ it("names every document and malformed entry uniquely", () => {
 });
 
 it("parses the covered corpus to byte-identical ASTs", async () => {
-  const entries = documents.map(({ name, text }) => ({ name, ast: capture(() => prismaSchema.parse(text)) }));
+  const entries = documents
+    .filter((document) => document.syntaxValid)
+    .map(({ name, text }) => ({ name, ast: capture(() => prismaSchema.parse(text)) }));
   expect(entries.filter((entry) => threw(entry.ast)).map((entry) => entry.name)).toEqual([]);
   await expect(serialise(entries)).toMatchFileSnapshot("./parity.ast.golden.json");
 });
@@ -51,7 +49,10 @@ it("reports byte-identical diagnostics for the corpus and for malformed input", 
   const valid = documents.map(({ name, text }) => {
     const result = capture(() => prismaSchema.diagnose(text));
     if (threw(result)) return { name, ...result };
-    if (JSON.stringify(result.ast) !== JSON.stringify(capture(() => prismaSchema.parse(text))))
+    if (
+      result.errors.length === 0 &&
+      JSON.stringify(result.ast) !== JSON.stringify(capture(() => prismaSchema.parse(text)))
+    )
       astMismatches.push(name);
     return { name, errors: result.errors.map(describeError) };
   });
@@ -67,7 +68,10 @@ it("reports byte-identical diagnostics for the corpus and for malformed input", 
   }));
 
   expect([...valid, ...malformed].filter(threw).map((entry) => entry.name)).toEqual([]);
-  expect(valid.filter((entry) => !threw(entry) && entry.errors.length > 0).map((entry) => entry.name)).toEqual([]);
+  // Only the documents covered.ts lists as syntax-invalid have errors.
+  expect(valid.filter((entry) => !threw(entry) && entry.errors.length > 0).map((entry) => entry.name)).toEqual([
+    ...SYNTAX_INVALID,
+  ]);
   expect(malformed.filter((entry) => !threw(entry) && entry.errors.length === 0).map((entry) => entry.name)).toEqual(
     [],
   );

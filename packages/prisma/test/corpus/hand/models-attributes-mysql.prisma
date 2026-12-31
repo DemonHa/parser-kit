@@ -1,0 +1,23 @@
+// MySQL: fulltext indexes, index lengths, hash indexes and MySQL native types.
+
+datasource db {
+  provider = "mysql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Article {
+  id      Int      @id @default(autoincrement()) @db.UnsignedInt
+  slug    String   @unique(length: 100) @db.VarChar(255)
+  title   String   @db.VarChar(200)
+  body    String   @db.LongText
+  rating  Int      @default(0) @db.TinyInt
+  price   Decimal? @db.Decimal(8, 2)
+  created DateTime @default(now()) @db.DateTime(0)
+
+  @@fulltext([title, body], map: "article_search")
+  @@index([title(length: 20, sort: Asc)])
+  @@map("articles")
+}
