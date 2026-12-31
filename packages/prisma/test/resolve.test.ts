@@ -251,6 +251,10 @@ describe("errors", () => {
     expect(errorsOf(pg("model A {\n  id Int @id\n  id Int\n}\n"))).toEqual(["7: The model A has the field id twice"]);
   });
 
+  it("keeps block keywords usable as model and enum names: they aren't reserved", () => {
+    expect(errorsOf(pg("model model {\n  id Int @id\n}\nenum view {\n  A\n}\n"))).toEqual([]);
+  });
+
   it("reports bad and reserved names", () => {
     expect(errorsOf(pg("model A {\n  id Int @id\n  a-b Int\n}\n"))).toEqual([
       '7: The name of a field can\'t hold "-": a-b',
@@ -451,16 +455,21 @@ describe("schema folders", () => {
     ]);
   });
 
-  it("gives errors and warnings in file order, then by position", () => {
+  it("gives errors and warnings in file order, then by position, duplicate paths included", () => {
     const { errors, warnings } = folder(
-      ["a.prisma", "model A {\n  id Int @id\n  x Nope\n}\n"],
-      ["b.prisma", pg("model B {\n  id Int @id\n  y Nope\n}\nview V {\n  id Int @unique\n}\n")],
+      ["x.prisma", pg("model A {\n  id Int @id\n  a Nope\n}\nview V {\n  id Int @unique\n}\n")],
+      ["y.prisma", "model B {\n  id Int @id\n  b Nope\n}\n"],
+      ["x.prisma", "model C {\n  c Nope\n  id Int @id\n}\nview W {\n  id Int @unique\n}\n"],
     );
     expect(errors.map((e) => [e.path, e.error.start.row])).toEqual([
-      ["a.prisma", 3],
-      ["b.prisma", 7],
+      ["x.prisma", 7],
+      ["y.prisma", 3],
+      ["x.prisma", 2],
     ]);
-    expect(warnings.map((e) => [e.path, e.error.start.row])).toEqual([["b.prisma", 9]]);
+    expect(warnings.map((e) => [e.path, e.error.start.row])).toEqual([
+      ["x.prisma", 9],
+      ["x.prisma", 5],
+    ]);
   });
 
   it("allows one datasource across the files", () => {

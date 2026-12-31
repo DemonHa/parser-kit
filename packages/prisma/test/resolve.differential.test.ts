@@ -1,8 +1,8 @@
 // The resolve differential (the plan's §3.3.2 and §3.3.3), against both Prisma engines.
 //
 // 1. DMMF: every covered document both engines accept resolves with no errors, and its model, projected
-//    onto DMMF's shape (resolve/projection.ts), equals each engine's `get_dmmf` datamodel. The files of
-//    a schema folder (`multi`) are left out: read alone, they refer to other files' types.
+//    onto DMMF's shape (resolve/projection.ts), equals each engine's `get_dmmf` datamodel; so does every
+//    schema folder (`multi`), resolved and asked whole (its files, read alone, refer to each other).
 
 import { describe, expect, it } from "vitest";
 import { prismaSchema } from "../src/index";
@@ -153,9 +153,19 @@ type Outcome =
   | "excluded-relations"
   | { mismatch: string };
 
-/** An engine's answer, with each error's place as `path:line` (a path-less golden error is in `home`). */
-const answerOf = (errors: GoldenError[], home: string) => {
-  const classes = errors.map(([line, message, path]) => ({ at: `${path ?? home}:${line}`, ...classify(message) }));
+/**
+ * An engine's answer, with each error's place as `path:line` (a path-less golden error is in `home`). A
+ * message the classifier can't place by its text alone (a value of the wrong kind, `classes.ts`'s
+ * `attributes`) counts as `config` on a datasource or generator line (`configLines`), which resolve() doesn't check.
+ */
+const answerOf = (errors: GoldenError[], home: string, configLines: ReadonlySet<string> = new Set()) => {
+  const classes = errors.map(([line, message, path]) => {
+    const at = `${path ?? home}:${line}`;
+    const classified = classify(message);
+    return configLines.has(at) && classified.class === "semantic"
+      ? { at, class: "config" as const }
+      : { at, ...classified };
+  });
   return {
     syntax: classes.some((c) => c.class === "syntax"),
     excluded: classes.some((c) => c.class === "config" || c.class === "connector" || c.class === "not-checked"),
@@ -175,7 +185,12 @@ export const compareResolve = (
   home: string = files[0]![0],
 ): Outcome => {
   const diagnosed = prismaSchema.diagnoseFiles(files.map(([path, text]) => ({ path, text })));
-  const answers = ENGINE_VERSIONS.map((v) => answerOf(answer[v], home));
+  const configLines = new Set<string>();
+  for (const file of diagnosed.schema.files)
+    for (const block of file.ast.members)
+      if (block.type === "datasource" || block.type === "generator")
+        for (let row = block.span.start.row; row <= block.span.end.row; row++) configLines.add(`${file.path}:${row}`);
+  const answers = ENGINE_VERSIONS.map((v) => answerOf(answer[v], home, configLines));
   if (diagnosed.errors.length > 0 || answers.some((a) => a.syntax)) return "excluded-syntax";
   if (answers.some((a) => a.excluded)) return "excluded-config";
   if (answers.every((a) => a.semantic.length === 0 && a.relations)) return "excluded-relations";
@@ -201,6 +216,14 @@ export const compareResolve = (
   if (first !== undefined) return { mismatch: `the engines accept; we report ${at(first)}: ${first.error.msg}` };
   return "agreed-valid";
 };
+
+describe("compareResolve", () => {
+  it("counts an engine error on a datasource or generator line as config, whatever its text", () => {
+    const text = 'datasource db {\n  provider = "postgresql"\n  schemas = [1]\n}\n';
+    const error: GoldenError = [3, "Expected a string value, but received numeric value `1`."];
+    expect(compareResolve([["a.prisma", text]], { "6": [error], "7": [error] })).toBe("excluded-config");
+  });
+});
 
 describe("the semantic differential: mutants (engine answers from verdicts.golden.json)", () => {
   const golden = readGolden();

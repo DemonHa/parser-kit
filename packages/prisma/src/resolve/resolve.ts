@@ -139,32 +139,32 @@ export interface SchemaDocument {
   document: PrismaDocument;
 }
 
-/** Every span in a tree, mapped to its file: what reports and sources take their path from. */
-const indexSpans = (files: readonly SchemaDocument[]): ((span: Span) => string | null) => {
-  const paths = new WeakMap<object, string | null>();
-  const walk = (node: unknown, path: string | null): void => {
+/** Every span in a tree, mapped to its file's index: what reports and sources take their file from. */
+const indexSpans = (files: readonly SchemaDocument[]): ((span: Span) => number) => {
+  const indexes = new WeakMap<object, number>();
+  const walk = (node: unknown, index: number): void => {
     if (node === null || typeof node !== "object") return;
     if (Array.isArray(node)) {
-      for (const item of node) walk(item, path);
+      for (const item of node) walk(item, index);
       return;
     }
     for (const [key, value] of Object.entries(node)) {
-      if (key === "span" && value !== null && typeof value === "object") paths.set(value, path);
-      else walk(value, path);
+      if (key === "span" && value !== null && typeof value === "object") indexes.set(value, index);
+      else walk(value, index);
     }
   };
-  for (const { path, document } of files) walk(document, path);
-  return (span) => paths.get(span) ?? null;
+  files.forEach(({ document }, index) => walk(document, index));
+  return (span) => indexes.get(span) ?? 0;
 };
 
 /**
  * Resolves a schema: one document, or a folder's files, which share one namespace (as the engine
- * merges them). Errors and warnings come in no particular order; `report.paths` gives each one's file.
+ * merges them). Errors and warnings come in no particular order; `report.files` gives each one's file.
  */
 export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaModel; report: Reporter } => {
-  const pathOf = indexSpans(files);
-  const report = new Reporter(pathOf);
-  const source = (span: Span): ResolvedSource => ({ path: pathOf(span), span });
+  const fileOf = indexSpans(files);
+  const report = new Reporter(fileOf);
+  const source = (span: Span): ResolvedSource => ({ path: files[fileOf(span)]?.path ?? null, span });
   const blocks = files.flatMap(({ document }) => document.members.filter((m) => m.type !== "comment"));
   const docs = new Map<object, string | null>();
   for (const { document } of files) for (const [block, text] of topDocumentation(document)) docs.set(block, text);

@@ -28,10 +28,11 @@ export function resolve(input: PrismaDocument | PrismaSchemaFiles) {
   }
   const files = input.files.map((file) => ({ path: file.path, document: file.ast }));
   const { model, report } = resolveFiles(files);
-  const order = new Map(files.map((file, i) => [file.path, i]));
-  const withPaths = (errors: ParseError[]): FileError[] => {
-    const byFile = sorted(errors).map((error) => ({ path: report.paths.get(error) ?? "", error }));
-    return byFile.sort((a, b) => (order.get(a.path) ?? 0) - (order.get(b.path) ?? 0));
-  };
+  // File order, then position: by the file each error came from, not its path, which two files may share.
+  const withPaths = (errors: ParseError[]): FileError[] =>
+    sorted(errors)
+      .map((error) => ({ error, file: report.files.get(error) ?? 0 }))
+      .sort((a, b) => a.file - b.file)
+      .map(({ error, file }) => ({ path: files[file]!.path, error }));
   return { model, errors: withPaths(report.errors), warnings: withPaths(report.warnings) };
 }

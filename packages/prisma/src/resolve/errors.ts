@@ -8,10 +8,10 @@ import type { Expression } from "../ast";
 export class Reporter {
   readonly errors: ParseError[] = [];
   readonly warnings: ParseError[] = [];
-  /** The file each error and warning is in (null for a single document). */
-  readonly paths = new Map<ParseError, string | null>();
+  /** The index of the file each error and warning is in. */
+  readonly files = new Map<ParseError, number>();
 
-  constructor(private readonly pathOf: (span: Span) => string | null = () => null) {}
+  constructor(private readonly fileOf: (span: Span) => number = () => 0) {}
 
   error(message: string, span: Span): void {
     this.push(this.errors, message, span);
@@ -24,7 +24,7 @@ export class Reporter {
   private push(list: ParseError[], message: string, span: Span): void {
     const error = new ParseError(message, span.start, span.end);
     list.push(error);
-    this.paths.set(error, this.pathOf(span));
+    this.files.set(error, this.fileOf(span));
   }
 
   get hasErrors(): boolean {

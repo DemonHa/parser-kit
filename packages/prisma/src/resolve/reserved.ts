@@ -2,9 +2,6 @@
 // as prisma-engines lists them (parser-database/src/names/reserved_model_names.rs).
 
 export const RESERVED_NAMES: ReadonlySet<string> = /* @__PURE__ */ new Set([
-  "The {block_type} name `{}` is invalid. It is a reserved name. Please change it. Read more at https://pris.ly/d/naming-models",
-  "model",
-  "The enum name `{}` is invalid. It is a reserved name. Please change it. Read more at https://www.prisma.io/docs/reference/tools-and-interfaces/prisma-schema/data-model#naming-enums",
   "PrismaClient",
   "async",
   "await",
