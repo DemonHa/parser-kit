@@ -19,10 +19,21 @@ types. `@parser-kit/prisma/print` prints a tree back (`stringify`), laid out as 
 models, views, composite types and enums, with their fields, ids, uniques, indexes, defaults, native types, database
 names, schemas, ignored flags and documentation (as the engine's DMMF has it). It reports the semantic errors the
 engine reports for names, types, attributes, keys, defaults and database names, and warns (never errs) on constructs
-behind preview features (views, partial indexes, shard keys, database extensions). Relations come next: until then
-a relation field carries only its type, `@relation` is checked only for its argument names, and a schema with a
-broken relation may get a validation error (such as a missing unique criterion) that the engine, stopping at the
-relation, never reaches. It reads a document, or a schema folder's files
+behind preview features (views, partial indexes, shard keys, database extensions).
+
+Its model also holds the **relations** (`model.relations`; a relation field's `relation` is its index there), paired
+as Prisma pairs them: by name, or by the two models when there is one relation between them. Each has Prisma's name
+(`@relation("x")`, or the two model names sorted and joined by `To`), its kind (one-to-one, one-to-many or
+many-to-many; an explicit many-to-many is two one-to-many relations to its join model), its two ends (the referencing
+side first, with what each `@relation` wrote), the referential actions in effect (written, else Prisma's defaults:
+`onUpdate` Cascade; `onDelete` SetNull, or Restrict for a required relation, NoAction on SQL Server with foreign
+keys), the foreign key's `map`, and an implicit many-to-many's join table (`_` and the name, column A for the first
+model by name). It reports the engine's relation errors: a missing opposite field, ambiguous or wrongly named
+relations, unknown or non-scalar `fields` and `references`, lengths and types that differ, references that aren't
+unique, a one-to-one's fields that aren't, arguments on the wrong side, `SetNull` on required fields, and the rules of
+implicit and MongoDB many-to-many relations. The model is only guaranteed consistent when there are no errors: like
+the engine, `resolve()` stops validating at an earlier error or an ambiguous relation, and keeps a relation no check
+reached. It reads a document, or a schema folder's files
 (`resolve(prismaSchema.parseFiles(files))`) as one namespace, as Prisma merges them, each error carrying its file's
 path.
 
@@ -31,9 +42,15 @@ path.
 Checks the engine makes that `resolve()` leaves out on purpose:
 
 - native types per connector (which `@db.X` exist and their arguments): `nativeType` is kept as written;
-- connector capabilities, apart from composite types outside MongoDB and CockroachDB's `sequence()`;
+- connector capabilities, apart from composite types outside MongoDB and CockroachDB's `sequence()`: among them, for
+  relations, the referential actions a connector allows, `map` without named foreign keys (SQLite, MongoDB), the
+  field order of a compound reference (SQL Server), cascade cycles (SQL Server, `relationMode = "prisma"`) and
+  multiple cascade paths (SQL Server), which many-to-many relations a connector has (an implicit one on MongoDB keeps
+  its `joinTable`, which means nothing there, and a MongoDB-style one elsewhere stays a many-to-many), and MongoDB's native types for relation fields;
 - datasource and generator configuration (`url`, `env()`, providers, preview feature names);
-- database name lengths and constraint-name clashes per provider, and `lint`'s deprecations.
+- database name lengths and constraint-name clashes per provider, and `lint`'s deprecations;
+- the engine's warnings: `SetNull` on a required relation on PostgreSQL with foreign keys (an error elsewhere, which
+  `resolve()` reports), and missing indexes on relations with `relationMode = "prisma"`.
 
 `resolve()` differs from the engine in one place: its walk for composite types that hold themselves enters each
 type once per starting field. The engine's walk can loop for ever on a required cycle it enters past its first type

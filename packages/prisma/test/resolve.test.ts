@@ -18,6 +18,15 @@ const errorsOf = (text: string): string[] => run(text).errors.map((e) => `${e.st
 const warningsOf = (text: string): string[] => run(text).warnings.map((e) => `${e.start.row}: ${e.msg}`);
 const only = (text: string) => modelOf(text).models[0]!;
 
+describe("the validations' order", () => {
+  it("checks a composite type's native types only while no error is reported, as the engine does", () => {
+    // The composite type's own error (line 5) stops the engine before its fields' native-type prefixes (line 6).
+    expect(
+      errorsOf(pg("type T {\n  a String @x.Text\n}\n\nmodel A {\n  id Int @id\n}\n")).map((e) => e.split(":")[0]),
+    ).toEqual(["5"]);
+  });
+});
+
 describe("the model", () => {
   it("reads the datasource and the generators", () => {
     const model = modelOf(
@@ -43,7 +52,7 @@ describe("the model", () => {
   it("reads a model's fields: kinds, types, list and optional", () => {
     const model = modelOf(
       pg(
-        'model A {\n  id Int @id\n  s String?\n  l Int[]\n  e E\n  b B?\n  u Unsupported("circle")\n}\nmodel B {\n  id Int @id\n  a A[]\n}\nenum E {\n  X\n}\n',
+        'model A {\n  id Int @id\n  s String?\n  l Int[]\n  e E\n  b B[]\n  u Unsupported("circle")\n}\nmodel B {\n  id Int @id\n  a A[]\n}\nenum E {\n  X\n}\n',
       ),
     );
     const fields = model.models[0]!.fields.map((f) => [f.name, f.kind, f.type, f.list, f.optional]);
@@ -52,7 +61,7 @@ describe("the model", () => {
       ["s", "scalar", "String", false, true],
       ["l", "scalar", "Int", true, false],
       ["e", "enum", "E", false, false],
-      ["b", "relation", "B", false, true],
+      ["b", "relation", "B", true, false],
       ["u", "unsupported", "circle", false, false],
     ]);
   });

@@ -2,8 +2,6 @@
 // resolve differential can compare the two. What it leaves out, on both sides (`dmmfOf` drops the same
 // from the engine's answer):
 //
-// - relation fields (the relations slice adds them): DMMF's fields with a `relationName`;
-// - `isReadOnly` on every field: DMMF sets it on the scalar fields a relation's `fields` name;
 // - DMMF drops on its own what Prisma Client can't use: ignored models (and their indexes), ignored
 //   fields and `Unsupported` fields; the projection drops them too.
 //
@@ -15,6 +13,7 @@ import type {
   ResolvedField,
   ResolvedIndexField,
   ResolvedModel,
+  ResolvedRelation,
 } from "../../src/resolve/index";
 
 type Json = any;
@@ -44,7 +43,37 @@ const withDoc = (object: Record<string, Json>, documentation: string | null) => 
   return object;
 };
 
-const fieldOf = (field: ResolvedField, composite: boolean, singleUniques: ReadonlySet<string>): Json => {
+/** A relation field, as DMMF writes it: its relation's name, and its own end's arguments as written. */
+const relationFieldOf = (field: ResolvedField, model: ResolvedModel, relations: readonly ResolvedRelation[]): Json => {
+  const relation = relations[field.relation!]!;
+  const own = relation.ends.find((e) => e.model === model.name && e.field === field.name)!;
+  const out: Record<string, Json> = {
+    name: field.name,
+    kind: "object",
+    isList: field.list,
+    isRequired: !field.optional,
+    isUnique: false,
+    isId: false,
+    isReadOnly: false,
+    hasDefaultValue: false,
+    type: field.type,
+    nativeType: null,
+    relationName: relation.name,
+    relationFromFields: own.fields,
+    relationToFields: own.references,
+  };
+  if (own.onDelete !== null) out.relationOnDelete = own.onDelete;
+  if (own.onUpdate !== null) out.relationOnUpdate = own.onUpdate;
+  Object.assign(out, { isGenerated: false, isUpdatedAt: false });
+  return withDoc(out, field.documentation);
+};
+
+const fieldOf = (
+  field: ResolvedField,
+  composite: boolean,
+  singleUniques: ReadonlySet<string>,
+  readOnly: ReadonlySet<string> = new Set(),
+): Json => {
   const out: Record<string, Json> = { name: field.name };
   if (field.dbName !== null) out.dbName = field.dbName;
   Object.assign(out, {
@@ -54,6 +83,7 @@ const fieldOf = (field: ResolvedField, composite: boolean, singleUniques: Readon
     // DMMF's isUnique: a one-field unique index on it, `@unique` or `@@unique`, unless it is the id.
     isUnique: !field.id && singleUniques.has(field.name),
     isId: field.id,
+    isReadOnly: readOnly.has(field.name),
     hasDefaultValue: field.default !== null,
     type: field.type,
     nativeType: field.nativeType === null ? null : [field.nativeType.name, field.nativeType.args],
@@ -63,7 +93,7 @@ const fieldOf = (field: ResolvedField, composite: boolean, singleUniques: Readon
   return withDoc(out, field.documentation);
 };
 
-const kept = (field: ResolvedField) => !field.ignored && field.kind !== "unsupported" && field.kind !== "relation";
+const kept = (field: ResolvedField) => !field.ignored && field.kind !== "unsupported";
 
 const indexFieldOf = (field: ResolvedIndexField): Json => {
   const out: Record<string, Json> = { name: field.path };
@@ -78,7 +108,11 @@ const leaf = (path: string): string => path.slice(path.lastIndexOf(".") + 1);
 const singleUniques = (model: ResolvedModel): Set<string> =>
   new Set(model.indexes.filter((i) => i.kind === "unique" && i.fields.length === 1).map((i) => i.fields[0]!.path));
 
-const modelOf = (model: ResolvedModel): Json => {
+/** DMMF's `isReadOnly`: the scalar fields a relation field of the model names in its `fields`. */
+const readOnlyOf = (model: ResolvedModel, relations: readonly ResolvedRelation[]): Set<string> =>
+  new Set(relations.flatMap((r) => r.ends.filter((e) => e.model === model.name).flatMap((e) => e.fields)));
+
+const modelOf = (model: ResolvedModel, relations: readonly ResolvedRelation[]): Json => {
   const blockUniques = model.indexes.filter((i) => i.kind === "unique" && !i.definedOnField);
   const pk = model.primaryKey;
   return withDoc(
@@ -86,7 +120,13 @@ const modelOf = (model: ResolvedModel): Json => {
       name: model.name,
       dbName: model.dbName,
       schema: model.schema,
-      fields: model.fields.filter(kept).map((f) => fieldOf(f, false, singleUniques(model))),
+      fields: model.fields
+        .filter(kept)
+        .map((f) =>
+          f.kind === "relation"
+            ? relationFieldOf(f, model, relations)
+            : fieldOf(f, false, singleUniques(model), readOnlyOf(model, relations)),
+        ),
       primaryKey: pk === null || pk.definedOnField ? null : { name: pk.name, fields: pk.fields.map((f) => f.path) },
       // A composite path is named by its last field here (the index list has the whole path).
       uniqueFields: blockUniques.map((i) => i.fields.map((f) => leaf(f.path))),
@@ -135,7 +175,7 @@ export const project = (model: PrismaModel): Json => {
         e.documentation,
       ),
     ),
-    models: tables.map(modelOf),
+    models: tables.map((m) => modelOf(m, model.relations)),
     types: model.types.map((t) =>
       withDoc(
         {
@@ -154,14 +194,10 @@ export const project = (model: PrismaModel): Json => {
   };
 };
 
-/** The engine's `datamodel`, with what the projection leaves out dropped. */
-export const dmmfOf = (datamodel: Json): Json => {
-  const fields = (list: Json[]) =>
-    list.filter((f) => !("relationName" in f)).map(({ isReadOnly: _, ...rest }: Json) => rest);
-  return {
-    enums: datamodel.enums,
-    models: datamodel.models.map((m: Json) => ({ ...m, fields: fields(m.fields) })),
-    types: datamodel.types.map((t: Json) => ({ ...t, fields: fields(t.fields) })),
-    indexes: datamodel.indexes,
-  };
-};
+/** The engine's `datamodel`. */
+export const dmmfOf = (datamodel: Json): Json => ({
+  enums: datamodel.enums,
+  models: datamodel.models,
+  types: datamodel.types,
+  indexes: datamodel.indexes,
+});

@@ -95,7 +95,14 @@ describe("@parser-kit/prisma/resolve", () => {
       warnings: import("../src/index").FileError[];
     }>();
     type M = import("../src/resolve/index").PrismaModel;
-    expectTypeOf<keyof M>().toEqualTypeOf<"datasource" | "generators" | "models" | "views" | "types" | "enums">();
+    expectTypeOf<keyof M>().toEqualTypeOf<
+      "datasource" | "generators" | "models" | "views" | "types" | "enums" | "relations"
+    >();
+    expectTypeOf<M["relations"][number]>().toEqualTypeOf<import("../src/resolve/index").ResolvedRelation>();
+    expectTypeOf<keyof import("../src/resolve/index").ResolvedRelation>().toEqualTypeOf<
+      "name" | "kind" | "self" | "ends" | "onDelete" | "onUpdate" | "map" | "joinTable"
+    >();
+    expectTypeOf<import("../src/resolve/index").ResolvedField["relation"]>().toEqualTypeOf<number | null>();
     expectTypeOf<M["models"][number]>().toEqualTypeOf<import("../src/resolve/index").ResolvedModel>();
     expectTypeOf<M["types"][number]>().toEqualTypeOf<import("../src/resolve/index").ResolvedCompositeType>();
     expectTypeOf<M["enums"][number]["values"][number]>().toEqualTypeOf<

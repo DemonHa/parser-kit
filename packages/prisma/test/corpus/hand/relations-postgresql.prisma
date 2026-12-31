@@ -1,0 +1,75 @@
+// Relations on PostgreSQL: every kind, self-relations, named pairs, compound keys, actions and map.
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A person who writes, edits and follows.
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  /// The manager, if any: an optional self-relation.
+  managerId Int?
+  manager   User?    @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
+  reports   User[]   @relation("Reports")
+  following User[]   @relation("Follows")
+  followers User[]   @relation("Follows")
+  profile   Profile?
+  written   Post[]   @relation("Written")
+  edited    Post[]   @relation("Edited")
+}
+
+/// One profile per user: a one-to-one, required on the profile's side.
+model Profile {
+  id     Int    @id @default(autoincrement())
+  bio    String
+  userId Int    @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+}
+
+model Post {
+  id       Int       @id @default(autoincrement())
+  title    String
+  authorId Int
+  editorId Int?
+  author   User      @relation("Written", fields: [authorId], references: [id], map: "post_author_fk")
+  editor   User?     @relation("Edited", fields: [editorId], references: [id])
+  tags     Tag[]
+  links    PostTag[]
+}
+
+model Tag {
+  id    Int       @id @default(autoincrement())
+  name  String    @unique
+  posts Post[]
+  links PostTag[]
+}
+
+/// An explicit many-to-many: two one-to-many relations to the join model.
+model PostTag {
+  postId  Int
+  tagId   Int
+  addedAt DateTime @default(now())
+  post    Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag     Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+}
+
+/// A compound key, referenced whole.
+model Group {
+  orgId  Int
+  slug   String
+  badges Badge[]
+
+  @@id([orgId, slug])
+}
+
+model Badge {
+  id         Int    @id @default(autoincrement())
+  groupOrgId Int
+  groupSlug  String
+  group      Group  @relation(fields: [groupOrgId, groupSlug], references: [orgId, slug])
+
+  @@index([groupOrgId, groupSlug])
+}

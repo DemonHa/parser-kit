@@ -21,6 +21,62 @@ export interface SemanticEntry {
 const pg = (body: string) => `datasource db {\n  provider = "postgresql"\n}\n\n${body}`;
 const mongo = (body: string) => `datasource db {\n  provider = "mongodb"\n}\n\n${body}`;
 
+const ds = (provider: string) => `datasource db {\n  provider = "${provider}"\n}\n\n`;
+const gen = (features: string) =>
+  `generator client {\n  provider        = "prisma-client-js"\n  previewFeatures = [${features}]\n}\n\n`;
+
+const USER_POST = `model User {
+  id    Int    @id
+  posts Post[]
+}
+
+model Post {
+  id       Int  @id
+  authorId Int
+  author   User @relation(fields: [authorId], references: [id])
+}
+`;
+
+const ONE_TO_ONE = `model User {
+  id      Int      @id
+  profile Profile?
+}
+
+model Profile {
+  id     Int  @id
+  userId Int  @unique
+  user   User @relation(fields: [userId], references: [id])
+}
+`;
+
+const AMBIGUOUS = `model User {
+  id      Int    @id
+  written Post[]
+  edited  Post[]
+}
+
+model Post {
+  id       Int  @id
+  authorId Int
+  editorId Int
+  author   User @relation(fields: [authorId], references: [id])
+  editor   User @relation(fields: [editorId], references: [id])
+}
+`;
+
+const MONGO_M2M = `model Post {
+  id     String   @id @default(auto()) @map("_id") @db.ObjectId
+  tagIds String[] @db.ObjectId
+  tags   Tag[]    @relation(fields: [tagIds], references: [id])
+}
+
+model Tag {
+  id      String   @id @default(auto()) @map("_id") @db.ObjectId
+  postIds String[] @db.ObjectId
+  posts   Post[]   @relation(fields: [postIds], references: [id])
+}
+`;
+
 export const SEMANTIC: readonly SemanticEntry[] = [
   // Names
   {
@@ -319,6 +375,341 @@ export const SEMANTIC: readonly SemanticEntry[] = [
     line: 7,
     text: pg('model A {\n  id Int @id\n  a Int @default(dbgenerated(""))\n}\n'),
   },
+  // Relations. USER_POST: User.posts (line 7) and Post.author (line 13).
+  {
+    id: "relations/missing-opposite",
+    category: "relations",
+    line: 13,
+    text: pg(USER_POST.replace("  posts Post[]\n", "  n     Int\n")),
+  },
+  {
+    id: "relations/lone-back",
+    category: "relations",
+    line: 7,
+    text: pg("model User {\n  id    Int    @id\n  posts Post[]\n}\n\nmodel Post {\n  id Int @id\n}\n"),
+  },
+  {
+    id: "relations/unknown-fields",
+    category: "relations",
+    line: 13,
+    text: pg(USER_POST.replace("fields: [authorId]", "fields: [nope]")),
+  },
+  {
+    id: "relations/relation-in-fields",
+    category: "relations",
+    line: 13,
+    text: pg(USER_POST.replace("fields: [authorId]", "fields: [author]")),
+  },
+  {
+    id: "relations/unknown-references",
+    category: "relations",
+    line: 13,
+    text: pg(USER_POST.replace("references: [id]", "references: [nope]")),
+  },
+  {
+    id: "relations/relation-in-references",
+    category: "relations",
+    line: 13,
+    text: pg(USER_POST.replace("references: [id]", "references: [posts]")),
+  },
+  {
+    id: "keys/relation-field-twice",
+    category: "keys",
+    line: 13,
+    text: pg(
+      USER_POST.replace("fields: [authorId]", "fields: [authorId, authorId]").replace(
+        "references: [id]",
+        "references: [id, id]",
+      ),
+    ),
+  },
+  {
+    id: "relations/lengths",
+    category: "relations",
+    line: 16,
+    text: pg(
+      USER_POST.replace("posts Post[]", "posts Post[]\n  n     Int\n\n  @@unique([id, n])").replace(
+        "references: [id]",
+        "references: [id, n]",
+      ),
+    ),
+  },
+  {
+    id: "relations/references-not-unique",
+    category: "relations",
+    line: 14,
+    text: pg(
+      USER_POST.replace("posts Post[]", "posts Post[]\n  n     Int").replace("references: [id]", "references: [n]"),
+    ),
+  },
+  {
+    id: "relations/types-differ",
+    category: "relations",
+    line: 13,
+    text: pg(USER_POST.replace("authorId Int\n", "authorId String\n")),
+  },
+  {
+    id: "relations/required-over-optional",
+    category: "relations",
+    line: 13,
+    text: pg(USER_POST.replace("authorId Int\n", "authorId Int?\n")),
+  },
+  {
+    id: "relations/set-null-required",
+    category: "relations",
+    line: 13,
+    text: ds("mysql") + USER_POST.replace("references: [id])", "references: [id], onDelete: SetNull)"),
+  },
+  {
+    id: "relations/unknown-action",
+    category: "relations",
+    line: 13,
+    text: pg(USER_POST.replace("references: [id])", "references: [id], onDelete: Explode)")),
+  },
+  {
+    id: "relations/empty-name",
+    category: "relations",
+    line: 13,
+    text: pg(USER_POST.replace("@relation(", '@relation("", ')),
+  },
+  {
+    id: "relations/empty-map",
+    category: "relations",
+    line: 13,
+    text: pg(USER_POST.replace("references: [id])", 'references: [id], map: "")')),
+  },
+  {
+    id: "relations/one-to-many-without-arguments",
+    category: "relations",
+    line: 13,
+    text: pg(USER_POST.replace(" @relation(fields: [authorId], references: [id])", "")),
+  },
+  {
+    id: "relations/one-to-many-back-actions",
+    category: "relations",
+    line: 7,
+    text: pg(USER_POST.replace("posts Post[]", "posts Post[] @relation(onDelete: Cascade)")),
+  },
+  {
+    id: "relations/one-to-many-back-fields",
+    category: "relations",
+    line: 8,
+    text: pg(
+      USER_POST.replace(
+        "  id    Int    @id\n  posts Post[]",
+        "  id    Int    @id\n  n     Int\n  posts Post[] @relation(fields: [n], references: [id])",
+      ),
+    ),
+  },
+  {
+    id: "relations/one-to-one-not-unique",
+    category: "relations",
+    line: 13,
+    text: pg(USER_POST.replace("posts Post[]", "posts Post?")),
+  },
+  {
+    id: "relations/one-to-one-required-back",
+    category: "relations",
+    line: 7,
+    text: pg(USER_POST.replace("posts Post[]", "posts Post").replace("authorId Int\n", "authorId Int @unique\n")),
+  },
+  {
+    id: "relations/one-to-one-fields-on-both",
+    category: "relations",
+    line: 8,
+    text: pg(
+      "model A {\n  id  Int  @id\n  bId Int? @unique\n  b   B?   @relation(fields: [bId], references: [id])\n}\n\nmodel B {\n  id  Int  @id\n  aId Int? @unique\n  a   A?   @relation(fields: [aId], references: [id])\n}\n",
+    ),
+  },
+  {
+    id: "relations/one-to-one-no-fields",
+    category: "relations",
+    line: 7,
+    text: pg("model A {\n  id Int @id\n  b  B?\n}\n\nmodel B {\n  id Int @id\n  a  A?\n}\n"),
+  },
+  {
+    id: "relations/one-to-one-actions-on-both",
+    category: "relations",
+    line: 7,
+    text: pg(
+      ONE_TO_ONE.replace("profile Profile?", "profile Profile? @relation(onDelete: Cascade)").replace(
+        "references: [id])",
+        "references: [id], onUpdate: Cascade)",
+      ),
+    ),
+  },
+  {
+    id: "relations/one-to-one-back-actions",
+    category: "relations",
+    line: 7,
+    text: pg(ONE_TO_ONE.replace("profile Profile?", "profile Profile? @relation(onDelete: Cascade)")),
+  },
+  {
+    id: "relations/one-to-one-mixup",
+    category: "relations",
+    line: 7,
+    text: pg(
+      ONE_TO_ONE.replace("profile Profile?", "profile Profile? @relation(references: [userId])").replace(
+        ", references: [id])",
+        ")",
+      ),
+    ),
+  },
+  {
+    id: "relations/one-to-one-wrong-side",
+    category: "relations",
+    line: 8,
+    text: pg(
+      "model User {\n  id      Int      @id\n  pid     Int?     @unique\n  profile Profile? @relation(fields: [pid], references: [id])\n}\n\nmodel Profile {\n  id   Int  @id\n  user User\n}\n",
+    ),
+  },
+  { id: "relations/ambiguous", category: "relations", line: 7, text: pg(AMBIGUOUS) },
+  {
+    id: "relations/wrongly-named",
+    category: "relations",
+    line: 7,
+    text: pg(
+      'model User {\n  id      Int    @id\n  written Post[] @relation("X")\n  edited  Post[] @relation("X")\n}\n\nmodel Post {\n  id       Int  @id\n  authorId Int\n  author   User @relation("X", fields: [authorId], references: [id])\n}\n',
+    ),
+  },
+  {
+    id: "relations/self-unnamed",
+    category: "relations",
+    line: 8,
+    text: pg(
+      "model User {\n  id        Int    @id\n  managerId Int?\n  manager   User?  @relation(fields: [managerId], references: [id])\n  reports   User[]\n}\n",
+    ),
+  },
+  {
+    id: "relations/self-three-named",
+    category: "relations",
+    line: 8,
+    text: pg(
+      'model User {\n  id        Int    @id\n  managerId Int?\n  manager   User?  @relation("R", fields: [managerId], references: [id])\n  reports   User[] @relation("R")\n  others    User[] @relation("R")\n}\n',
+    ),
+  },
+  {
+    id: "relations/explicit-generated-name",
+    category: "relations",
+    line: 7,
+    text: pg(
+      'model A {\n  id Int @id\n  x  B[] @relation("AToB")\n  y  B[]\n}\n\nmodel B {\n  id  Int @id\n  aId Int\n  a   A   @relation("AToB", fields: [aId], references: [id])\n}\n',
+    ),
+  },
+  {
+    id: "relations/ignored-target",
+    category: "relations",
+    line: 15,
+    text: pg(USER_POST.replace("posts Post[]\n}", "posts Post[]\n\n  @@ignore\n}")),
+  },
+  {
+    id: "relations/many-to-many-no-single-id",
+    category: "relations",
+    line: 15,
+    text: pg("model A {\n  x Int\n  y Int\n  b B[]\n\n  @@id([x, y])\n}\n\nmodel B {\n  id Int @id\n  a  A[]\n}\n"),
+  },
+  {
+    id: "relations/many-to-many-references-not-id",
+    category: "relations",
+    line: 7,
+    text: pg(
+      "model A {\n  id Int @id\n  b  B[] @relation(references: [n])\n}\n\nmodel B {\n  id Int @id\n  n  Int @unique\n  a  A[]\n}\n",
+    ),
+  },
+  {
+    id: "relations/many-to-many-actions",
+    category: "relations",
+    line: 7,
+    text: pg(
+      "model A {\n  id Int @id\n  b  B[] @relation(onDelete: Cascade)\n}\n\nmodel B {\n  id Int @id\n  a  A[]\n}\n",
+    ),
+  },
+  {
+    id: "relations/many-to-many-view",
+    category: "relations",
+    line: 12,
+    text: gen('"views"') + pg("model A {\n  id Int @id\n  b  B[]\n}\n\nview B {\n  id Int @unique\n  a  A[]\n}\n"),
+  },
+  {
+    id: "relations/mongodb-one-reference",
+    category: "relations",
+    line: 8,
+    text: mongo(
+      MONGO_M2M.replace(
+        "tags   Tag[]    @relation(fields: [tagIds], references: [id])",
+        "tags   Tag[]    @relation(fields: [tagIds])",
+      ),
+    ),
+  },
+  {
+    id: "relations/mongodb-references-id",
+    category: "relations",
+    line: 8,
+    text: mongo(
+      MONGO_M2M.replace(
+        "  postIds String[] @db.ObjectId\n",
+        "  postIds String[] @db.ObjectId\n  code    String   @unique @db.ObjectId\n",
+      ).replace("references: [id])\n}\n\nmodel Tag", "references: [code])\n}\n\nmodel Tag"),
+    ),
+  },
+  {
+    id: "relations/mongodb-list-type",
+    category: "relations",
+    line: 8,
+    text: mongo(MONGO_M2M.replace("tagIds String[] @db.ObjectId", "tagIds String   @db.ObjectId")),
+  },
+  {
+    id: "relations/mongodb-actions",
+    category: "relations",
+    line: 8,
+    text: mongo(
+      MONGO_M2M.replace("references: [id])\n}\n\nmodel Tag", "references: [id], onDelete: Cascade)\n}\n\nmodel Tag"),
+    ),
+  },
+  {
+    id: "relations/self-three-unnamed",
+    category: "relations",
+    line: 7,
+    text: pg("model User {\n  id Int   @id\n  a  User?\n  b  User?\n  c  User?\n}\n"),
+  },
+  {
+    id: "relations/one-to-one-mixup-references-forward",
+    category: "relations",
+    line: 13,
+    text: pg(
+      "model User {\n  id      Int      @id\n  pid     Int?     @unique\n  profile Profile? @relation(fields: [pid])\n}\n\nmodel Profile {\n  id   Int  @id\n  user User @relation(references: [id])\n}\n",
+    ),
+  },
+  {
+    id: "relations/mongodb-one-field",
+    category: "relations",
+    line: 8,
+    text: mongo(MONGO_M2M.replace("@relation(fields: [tagIds], references: [id])", "@relation(references: [id])")),
+  },
+  {
+    id: "relations/many-to-many-references-only",
+    category: "relations",
+    line: 7,
+    text: pg(
+      "model A {\n  id Int @id\n  b  B[] @relation(references: [id])\n}\n\nmodel B {\n  id Int @id\n  a  A[]\n}\n",
+    ),
+  },
+  {
+    id: "relations/one-to-one-no-references",
+    category: "relations",
+    line: 7,
+    text: pg(
+      "model A {\n  id Int @id\n  b  B?\n}\n\nmodel B {\n  id  Int  @id\n  aId Int? @unique\n  a   A?   @relation(fields: [aId])\n}\n",
+    ),
+  },
+  {
+    id: "relations/one-to-one-references-on-both",
+    category: "relations",
+    line: 7,
+    text: pg(
+      "model A {\n  id Int @id\n  b  B?  @relation(references: [id])\n}\n\nmodel B {\n  id  Int  @id\n  aId Int? @unique\n  a   A?   @relation(fields: [aId], references: [id])\n}\n",
+    ),
+  },
   // Mapping
   {
     id: "mapping/models",
@@ -335,9 +726,6 @@ export interface PreviewEntry {
   /** Per engine: `preview` (its preview error), `semantic` (an engine without the feature rejects the construct), `config` (it doesn't know the feature: excluded) or `none` (no error). */
   expect: Record<EngineVersion, "preview" | "semantic" | "config" | "none">;
 }
-
-const gen = (features: string) =>
-  `generator client {\n  provider        = "prisma-client-js"\n  previewFeatures = [${features}]\n}\n\n`;
 
 export const PREVIEW: readonly PreviewEntry[] = [
   {

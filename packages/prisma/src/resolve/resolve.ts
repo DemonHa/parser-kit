@@ -52,22 +52,32 @@ import type {
   ResolvedIndexField,
   ResolvedModel,
   ResolvedPrimaryKey,
+  ResolvedRelation,
   ResolvedSource,
 } from "./model";
+import {
+  inferRelations,
+  NO_ARGUMENTS,
+  type RelationArguments,
+  RelationChecks,
+  type RelationMode,
+  relationOf,
+  visitRelation,
+} from "./relations";
 import { RESERVED_NAMES } from "./reserved";
 
 type Top = Model | View | CompositeType | Enum;
 type FieldOwner = Model | View | CompositeType;
 
 /** What step 2 made of a field's type. */
-type FieldKind =
+export type FieldKind =
   | { kind: "scalar"; scalar: Scalar }
   | { kind: "enum"; target: Enum }
   | { kind: "composite"; target: CompositeType }
   | { kind: "relation"; target: Model | View }
   | { kind: "unsupported" };
 
-interface FieldState {
+export interface FieldState {
   ast: Field;
   owner: FieldOwner;
   type: FieldKind | null;
@@ -76,6 +86,8 @@ interface FieldState {
   unknownFunction: Expression | null;
   /** `@db.X(…)`, for step 4's prefix check. */
   nativeAttribute: Attribute | null;
+  /** A relation field's `@relation` (relations.ts); absent elsewhere. */
+  relationArgs?: RelationArguments;
 }
 
 /** A field index (`@unique`, `@@index` …) as read, with what step 4 needs. */
@@ -195,7 +207,8 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
   let datasource: ResolvedDatasource | null = null;
   if (first !== undefined) {
     const provider = property(first, "provider");
-    const mode = property(first, "relationMode");
+    // The engine still reads the deprecated `referentialIntegrity` as `relationMode`'s alias.
+    const mode = property(first, "relationMode") ?? property(first, "referentialIntegrity");
     const relationMode =
       mode?.kind === "string" && (mode.value === "foreignKeys" || mode.value === "prisma") ? mode.value : null;
     datasource = {
@@ -373,6 +386,7 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
           ignored: false,
           default: null,
           nativeType: null,
+          relation: null,
           documentation: documentation.get(field) ?? null,
           source: source(field.span),
         },
@@ -425,20 +439,26 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
     if (checked.unknownFunction) state.unknownFunction = checked.value;
   };
 
-  // Relation fields first, as the engine visits them. Their `@relation` is the relations slice's.
+  // Relation fields first, as the engine visits them.
+  const fieldOf = (model: Model | View, name: string): FieldState | undefined => {
+    const field = fieldsOf(model).find((f) => f.name.value === name);
+    return field === undefined ? undefined : states.get(field);
+  };
+  /** Relation fields whose `@relation` had an error: their relations are left out of the model. */
+  const brokenRelations = new Set<FieldState>();
   for (const block of blocks) {
     if (block.type !== "model" && block.type !== "view") continue;
     for (const field of fieldsOf(block)) {
       const state = states.get(field)!;
       if (state.type?.kind !== "relation") continue;
+      state.relationArgs = NO_ARGUMENTS;
       const visitor = new AttributeVisitor(report, field.attributes);
+      const before = report.errors.length;
       if (visitor.single("relation")) {
-        // Its arguments' values are the relations slice's; here, only which arguments it takes.
-        for (const name of ["fields", "references"]) visitor.optionalArg(name);
-        visitor.defaultArg("name", true);
-        for (const name of ["onDelete", "onUpdate", "map"]) visitor.optionalArg(name);
+        state.relationArgs = visitRelation(report, visitor, state, state.type.target, fieldOf);
         visitor.done();
       }
+      if (report.errors.length > before) brokenRelations.add(state);
       if (visitor.single("id")) {
         report.error(`${field.name.value} is a relation field, so it can't be an id`, visitor.attribute.span);
         visitor.discard();
@@ -979,15 +999,51 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
     if (state.ast.type === "view" && !hasFeature(PREVIEW.views))
       report.warn(`Views are a preview feature (${PREVIEW.views})`, state.ast.span);
 
-  if (!report.hasErrors) {
+  // Relations: inferred whatever the errors, as the engine always infers them (relations.ts).
+  const modelBlocks = blocks.filter((b): b is Model | View => b.type === "model" || b.type === "view");
+  const relationFieldsOf = (model: Model | View): FieldState[] =>
+    fieldsOf(model)
+      .map((f) => states.get(f)!)
+      .filter((f) => f.type?.kind === "relation");
+  const uniqueIndexesOf = (model: Model | View) =>
+    (modelStates.get(model)?.indexes ?? []).filter((i) => i.resolved.kind === "unique").map((i) => i.fields);
+  const inferred = inferRelations(modelBlocks.flatMap(relationFieldsOf), relationFieldsOf, uniqueIndexesOf);
+  const relationMode: RelationMode = datasource?.relationMode ?? (provider === "mongodb" ? "prisma" : "foreignKeys");
+  // The engine walks models, then views.
+  const walked = [...models.filter((m) => m.ast.type === "model"), ...models.filter((m) => m.ast.type === "view")];
+  const checks = new RelationChecks(
+    report,
+    {
+      ignored: (model) => modelStates.get(model)?.resolved.ignored ?? false,
+      primaryKey: (model) => modelStates.get(model)?.primaryKey?.fields ?? null,
+      uniqueCriteria: (model) => {
+        const state = modelStates.get(model);
+        if (state === undefined) return [];
+        return [
+          ...(state.primaryKey === null ? [] : [state.primaryKey.fields]),
+          ...state.indexes.filter((i) => i.resolved.kind === "unique").map((i) => i.fields),
+        ];
+      },
+    },
+    provider,
+    relationMode,
+    walked.flatMap((m) => relationFieldsOf(m.ast)),
+  );
+
+  if (!report.hasErrors) validate();
+
+  /** Step 4, in the engine's order (psl-core `validations.rs`); it ends early at an ambiguous relation. */
+  function validate(): void {
     const compositeTypes = blocks.filter((b): b is CompositeType => b.type === "type");
     checkCompositeCycles(report, compositeTypes, states);
-    if (provider !== "mongodb")
-      for (const type of compositeTypes)
+    for (const type of compositeTypes) {
+      if (provider !== "mongodb")
         report.error(
           `Composite types are only supported on MongoDB; the provider is ${provider ?? "not set"}`,
           type.span,
         );
+      if (!report.hasErrors) for (const field of fieldsOf(type)) checkNativePrefix(states.get(field)!);
+    }
 
     for (const state of models)
       for (const field of state.fields)
@@ -997,44 +1053,9 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
             report.error(`Unknown default function ${name}()`, field.unknownFunction.span);
         }
 
-    // Client names: a key's custom name is unique on its model (tables), and no field's (models and views).
-    for (const state of models) {
-      const keys = [
-        ...(state.primaryKey?.resolved.name != null
-          ? [{ name: state.primaryKey.resolved.name, attribute: state.primaryKey.attribute, what: "@@id" }]
-          : []),
-        ...state.indexes.flatMap((i) =>
-          i.resolved.kind === "unique" && i.resolved.name !== null
-            ? [{ name: i.resolved.name, attribute: i.attribute, what: "@@unique" }]
-            : [],
-        ),
-      ];
-      if (state.ast.type === "model")
-        for (const key of keys)
-          if (keys.filter((k) => k.name === key.name).length > 1) {
-            const argument = key.attribute.args?.find((a) => a.name?.value === "name");
-            report.error(
-              `The name ${key.name} is given to more than one key of ${state.resolved.name}`,
-              (argument ?? key.attribute).span,
-            );
-          }
-      for (const field of state.fields) {
-        if (field.type === null) continue;
-        for (const what of ["@@unique", "@@id"])
-          if (keys.some((k) => k.what === what && k.name === field.ast.name.value))
-            report.error(
-              `The name ${field.ast.name.value} of a ${what} is already a field's name in ${state.resolved.name}`,
-              state.ast.span,
-            );
-      }
-    }
-
     // Database names: models first, then views, per schema.
     const byDbName = new Map<string, ModelState>();
-    for (const state of [
-      ...models.filter((m) => m.ast.type === "model"),
-      ...models.filter((m) => m.ast.type === "view"),
-    ]) {
+    for (const state of walked) {
       const dbName = state.resolved.dbName ?? state.resolved.name;
       const key = `${state.resolved.schema ?? ""}\u0000${dbName}`;
       const existing = byDbName.get(key);
@@ -1046,41 +1067,84 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
       }
     }
 
-    for (const state of models) {
-      if (state.ast.type !== "model") continue;
-      if (!state.resolved.ignored) {
-        const criteria = [
-          ...(state.primaryKey === null ? [] : [state.primaryKey.fields]),
-          ...state.indexes.filter((i) => i.resolved.kind === "unique").map((i) => i.fields),
-        ];
-        const strict = criteria.some(
-          (fields) => fields.every((f) => !f.resolved.optional) && fields.every((f) => f.type?.kind !== "unsupported"),
+    for (const state of walked) {
+      const table = state.ast.type === "model";
+      // Client names: a key's custom name is unique on its model (tables), and no field's (models and views).
+      const keys = [
+        ...(state.primaryKey?.resolved.name != null
+          ? [{ name: state.primaryKey.resolved.name, attribute: state.primaryKey.attribute, what: "@@id" }]
+          : []),
+        ...state.indexes.flatMap((i) =>
+          i.resolved.kind === "unique" && i.resolved.name !== null
+            ? [{ name: i.resolved.name, attribute: i.attribute, what: "@@unique" }]
+            : [],
+        ),
+      ];
+      const keyNameClash = (key: (typeof keys)[number]) => {
+        if (keys.filter((k) => k.name === key.name).length < 2) return;
+        const argument = key.attribute.args?.find((a) => a.name?.value === "name");
+        report.error(
+          `The name ${key.name} is given to more than one key of ${state.resolved.name}`,
+          (argument ?? key.attribute).span,
         );
-        if (!strict)
-          report.error(
-            `The model ${state.resolved.name} needs a unique criterion on required fields: @id, @unique, @@id or @@unique`,
-            state.ast.span,
-          );
-      }
-      if (
-        state.primaryKey !== null &&
-        !state.primaryKey.resolved.definedOnField &&
-        state.primaryKey.fields.length === 0
-      )
-        report.error(`@@id needs at least one field`, state.primaryKey.attribute.span);
-      for (const index of state.indexes)
-        if (!index.resolved.definedOnField && index.fields.length === 0)
-          report.error(`${display(index.attribute)} needs at least one field`, index.attribute.span);
-    }
+      };
+      const fieldNameClash = (field: FieldState) => {
+        for (const what of ["@@unique", "@@id"])
+          if (keys.some((k) => k.what === what && k.name === field.ast.name.value))
+            report.error(
+              `The name ${field.ast.name.value} of a ${what} is already a field's name in ${state.resolved.name}`,
+              state.ast.span,
+            );
+      };
 
-    // The native type's prefix is the datasource's name.
-    if (datasource !== null)
-      for (const field of states.values())
-        if (field.nativeAttribute !== null && field.nativeAttribute.namespace !== datasource.name)
-          report.error(
-            `A native type is written @${datasource.name}.${field.nativeAttribute.name}, after the datasource's name`,
-            field.nativeAttribute.span,
+      if (table) {
+        if (!state.resolved.ignored) {
+          const criteria = [
+            ...(state.primaryKey === null ? [] : [state.primaryKey.fields]),
+            ...state.indexes.filter((i) => i.resolved.kind === "unique").map((i) => i.fields),
+          ];
+          const strict = criteria.some(
+            (fields) =>
+              fields.every((f) => !f.resolved.optional) && fields.every((f) => f.type?.kind !== "unsupported"),
           );
+          if (!strict)
+            report.error(
+              `The model ${state.resolved.name} needs a unique criterion on required fields: @id, @unique, @@id or @@unique`,
+              state.ast.span,
+            );
+        }
+        const pk = keys.find((k) => k.what === "@@id");
+        if (pk !== undefined) keyNameClash(pk);
+        if (
+          state.primaryKey !== null &&
+          !state.primaryKey.resolved.definedOnField &&
+          state.primaryKey.fields.length === 0
+        )
+          report.error(`@@id needs at least one field`, state.primaryKey.attribute.span);
+      }
+
+      for (const field of state.fields) {
+        if (field.type === null || field.type.kind === "relation") continue;
+        fieldNameClash(field);
+        checkNativePrefix(field);
+      }
+
+      for (const field of state.fields) {
+        if (field.type?.kind !== "relation") continue;
+        // An ambiguous relation ends the validations, as the engine returns there.
+        if (checks.ambiguity(field)) return;
+        fieldNameClash(field);
+        checks.fieldChecks(field);
+      }
+
+      if (table)
+        for (const index of state.indexes) {
+          if (!index.resolved.definedOnField && index.fields.length === 0)
+            report.error(`${display(index.attribute)} needs at least one field`, index.attribute.span);
+          const key = keys.find((k) => k.attribute === index.attribute);
+          if (key !== undefined) keyNameClash(key);
+        }
+    }
 
     // Enums with the same database name, where the connector has enums.
     if (provider !== null && ["postgresql", "postgres", "cockroachdb", "mysql", "mongodb"].includes(provider)) {
@@ -1093,6 +1157,17 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
         seen.add(key);
       });
     }
+
+    for (const relation of inferred) checks.relationChecks(relation);
+  }
+
+  /** The native type's prefix is the datasource's name. */
+  function checkNativePrefix(field: FieldState): void {
+    if (datasource !== null && field.nativeAttribute !== null && field.nativeAttribute.namespace !== datasource.name)
+      report.error(
+        `A native type is written @${datasource.name}.${field.nativeAttribute.name}, after the datasource's name`,
+        field.nativeAttribute.span,
+      );
   }
 
   // --- The model ---
@@ -1103,6 +1178,16 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
     // The engine's order: field `@unique`s, then `@@index`, `@@unique` and `@@fulltext`, as visited.
     state.resolved.indexes = state.indexes.map((i) => i.resolved);
   }
+  // A relation is kept when it has both ends, its fields' `@relation`s read cleanly, no check reported on
+  // it, and neither field is in a relation kept already (the engine can infer one twice).
+  const relations: ResolvedRelation[] = [];
+  for (const relation of inferred) {
+    const { a, b } = relation;
+    if (a === null || b === null) continue;
+    if ([a, b].some((f) => brokenRelations.has(f) || checks.faulted.has(f) || f.resolved.relation !== null)) continue;
+    a.resolved.relation = b.resolved.relation = relations.length;
+    relations.push(relationOf({ ...relation, a, b }, provider, relationMode));
+  }
   const model: PrismaModel = {
     datasource,
     generators: resolvedGenerators,
@@ -1110,6 +1195,7 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
     views: models.filter((m) => m.ast.type === "view").map((m) => m.resolved),
     types: typeStates,
     enums: enumStates,
+    relations,
   };
   return { model, report };
 };

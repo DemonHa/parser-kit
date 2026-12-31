@@ -140,6 +140,87 @@ describe("classify", () => {
     );
   });
 
+  // The relations slice: its own rules, and the connector checks it leaves out.
+  it.each([
+    [
+      "Error validating: Invalid referential action: `Restrict`. Allowed values: (`Cascade`, `NoAction`, `SetNull`, `SetDefault`)",
+      "connector",
+      undefined,
+    ],
+    ['Error parsing attribute "@relation": Invalid referential action: `Explode`', "semantic", "relations"],
+    // Before the broad `Error parsing attribute "@relation": ` rule, which would class it `relations`.
+    ['Error parsing attribute "@relation": Your provider does not support named foreign keys.', "connector", undefined],
+    [
+      "Error validating: The argument `references` must refer to a unique criterion in the related model `User` using the same order of fields. Please check the ordering in the following fields: `b, a`.",
+      "connector",
+      undefined,
+    ],
+    [
+      "Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. (Implicit default `onUpdate`: `Cascade`) Read more at https://pris.ly/d/cyclic-referential-actions",
+      "connector",
+      undefined,
+    ],
+    [
+      "Error validating: Reference causes a cycle. One of the @relation attributes in this cycle must have `onDelete` and `onUpdate` referential actions set to `NoAction`. Cycle path: A.b → B.a.",
+      "connector",
+      undefined,
+    ],
+    [
+      "Error validating: When any of the records in model `C` is updated or deleted, the referential actions on the relations cascade to model `A` through multiple paths.",
+      "connector",
+      undefined,
+    ],
+    [
+      "Error validating: Implicit many-to-many relations are not supported on MongoDB. Please use the syntax defined in https://pris.ly/d/document-database-many-to-many",
+      "connector",
+      undefined,
+    ],
+    [
+      'Error validating model "User": Ambiguous relation detected. The fields `a` and `b` in model `User` both refer to `Post`.',
+      "semantic",
+      "relations",
+    ],
+    [
+      'Error validating model "User": Unnamed self relation detected. The fields `a`, `b` and `c` in model `User` have no relation name.',
+      "semantic",
+      "relations",
+    ],
+    [
+      "Error validating: The relation field `author` uses the scalar fields authorId. At least one of those fields is optional. Hence the relation field must be optional as well.",
+      "semantic",
+      "relations",
+    ],
+    [
+      'Error parsing attribute "@ignore": The relation field `author` on Model `Post` must specify the `@ignore` attribute, because the model User it is pointing to is marked ignored.',
+      "semantic",
+      "relations",
+    ],
+    [
+      "Error validating: Implicit many-to-many relations must always reference the id field of the related model. Change the argument `references` to use the id field of the related model `B`.",
+      "semantic",
+      "relations",
+    ],
+    [
+      "Error validating: Referential actions on implicit many-to-many relations are not supported",
+      "semantic",
+      "relations",
+    ],
+    [
+      "Error validating: Referential actions on two-way embedded many-to-many relations are not supported",
+      "semantic",
+      "relations",
+    ],
+    [
+      'Error validating model "Post": The unique index definition refers to the field authorId multiple times.',
+      "semantic",
+      "keys",
+    ],
+  ])("%s → %s %s", (message, expectedClass, category) => {
+    expect(classify(message)).toEqual(
+      category === undefined ? { class: expectedClass } : { class: expectedClass, category },
+    );
+  });
+
   it("gives a semantic message its category", () => {
     expect(
       classify('Type "Foo" is neither a built-in type, nor refers to another model, composite type, or enum.'),
