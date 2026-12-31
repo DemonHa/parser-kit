@@ -7,7 +7,7 @@ import {
   isComment,
   isNewline,
   type Name,
-  readBody,
+  readBlock,
   readExpression,
   readLineEnd,
   readName,
@@ -38,7 +38,7 @@ export interface ConfigBlock<K extends "datasource" | "generator" = "datasource"
   /** The comment after `{`, on its line. */
   comment: Comment | null;
   members: (Property | Comment)[];
-  /** From the keyword to the `}` (or the last member, when the `}` is missing). */
+  /** From the keyword to the `}` (or the last member, or the `{`, when the `}` is missing). */
   span: Span;
 }
 
@@ -57,18 +57,13 @@ const readProperty = (ctx: Ctx, documentation: Comment[]): Property => {
 
 /** Reads a config block from its keyword; the keyword is the next token. */
 export const readConfigBlock = (ctx: Ctx, documentation: Comment[]): Datasource | Generator => {
-  const keyword = ctx.next()!;
-  const name = readName(ctx, "a name");
-  const open = expectPunc(ctx, "{");
-  const body = readBody(ctx, open, readProperty);
-  const last = body.close ?? body.members[body.members.length - 1] ?? open;
-  const end = "position" in last ? last.position.end : last.span.end;
+  const block = readBlock(ctx, readProperty);
   return {
-    type: keyword.value as "datasource" | "generator",
-    name,
+    type: block.keyword as "datasource" | "generator",
+    name: block.name,
     documentation,
-    comment: body.comment,
-    members: body.members,
-    span: { start: keyword.position.start, end },
+    comment: block.comment,
+    members: block.members,
+    span: block.span,
   };
 };

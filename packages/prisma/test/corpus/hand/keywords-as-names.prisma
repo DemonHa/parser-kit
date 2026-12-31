@@ -1,0 +1,43 @@
+// Block keywords, `Unsupported`, `true` and `false` as model, field, type and enum-value names.
+
+datasource db {
+  provider = "postgresql"
+}
+
+model type {
+  id          Int     @id
+  model       String
+  enum        String
+  type        String
+  view        String
+  datasource  String
+  generator   String
+  Unsupported String
+  true        Boolean
+  false       Boolean
+  kind        generator
+  shape       Unsupported("circle")?
+  viewId      Int
+  parent      view    @relation(fields: [viewId], references: [id])
+}
+
+model view {
+  id    Int    @id
+  types type[]
+}
+
+model Unsupported {
+  id Int @id
+}
+
+enum generator {
+  model
+  enum
+  type
+  view
+  datasource
+  generator
+  Unsupported
+  true
+  false
+}

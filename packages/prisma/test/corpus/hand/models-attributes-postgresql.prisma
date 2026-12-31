@@ -1,0 +1,48 @@
+// Every field and block attribute PostgreSQL takes, with index arguments, native types and schemas.
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["public", "auth"]
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Account {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  handle    String   @unique(map: "account_handle_key") @db.VarChar(32)
+  email     String   @map("email_address") @db.Citext
+  balance   Decimal  @default(0) @db.Decimal(12, 2)
+  nickname  String?  @default("") @db.Text
+  joinedAt  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(3)
+  legacy    Int?     @ignore
+  data      Json     @default("{}") @db.JsonB
+  sessions  Session[]
+
+  @@index([email(ops: raw("citext_ops")), joinedAt(sort: Desc)], map: "account_email_idx", type: BTree)
+  @@index([data(ops: JsonbPathOps)], type: Gin)
+  @@unique([handle, email], name: "handle_email")
+  @@map("accounts")
+  @@schema("auth")
+}
+
+model Session {
+  token     String
+  accountId String  @db.Uuid
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "session_account_fk")
+  expiresAt DateTime
+
+  @@id([token, accountId], map: "session_pk")
+  @@index([expiresAt], type: Brin)
+  @@schema("public")
+}
+
+model AuditLog {
+  id      BigInt @id @default(autoincrement())
+  payload String
+
+  @@ignore
+  @@schema("public")
+}

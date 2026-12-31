@@ -129,7 +129,7 @@ export const found = (token: Tok | null): string => {
   }
 };
 
-const spanOf = (token: Tok): Span => ({ start: token.position.start, end: token.position.end });
+export const spanOf = (token: Tok): Span => ({ start: token.position.start, end: token.position.end });
 
 /** The error `Expected <expected> but found <the next token>`, at that token (or at the end of the input). */
 export const expected = (ctx: Ctx, what: string, token: Tok | null = ctx.peek()): ParseError => {
@@ -149,7 +149,7 @@ export const expectPunc = (ctx: Ctx, value: string): Tok => {
 };
 
 /** True when `b` starts where `a` ends: no space between them. */
-const touches = (a: Tok, b: Tok | null): b is Tok =>
+export const touches = (a: Tok, b: Tok | null): b is Tok =>
   b !== null && a.position.end.row === b.position.start.row && a.position.end.col === b.position.start.col;
 
 // --- Names ---
@@ -230,7 +230,7 @@ const decodeNumber = (token: Tok): NumberValue => {
  * A path: a word, then `.` and an optional word, any number of times, all touching (`a.b`, `a.`,
  * `a..b`, `a.1`), as the engine's atomic `path` rule reads it. Its first word was checked by the caller.
  */
-const readPath = (ctx: Ctx): { text: string; span: Span } => {
+export const readPath = (ctx: Ctx): { text: string; span: Span } => {
   let last = ctx.next()!;
   const start = last.position.start;
   let text = last.value;
@@ -510,7 +510,8 @@ export const readBody = <M extends { type: string; span: Span }>(
         close = ctx.next()!;
         break;
       } else {
-        const member = readMember(ctx, takeDocumentation(members, lines));
+        // A block attribute takes no documentation: the engine documents none (see AGENTS.md).
+        const member = readMember(ctx, isPunc(token, "@@") ? [] : takeDocumentation(members, lines));
         noteItem(lines, member);
         members.push(member);
       }
@@ -529,4 +530,37 @@ export const readBody = <M extends { type: string; span: Span }>(
     );
   for (const error of errors) if (!report(ctx, error)) throw error;
   return { comment, members, close };
+};
+
+/** What every block reads: its keyword, name, the comment after `{`, its members and its span. */
+export interface BlockParts<M> {
+  keyword: string;
+  name: Name;
+  comment: Comment | null;
+  members: (M | Comment)[];
+  /** From the keyword to the `}` (or the last member, or the `{`, when the `}` is missing). */
+  span: Span;
+}
+
+/**
+ * A block from its keyword (the next token): `<keyword> <name> {`, then its body through `readBody`
+ * with `readMember`.
+ */
+export const readBlock = <M extends { type: string; span: Span }>(
+  ctx: Ctx,
+  readMember: (ctx: Ctx, documentation: Comment[]) => M,
+): BlockParts<M> => {
+  const keyword = ctx.next()!;
+  const name = readName(ctx, "a name");
+  const open = expectPunc(ctx, "{");
+  const body = readBody(ctx, open, readMember);
+  const last = body.close ?? body.members[body.members.length - 1] ?? open;
+  const end = "position" in last ? last.position.end : last.span.end;
+  return {
+    keyword: keyword.value,
+    name,
+    comment: body.comment,
+    members: body.members,
+    span: { start: keyword.position.start, end },
+  };
 };

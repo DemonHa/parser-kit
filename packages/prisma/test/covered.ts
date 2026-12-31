@@ -1,17 +1,24 @@
-// The corpus documents the grammar covers so far, which the acceptance differential and the parity
-// harness read. The lexer and config slice covers the `hand` documents (all config blocks) and the
-// prisma-engines tests that hold only config blocks; the models slice widens this to every
-// single-file document.
+// The corpus documents the grammar covers, which the acceptance differential and the parity harness
+// read: since the models slice, every single-file document of the corpus, and each file of each schema
+// folder (`multi`) read as a single-file document, until the schema-folder slice checks the sets whole.
+//
+// `syntaxValid` is false for the documents both engines reject with a syntax error: parity keeps them
+// out of the AST golden (they are in the diagnostics golden), and `parity.test.ts` pins that list
+// against what `diagnose` reports.
 
-import { CORPUS, type CorpusEntry } from "./corpus/corpus";
+import { CORPUS, type CorpusEntry, schemaFiles } from "./corpus/corpus";
 
-const CONFIG_ONLY_ENGINE_TESTS = new Set([
-  "engine-tests/datasource/url_named_arg.prisma",
-  "engine-tests/datasource/url_same_as_shadow.prisma",
-  "engine-tests/generator/missing_property_value.prisma",
-]);
+export interface CoveredDocument {
+  /** The file's path in the corpus. */
+  name: string;
+  entry: CorpusEntry;
+  text: string;
+  syntaxValid: boolean;
+}
 
-export const isCovered = (entry: CorpusEntry): boolean =>
-  entry.group === "hand" || CONFIG_ONLY_ENGINE_TESTS.has(entry.path);
+/** The covered documents with a syntax error, which both engines report too. */
+export const SYNTAX_INVALID: ReadonlySet<string> = new Set(["engine-tests/views/garbage_field_definition.prisma"]);
 
-export const COVERED: readonly CorpusEntry[] = CORPUS.filter(isCovered);
+export const COVERED: readonly CoveredDocument[] = CORPUS.flatMap((entry) =>
+  schemaFiles(entry).map(([name, text]) => ({ name, entry, text, syntaxValid: !SYNTAX_INVALID.has(name) })),
+);

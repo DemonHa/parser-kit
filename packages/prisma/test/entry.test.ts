@@ -1,5 +1,5 @@
 // The public surface of `@parser-kit/prisma` so far: `prismaSchema` (parse, diagnose), the lexer and
-// the AST's types. The package is private, so there is no `exports` map to pin yet.
+// the AST's types (models, enums and attributes included). The package is private, so there is no `exports` map to pin yet.
 
 import type { Lexer, ParseError } from "@parser-kit/core";
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -35,7 +35,14 @@ describe("@parser-kit/prisma", () => {
   });
 
   it("exports the AST's types", () => {
-    expectTypeOf<entry.TopMember>().toEqualTypeOf<entry.Datasource | entry.Generator | entry.Comment>();
+    expectTypeOf<entry.TopMember>().toEqualTypeOf<
+      entry.Datasource | entry.Generator | entry.Model | entry.Enum | entry.CompositeType | entry.View | entry.Comment
+    >();
+    expectTypeOf<entry.ModelBlock["type"]>().toEqualTypeOf<"model" | "view" | "type">();
+    expectTypeOf<entry.ModelMember>().toEqualTypeOf<entry.Field | entry.BlockAttribute | entry.Comment>();
+    expectTypeOf<entry.EnumMember>().toEqualTypeOf<entry.EnumValue | entry.BlockAttribute | entry.Comment>();
+    expectTypeOf<entry.FieldType>().toEqualTypeOf<entry.NamedType | entry.UnsupportedType>();
+    expectTypeOf<entry.FieldAttribute["args"]>().toEqualTypeOf<entry.Argument[] | null>();
     expectTypeOf<entry.Expression["kind"]>().toEqualTypeOf<
       "string" | "number" | "constant" | "array" | "function" | "object"
     >();

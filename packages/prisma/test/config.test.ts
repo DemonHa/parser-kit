@@ -65,7 +65,7 @@ describe("datasource and generator blocks", () => {
 
   it("is case-sensitive about its keywords", () => {
     expect(parseError("Generator client {\n}")).toEqual({
-      msg: 'Expected "datasource" or "generator" but found "Generator"',
+      msg: 'Expected "datasource", "generator", "model", "enum", "type" or "view" but found "Generator"',
       start: at(1, 0),
     });
   });
@@ -249,7 +249,7 @@ describe("the line rules", () => {
       "comment",
     ]);
     expect(parseError("generator a {\n} x")).toEqual({
-      msg: 'Expected "datasource" or "generator" but found "x"',
+      msg: 'Expected "datasource", "generator", "model", "enum", "type" or "view" but found "x"',
       start: at(2, 2),
     });
     expect(parseError("generator a {\n} }").start).toEqual(at(2, 2));

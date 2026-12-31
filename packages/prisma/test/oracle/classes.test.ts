@@ -19,6 +19,21 @@ describe("classify", () => {
       'Error parsing attribute "@unique": The length argument is not supported in an index definition with the current connector',
       "connector",
     ],
+    // The engine's parser errors on a field line (the models slice): syntax, apart from `Type[]?`.
+    ["Field declarations don't require a `:`.", "syntax"],
+    ["Fields are required by default, `!` is no longer required.", "syntax"],
+    ["To specify a list, please use `Type[]` instead of `[Type]`.", "syntax"],
+    [
+      "Error validating: Invalid type definition. Please check the documentation in https://pris.ly/d/composite-types",
+      "syntax",
+    ],
+    ["Optional lists are not supported. Use either `Type[]` or `Type?`.", "semantic"],
+    // From the models slice's corpus mutants.
+    ['Field "geo" is already defined on composite type "Address".', "semantic"],
+    ['Value "DRAFT" is already defined on enum "InvoiceState".', "semantic"],
+    ['Error parsing attribute "@@unique": Index already exists in the model.', "semantic"],
+    ["Unexpected token. Expected one of: Asc, Desc", "semantic"],
+    ['Error validating model "AuditLog": This model is missing an `@@schema` attribute.', "config"],
   ])("%s → %s", (message, expected) => {
     expect(classify(message).class).toBe(expected);
   });

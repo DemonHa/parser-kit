@@ -52,7 +52,9 @@ describe("an unclosed block", () => {
 describe("recovery at the top level", () => {
   it("resumes at the next line that starts with a block keyword", () => {
     const text = 'foo {\n  a = 1\n}\n}\ngenerator g {\n  p = "x"\n}\n';
-    expect(diagnosed(text)).toEqual([{ msg: 'Expected "datasource" or "generator" but found "foo"', start: at(1, 0) }]);
+    expect(diagnosed(text)).toEqual([
+      { msg: 'Expected "datasource", "generator", "model", "enum", "type" or "view" but found "foo"', start: at(1, 0) },
+    ]);
     expect(types(text)).toEqual(["generator"]);
   });
 
@@ -67,7 +69,7 @@ describe("recovery at the top level", () => {
 
   it("reports text after `}` on its line", () => {
     expect(diagnosed("generator a {\n} x\ngenerator b {\n}")).toEqual([
-      { msg: 'Expected "datasource" or "generator" but found "x"', start: at(2, 2) },
+      { msg: 'Expected "datasource", "generator", "model", "enum", "type" or "view" but found "x"', start: at(2, 2) },
     ]);
   });
 
@@ -77,7 +79,7 @@ describe("recovery at the top level", () => {
 
   it("drops lexer errors met while skipping", () => {
     expect(diagnosed("x ! ' #\n\"\ngenerator g {\n}")).toEqual([
-      { msg: 'Expected "datasource" or "generator" but found "x"', start: at(1, 0) },
+      { msg: 'Expected "datasource", "generator", "model", "enum", "type" or "view" but found "x"', start: at(1, 0) },
     ]);
   });
 
@@ -85,9 +87,55 @@ describe("recovery at the top level", () => {
     expect(diagnosed("# x\ngenerator g {\n}")).toEqual([{ msg: 'Unexpected character "#"', start: at(1, 0) }]);
   });
 
-  it("reads models as unknown for now, one error each (the models slice registers them)", () => {
-    expect(diagnosed("model A {\n  id Int @id\n}\ngenerator g {\n}")).toEqual([
-      { msg: 'Expected "datasource" or "generator" but found "model"', start: at(1, 0) },
+  it("reads models, enums, types and views as blocks, and resumes at one after a bad line", () => {
+    const text = "x\nmodel A {\n  id Int @id\n}\nenum E {\n  A\n}\ntype T {\n  a Int\n}\nview V {\n  a Int\n}\n";
+    expect(diagnosed(text)).toEqual([
+      { msg: 'Expected "datasource", "generator", "model", "enum", "type" or "view" but found "x"', start: at(1, 0) },
+    ]);
+    expect(types(text)).toEqual(["model", "enum", "type", "view"]);
+  });
+
+  it("reads a bad field line inside a model as one error, and goes on in the model", () => {
+    const text = "model A {\n  id Int @id\n  b: Int\n  c Int @@x\n  d Int\n}\n";
+    expect(diagnosed(text)).toEqual([
+      { msg: 'Expected a type but found ":"', start: at(3, 3) },
+      { msg: 'Expected an attribute or a new line but found "@@"', start: at(4, 8) },
+    ]);
+    expect(prismaSchema.diagnose(text).ast.members[0]).toMatchObject({
+      members: [{ name: { value: "id" } }, { name: { value: "d" } }],
+    });
+  });
+
+  it("skips a failed header's body to its `}` line, past fields named after block keywords", () => {
+    const body = "  id Int @id\n  type String\n  model String\n  view String\n  enum String\n}\n";
+    for (const header of ["model {", "model A B {", "foo {"])
+      expect(diagnosed(`${header}\n${body}model C {\n  id Int @id\n}\n`), header).toHaveLength(1);
+    expect(types(`model A B {\n${body}model C {\n  id Int @id\n}\n`)).toEqual(["model"]);
+  });
+
+  it("reads a block after the failed body's `}` on the same line", () => {
+    expect(types("model A B {\n  type String\n} model C {\n  id Int @id\n}\n")).toEqual(["model"]);
+  });
+
+  it("starts no body skip when the bad line closes its own `{`", () => {
+    for (const header of ["model A B { }", "foo {}"])
+      expect(types(`${header}\n  enum E {\n  A\n}\n`), header).toEqual(["enum"]);
+  });
+
+  it("reads lone `\\r` line ends as line ends there too, as the engine does", () => {
+    expect(types("model A B {\r  type String\r}\rmodel C {\r  id Int @id\r}\r")).toEqual(["model"]);
+    expect(types("model A B {\r  type String\rmodel C {\r  id Int @id\r}\r")).toEqual(["model"]);
+    expect(diagnosed("model A B {\r  type String\rmodel C {\r  id Int @id\r}\r")).toHaveLength(1);
+  });
+
+  it("resumes at a keyword that starts its line when a failed header's body has no `}`", () => {
+    expect(diagnosed("model A B {\n  type String\nmodel C {\n  id Int @id\n}\n")).toHaveLength(1);
+    expect(types("model A B {\n  type String\nmodel C {\n  id Int @id\n}\n")).toEqual(["model"]);
+  });
+
+  it("reports an unclosed model on its `{`", () => {
+    expect(diagnosed("model A {\n  id Int @id\n")).toEqual([
+      { msg: 'Expected "}" to close this block but found the end of input', start: at(1, 8) },
     ]);
   });
 });

@@ -40,6 +40,11 @@ export const RULES: readonly Rule[] = [
     /^Error validating (model|view|type) "[^"]*": This field declaration is invalid\. It is either missing a name or a type\.$/,
     syntax,
   ],
+  // The engine's parser errors on a field line, and a type alias: lines the grammar can't read.
+  [/^Field declarations don't require a `:`\.$/, syntax],
+  [/^Fields are required by default, `!` is no longer required\.$/, syntax],
+  [/^To specify a list, please use `Type\[\]` instead of `\[Type\]`\.$/, syntax],
+  [/^Error validating: Invalid type definition\. Please check the documentation in /, syntax],
 
   // Datasource and generator configuration: version-specific setup that resolve() doesn't check.
   [/^The datasource property `\w+` is no longer supported in schema files\./, config],
@@ -49,6 +54,7 @@ export const RULES: readonly Rule[] = [
   [/^Datasource provider not known: "[^"]*"\.$/, config],
   [/^Expected a String value, but received functional value `[^`]*`\.$/, config],
   [/^This schema is not defined in the datasource\./, config],
+  [/^Error validating model "[^"]*": This model is missing an `@@schema` attribute\.$/, config],
   [/^Exactly one string parameter must be passed to the env function\.$/, config],
 
   // A construct behind a preview feature: resolve() warns rather than errs.
@@ -76,7 +82,8 @@ export const RULES: readonly Rule[] = [
   [/^Error validating model "[^"]*": The field `[^`]*` clashes with the `[^`]*` name\./, notChecked],
 
   // Names.
-  [/^Field "[^"]*" is already defined on (model|view|type) "[^"]*"\.$/, semantic("names")],
+  [/^Field "[^"]*" is already defined on (model|view|type|composite type) "[^"]*"\.$/, semantic("names")],
+  [/^Value "[^"]*" is already defined on enum "[^"]*"\.$/, semantic("names")],
   [
     /^The (model|view|enum|type) "[^"]*" cannot be defined because a (model|view|enum|type) with that name already exists\.$/,
     semantic("names"),
@@ -85,6 +92,7 @@ export const RULES: readonly Rule[] = [
 
   // Types. Composite types outside MongoDB look like a connector check, but resolve() mirrors it: the provider is known and the check is cheap.
   [/^Error validating: Composite types are not supported on \w+\.$/, semantic("types")],
+  [/^Optional lists are not supported\. Use either `Type\[\]` or `Type\?`\.$/, semantic("types")],
   [
     /^Type "[^"]*" is neither a built-in type, nor refers to another model, composite type, or enum\.$/,
     semantic("types"),
@@ -116,6 +124,7 @@ export const RULES: readonly Rule[] = [
   ],
   [/^Error parsing attribute "@@?\w+": The list of fields in an index cannot be empty\./, semantic("keys")],
   [/^Error validating: A composite type cannot define an id\.$/, semantic("keys")],
+  [/^Error parsing attribute "@@?\w+": Index already exists in the model\.$/, semantic("keys")],
   [
     /^Error validating: An? (fulltext index|index|unique constraint) should be defined in the model containing the embed\.$/,
     semantic("keys"),
@@ -152,6 +161,7 @@ export const RULES: readonly Rule[] = [
   ],
   [/^Error parsing attribute "@@?\w+": The `\w+` argument is missing a value\.$/, semantic("attributes")],
   [/^No such argument\.$/, semantic("attributes")],
+  [/^Unexpected token\. Expected one of: /, semantic("attributes")],
   [/^Argument "\w+" is missing\.$/, semantic("attributes")],
 ];
 

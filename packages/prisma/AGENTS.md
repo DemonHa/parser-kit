@@ -19,15 +19,19 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
     `isBareName`.
   - `lexer.ts` — the lexer (`prismaLexerDef()` builds its definition). Comments are tokens, not trivia: the grammar
     reads them, as they stay in the AST.
-  - `grammar/` — `common.ts` (names, expressions, arguments, comments and documentation, and `readBody`, the one
-    `{ … }` body reader every block uses with its own member reader), `config.ts` (`datasource`, `generator`),
+  - `grammar/` — `common.ts` (names, expressions, arguments, comments and documentation, `readBody`, the one
+    `{ … }` body reader every block uses with its own member reader, and `readBlock`, a block's header and body),
+    `config.ts` (`datasource`, `generator`), `model.ts` (`model`, `view` and `type`, which share one body: fields
+    and their types), `enum.ts` (`enum`: values), `attribute.ts` (field and block attributes, read generically),
     `root.ts` (`BLOCKS`, the registry: a block is one module plus one line there, and the top-level loop) and
     `recovery.ts`. Each module defines its AST types; `src/ast.ts` re-exports them.
   - To come, as in dbml: `files.ts` (schema folders), `print/` (the `./print` entry) and `resolve/` (the
     `./resolve` entry). The root `vitest.config.ts` already aliases `@parser-kit/prisma`, `/resolve` and `/print`.
-- `test/` — vitest, one file per area (`lexer`, `config`, `recovery`, `entry`, `lazy-entry`, `parity` with
-  `parity.*.golden.json` and `malformed.ts`, `lexer-reference` over `lexer-samples.ts` and the corpus, and `acceptance`, the differential against the
-  engines, over the documents `covered.ts` lists).
+- `test/` — vitest, one file per area (`lexer`, `config`, `model`, `enum`, `attribute`, `comment`, `recovery`,
+  `entry`, `lazy-entry`, `parity` with `parity.*.golden.json` and `malformed.ts`, `lexer-reference` over
+  `lexer-samples.ts` and the corpus, and `acceptance`, the differential against the engines, over the documents
+  `covered.ts` lists: every single-file corpus document, and each file of a `multi` set read on its own; its
+  `SYNTAX_INVALID` names the ones both engines reject as syntax, which parity keeps out of the AST golden).
   - `corpus/` — the schemas the oracle checks (`corpus.ts` lists them with each engine's verdict; `README.md`,
     `NOTICE` and `licenses/` give their provenance and licences). Groups: `hand` (written for this repo, a few per construct, added by each grammar slice), `database-io`, `real`, `examples`,
     `engine-tests` (prisma-engines' validation tests, each with the errors it recorded) and `multi` (schema folders).
@@ -54,7 +58,8 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
 - **Mutants** (`mutants.ts`): 50 per valid single-file document of the `hand`, `database-io`, `real` and `examples` groups,
   seeded by the document's path, so adding a file only adds rows; at most 6,000 in all (`mutants.test.ts` fails past
   that: lower the quota in that PR). `engine-tests` are checked whole, never mutated; `multi` sets are checked whole
-  until the schema-folder slice mutates them.
+  by `corpus.test.ts`, and their files one at a time by the differential and parity, until the schema-folder slice
+  checks the sets whole and mutates them.
 - **The verdict golden** (`verdicts.golden.json`, `verdicts.ts`): both engines' answers on every mutant, `[line,
   message]` per error. `pnpm test` reads it and never asks the engines about mutants; it fails when a mutant has no
   row or its text's hash differs, naming `pnpm oracle:prisma --update`. **Only `pnpm oracle:prisma --update`
@@ -86,6 +91,31 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   run on the lines directly above a declaration (no blank line or other comment between) is its `documentation`;
   every other comment is a `comment` member (`doc: true` for `///`, `block: true` for `/* … */`), and the one that
   ends an item's line is the item's `comment` (a trailing `///` there is `resolve()`'s documentation for it).
+- **The AST of models, enums and attributes** (`grammar/model.ts`, `enum.ts`, `attribute.ts`). The schema-folder,
+  printer and `resolve()` slices build on it at once, so a change to a node's shape is called out in its PR and
+  agreed with the coordinator first.
+  - `model`, `view` and `type` blocks share one shape, `ModelBlock<K>` (`Model`, `View`, `CompositeType`):
+    `name`, `documentation`, `comment` (after `{`), `members` (`ModelMember`: `Field | BlockAttribute | Comment`) and
+    `span` (keyword to `}`; the last member, or the `{`, when `}` is missing). An `enum` has the same shape with
+    `members` of `EnumMember` (`EnumValue | BlockAttribute | Comment`).
+  - A `field` has `name`, `fieldType`, `attributes` (`FieldAttribute[]`), `documentation`, `comment` and a `span`
+    from its name to its last attribute (or type). An `enumValue` is the same without `fieldType`.
+  - `fieldType` is `{ kind: "named", name, optional?, list? }` or `{ kind: "unsupported", value, optional?, list? }`
+    for `Unsupported("…")` (`value` decoded). `Type[]?` parses (`list` and `optional`): `resolve()` rejects it, as
+    the engine's validator does. A type is a name, never a path, and may be digit-led (`resolve()` reports an
+    unknown type). The engine's legacy forms (`a: Int`, `Int!`, `[Int]`), a missing type, a space inside `[]` and a
+    type alias (`type A = String`) are syntax errors on their line, as in the engine.
+  - A `fieldAttribute` (`@…`) and a `blockAttribute` (`@@…`, a member line, with its line's `comment`) have
+    `namespace` (the path's first word when it has a dot: `db` in `@db.VarChar`), `name` (the rest as written:
+    `VarChar`, `b.c` in `@a.b.c`, empty in `@a.`) and `args` (`null` without parentheses, `[]` for `()`).
+    Attributes are generic: the grammar knows no attribute names.
+  - A block attribute takes no documentation: a `///` above `@@x` stays a `comment` member.
+- **The engine's documentation, for `resolve()`.** The AST's `documentation` is syntactic (above); the engine's
+  (DMMF `documentation`) differs, and `resolve()` computes it from the members. Probed on both engines: inside a
+  body, the last comment run before a field or enum value documents it even across blank lines and block attributes;
+  in a run, `///` and `/* */` lines count (`/* */` trimmed), `//` lines are skipped, and the lines are joined with
+  `\n`; a trailing `///` or `/* */` comment is appended on a new line. At the top level, a run documents a block only
+  when it ends on the line directly above it.
 - **Syntax errors only in `diagnose`.** Semantic checks live in `resolve()` and mirror the engine's, and no more.
 - **Every intended difference from the engine** goes in the differential's allowlist (`DIFFERENCES` in
   `test/acceptance.test.ts`) with a reason and in the README's "Differences from Prisma" list. The differential's

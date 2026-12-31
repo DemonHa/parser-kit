@@ -27,23 +27,61 @@ const peekQuietly = (ctx: Ctx): Token<TT> | null => {
   }
 };
 
-/** Skip to the end of the line: past its line break, or to the end of the input. */
-export const skipLine = (ctx: Ctx): void => {
+/**
+ * Skip to the end of the line: past its line break, or to the end of the input. `brace` says whether
+ * the line left a `{` open (`model A B {`, but not `model A B { }`).
+ */
+const skipRest = (ctx: Ctx): { brace: boolean; lineBreak: Token<TT> | null } => {
+  let depth = 0;
   for (let token = peekQuietly(ctx); token !== null; token = peekQuietly(ctx)) {
     ctx.next();
-    if (token.type === "punc" && token.value === "\n") return;
+    if (token.type === "punc" && token.value === "\n") return { brace: depth > 0, lineBreak: token };
+    if (token.type === "punc" && token.value === "{") depth++;
+    else if (token.type === "punc" && token.value === "}" && depth > 0) depth--;
   }
+  return { brace: depth > 0, lineBreak: null };
 };
+
+/** Skip to the end of the line: past its line break, or to the end of the input. */
+export const skipLine = (ctx: Ctx): void => {
+  skipRest(ctx);
+};
+
+/**
+ * Whether `token` starts its line with no space before it: right after a line-break token. Read from
+ * the line break, not from rows: a lone `\r` ends a line without starting a row (see AGENTS.md).
+ */
+const startsLine = (token: Token<TT>, lineBreak: Token<TT> | null): boolean =>
+  lineBreak !== null &&
+  (token.position.start.col === 0 ||
+    (token.position.start.row === lineBreak.position.end.row &&
+      token.position.start.col === lineBreak.position.end.col));
 
 /**
  * Skip the rest of the line, then every line until one whose first token passes `startsBlock`, or the
  * end of the input. Lexer errors on the way are dropped.
+ *
+ * When the bad line left a `{` open (a failed header, `model A B {`, or an unknown block, `foo {`), its body
+ * is part of the error, as the engine reads such a block as one: up to the line that starts with `}`, a
+ * block keyword resumes only where it starts its line with no space before it, so an indented field
+ * named `type`, `model` or `view` in that body doesn't start a block.
  */
 export const skipToBlock = (ctx: Ctx, startsBlock: (token: Token<TT>) => boolean): void => {
-  skipLine(ctx);
+  const first = skipRest(ctx);
+  let inBody = first.brace;
+  let lineBreak = first.lineBreak;
   for (let token = peekQuietly(ctx); token !== null; token = peekQuietly(ctx)) {
-    if (startsBlock(token)) return;
-    if (!(token.type === "punc" && token.value === "\n")) skipLine(ctx);
-    else ctx.next();
+    if (startsBlock(token) && (!inBody || startsLine(token, lineBreak))) return;
+    if (token.type === "punc" && token.value === "\n") {
+      lineBreak = ctx.next()!;
+      continue;
+    }
+    if (inBody && token.type === "punc" && token.value === "}") {
+      // The body's end: what follows on its line is read afresh (`} model B {`).
+      ctx.next();
+      inBody = false;
+      continue;
+    }
+    lineBreak = skipRest(ctx).lineBreak;
   }
 };

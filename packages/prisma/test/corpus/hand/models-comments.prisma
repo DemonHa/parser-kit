@@ -1,0 +1,33 @@
+/*
+ * Comments in every place a model or an enum body allows them.
+ */
+
+datasource db {
+  provider = "sqlite"
+}
+
+// A plain comment before a model.
+/// A customer.
+/// Documentation over two lines.
+model Customer { // a comment after the opening brace
+  /// The key.
+  id    Int    @id @default(autoincrement()) // a trailing comment
+  name  String /// a trailing doc comment
+  email String /* a trailing block comment */
+
+  // A comment line between fields.
+  /* a block comment on its own line */
+  /// A doc comment followed by a blank line.
+
+  notes String?
+  /// A doc comment above a block attribute.
+  @@map("customers") // a trailing comment on an attribute
+} // a comment after the closing brace
+
+/// A status.
+enum Status { /* after the brace */
+  /// Waiting.
+  PENDING // trailing
+  DONE /// trailing doc
+  // between values
+}
