@@ -83,8 +83,7 @@ const DOCUMENTED: ReadonlySet<string> = new Set(["field", "enumValue", "property
 /**
  * True when `previous` is a `///` comment that isn't documentation and the next item takes documentation
  * (`documented`): alone on the line directly above it, or its documentation, it would read back as
- * (part of) that documentation, so a blank line goes
- * between them.
+ * (part of) that documentation, so a blank line goes between them.
  */
 const keepApart = (previous: { type: string; doc?: true }, documented: boolean): boolean =>
   previous.type === "comment" && previous.doc === true && documented;

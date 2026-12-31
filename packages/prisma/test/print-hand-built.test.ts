@@ -129,6 +129,16 @@ describe("trees edited after parsing", () => {
     expect(stringify(tree)).toBe("model A {\n  a Int\n  x Int\n  b Int\n}\n");
   });
 
+  it("never join a documented block onto a } line, whatever its spans say", () => {
+    // B's documentation, moved onto A's `}` row by an edit, must still print above B.
+    const tree = parse("model A {\n  id Int\n}\n/// b\nmodel B {\n  id Int\n}\n");
+    const b = tree.members[1] as Model;
+    const end = (tree.members[0] as Model).span.end;
+    b.documentation[0]!.span = { start: { ...end, col: end.col + 1 }, end: { ...end, col: end.col + 6 } };
+    expect(stringify(tree)).toBe("model A {\n  id Int\n}\n\n/// b\nmodel B {\n  id Int\n}\n");
+    expect(roundTrip(tree, {})).toBeNull();
+  });
+
   it("keep a document merged from two parses printable and its blocks apart", () => {
     const first = parse("model A {\n  id Int\n}\n");
     // B starts on row 2, as A's `}` does, but at column 0: before it, so not on its line.
@@ -220,7 +230,7 @@ describe("NotPrintableError", () => {
     expect(reasonOf(run)).toBe(reason);
   });
 
-  it("isn't what a member a block doesn't hold throws: that is a TypeError", () => {
+  it("throws a TypeError, not NotPrintableError, for a member a block doesn't hold", () => {
     expect(() => printed(model("A", [{ type: "property", name: nm("a"), value: null }]))).toThrow(TypeError);
     expect(() => printed(model("A", [{ type: "nope" }]))).toThrow(TypeError);
     expect(() => printed({ type: "nope" })).toThrow(TypeError);
@@ -246,7 +256,7 @@ describe("NotPrintableError", () => {
     expect(printed(model("A", [field("a", named("Int"), { attributes: [attr("", null, "a")] as Any })]))).toContain(
       "@a.",
     );
-    expect(printed(comment("/ a", { doc: true }))).toBe("/// a\n".replace("/// a", "////" + " a"));
+    expect(printed(comment("/ a", { doc: true }))).toBe("//// a\n");
     expect(printed(comment("", { block: true }))).toBe("/**/\n");
     const members: TopMember[] = [];
     expect(stringify(doc(...members))).toBe("\n");

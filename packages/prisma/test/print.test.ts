@@ -142,6 +142,8 @@ describe("columns", () => {
     expect(print("model A {\n  a Int @id\n  é String\n  bb Int\n}\n")).toBe(
       lines("model A {", "  a  Int    @id", "  é String", "  bb Int", "}"),
     );
+    // A character outside the BMP (a surrogate pair) is 4 bytes.
+    expect(print("model A {\n  𝒜 Int @id\n  bbb Int\n}\n")).toBe(lines("model A {", "  𝒜 Int @id", "  bbb  Int", "}"));
   });
 
   it("writes a trailing comment after one space, outside the columns", () => {
@@ -253,6 +255,10 @@ describe("values", () => {
 
   it("writes strings re-encoded from their value", () => {
     expect(value('"a\\"b\\\\c\\nd\\t\\u0001é\\u00e9\\/"')).toBe('"a\\"b\\\\c\\nd\\t\\u0001éé/"');
+  });
+
+  it("writes \\b, \\f and \\r as their short escapes", () => {
+    expect(value('"\\b\\f\\r\\u0008\\u000c\\u000d\\u001f"')).toBe('"\\b\\f\\r\\b\\f\\r\\u001f"');
   });
 
   it("writes numbers as written", () => {
