@@ -1,0 +1,13 @@
+// A hand-made schema folder: the generator and the datasource live here, the
+// enum in enums.prisma, the model that uses it in orders.prisma, and the models
+// orders.prisma relates to in catalog.prisma.
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../generated"
+  previewFeatures = ["views"]
+}
+
+datasource db {
+  provider = "postgresql"
+}

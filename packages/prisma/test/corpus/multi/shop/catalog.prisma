@@ -1,0 +1,18 @@
+/// Something the shop sells.
+model Product {
+  id          Int         @id @default(autoincrement())
+  sku         String      @unique @db.VarChar(32)
+  name        String
+  priceCents  Int         @map("price_cents")
+  description String?
+  createdAt   DateTime    @default(now()) @map("created_at")
+  lines       OrderLine[]
+
+  @@index([name])
+  @@map("products")
+}
+
+view ProductSales {
+  productId Int    @unique
+  units     BigInt
+}

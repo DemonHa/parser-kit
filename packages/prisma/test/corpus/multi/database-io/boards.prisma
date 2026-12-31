@@ -1,0 +1,62 @@
+model Boards {
+  id          String  @id @default(cuid())
+  ownerId     String
+  owner       Users   @relation(fields: [ownerId], references: [id], name: "board_owner")
+  private     Boolean
+  title       String
+  description String
+  data        String
+  teamId      String?
+  team        Teams?  @relation(fields: [teamId], references: [id])
+
+  createdAt DateTime @default(now())
+  createdBy String
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  updated Users?        @relation(fields: [updatedBy], references: [id], name: "updated_board")
+  created Users         @relation(fields: [createdBy], references: [id], name: "created_board")
+  stars   BoardStars[]
+  visits  BoardVisits[]
+  doc     BoardDocs?
+}
+/// A user's star on a board. Stars go with the user or the board.
+model BoardStars {
+  userId    String
+  boardId   String
+  createdAt DateTime @default(now())
+
+  user  Users  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  board Boards @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  @@id([userId, boardId])
+  @@index([userId, createdAt])
+}
+
+model BoardVisits {
+  userId    String
+  boardId   String
+  visitedAt DateTime @default(now())
+
+  user  Users  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  board Boards @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  @@id([userId, boardId])
+  @@index([userId, visitedAt])
+}
+
+/// The live Yjs document of a board: its whole state as one update. Goes with the board.
+model BoardDocs {
+  boardId    String   @id
+  /// Y.encodeStateAsUpdate(doc): the text ("dbml") and the layout ("layout").
+  state      Bytes
+  /// Bumped when the doc is rebuilt from Boards.data or compacted; clients drop local state of another generation.
+  generation Int      @default(1)
+  /// SHA-256 of the Boards.data stored with this state. A mismatch means the text changed outside the doc.
+  dataHash   String
+  /// The layout map as JSON, {"version":1,"positions":{"<card key>":[x,y]}} (the localStorage shape), for the REST snapshot.
+  layout     String   @default("{\"version\":1,\"positions\":{}}")
+  updatedAt  DateTime @updatedAt
+
+  board Boards @relation(fields: [boardId], references: [id], onDelete: Cascade)
+}

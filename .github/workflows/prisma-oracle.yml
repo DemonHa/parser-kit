@@ -1,0 +1,85 @@
+name: Prisma oracle
+
+# Checks packages/prisma's oracle against Prisma's own schema engine:
+# packages/prisma/test/oracle/verdicts.oracle.test.ts asks @prisma/prisma-schema-wasm, as Prisma 6.19.3
+# and 7.10.1 ship it (pinned in scripts/prisma-oracle.json and the lockfile), about every mutant of the
+# corpus, in-process: no Docker, no service. It fails when an engine's answer differs from the
+# committed verdicts.golden.json, when an engine message isn't in classes.ts, when an engine isn't the
+# pinned one, or when the oracle test didn't run.
+#
+# It runs only when the package, core's source, the oracle's scripts, the dependency files or this
+# workflow change. With one job, the workflow-level `paths` filter is enough (sql-oracles.yml needs a
+# `changes` job only to choose among its dialect jobs).
+#
+# This job is not in ci.yml because it is advisory, while ci.yml's jobs are the required checks and run
+# on every PR: see AGENTS.md (PR review loop) for how a red job is handled. `pnpm test`, in ci.yml,
+# already checks on every Node that each mutant has an up-to-date row in the golden.
+#
+# Third-party actions are pinned to a commit SHA, as in ci.yml.
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "packages/prisma/**"
+      - "packages/core/src/**"
+      - "scripts/prisma-oracle.*"
+      - ".github/workflows/prisma-oracle.yml"
+      - "vitest.config.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  push:
+    branches: ["main"]
+    paths:
+      - "packages/prisma/**"
+      - "packages/core/src/**"
+      - "scripts/prisma-oracle.*"
+      - ".github/workflows/prisma-oracle.yml"
+      - "vitest.config.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A PR's new push cancels its previous run. A push to main never cancels one.
+concurrency:
+  group: prisma-oracle-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  oracle:
+    name: Prisma oracle
+    runs-on: ubuntu-latest
+    # A local run takes seconds; this bounds a hung run.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+
+      # Checks the pinned engines, runs the oracle, and fails unless the oracle test ran.
+      - name: Oracle
+        id: oracle
+        run: pnpm oracle:prisma
+
+      # Only after the oracle failed. --update still fails on a pin mismatch, an engine that won't
+      # load, an unclassified message or too many mutants, so it succeeds only when verdicts moved:
+      # then the regenerated golden is the engines' answers, to review and commit.
+      - name: Regenerate the golden
+        id: regenerate
+        if: failure() && steps.oracle.outcome == 'failure'
+        run: pnpm oracle:prisma --update
+      - name: Upload the regenerated golden
+        if: failure() && steps.regenerate.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prisma-oracle-golden
+          path: packages/prisma/test/oracle/verdicts.golden.json

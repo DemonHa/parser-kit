@@ -29,6 +29,6 @@ Repeat, with no round cap:
 
 ## After opening
 
-1. Wait for CI. Fix any failure with a new commit (never force-push an open PR) and push again. The advisory `sql-oracles` workflow's `mysql`, `sqlite` and `sqlserver` jobs are the exception for infrastructure failures (MySQL and SQL Server: an image pull, a server that won't start; SQLite: an install or a WASM load failure): re-run the failed job once, and if it persists, name it in the PR body instead of looping. A real oracle failure is fixed like any other.
+1. Wait for CI. Fix any failure with a new commit (never force-push an open PR) and push again. The advisory `sql-oracles` workflow's `mysql`, `sqlite` and `sqlserver` jobs and the advisory `prisma-oracle` workflow's `Prisma oracle` job are the exception for infrastructure failures (MySQL and SQL Server: an image pull, a server that won't start; SQLite and Prisma: an install or a WASM load failure): re-run the failed job once, and if it persists, name it in the PR body instead of looping. A real oracle failure is fixed like any other.
 2. For each review comment: check whether it's right. Fix it (with a failing-first test for code), or reply with the reason it doesn't apply. Then resolve the thread.
-3. Repeat until CI is green (apart from a persistent infrastructure failure of a `sql-oracles` job, named in the PR body; a skipped job is not a failure) and no comment is open. Never merge, and never publish.
+3. Repeat until CI is green (apart from a persistent infrastructure failure of a `sql-oracles` or `prisma-oracle` job, named in the PR body; a skipped job is not a failure) and no comment is open. Never merge, and never publish.

@@ -18,10 +18,11 @@ pnpm test
 | `packages/core` | `@parser-kit/core` — the published toolkit |
 | `packages/sql` | `@parser-kit/sql` — the published SQL parser, one directory per dialect under `src/`. Shipped: postgres, mysql, sqlite, sqlserver (each exported as its object, `postgres`, `mysql`, `sqlite` or `sqlserver`, on its subpath `@parser-kit/sql/<dialect>` and the parse-only `/<dialect>/parser`; the root re-exports PostgreSQL alone). Plus its benchmarks, coverage batteries and dump corpora |
 | `packages/dbml` | `@parser-kit/dbml` — the published DBML parser and printer, one grammar module per construct under `src/grammar/`, plus its corpus, parity goldens, differential test against `@dbml/core` and benchmarks |
+| `packages/prisma` | `@parser-kit/prisma` — a Prisma schema parser in progress. Private (`"private": true`, no changesets) until its ship slice; for now the scaffold and the Prisma engine oracle, its corpus and its verdict golden (see "Prisma oracle" below) |
 | `examples/js-lite` | A JavaScript subset. Not published |
 | `plugins/parser-kit` | The Claude Code plugin (marketplace in `.claude-plugin/`) with agent skills for the packages' users. `test/skills/` tests it; the rules are in `AGENTS.md` under "Agent skills" |
 
-`packages/*` means "things this repo publishes". `@parser-kit/sql`, `@parser-kit/dbml` and the js-lite example import `@parser-kit/core` by name the way you would. Tests and typechecks resolve that specifier to core's **source**, so you never need to build before running them; the grammar packages' own builds resolve it to core's build output, which the root `pnpm build` produces first.
+`packages/*` means "things this repo publishes", plus `@parser-kit/prisma`, which stays private until its first release. `@parser-kit/sql`, `@parser-kit/dbml` and the js-lite example import `@parser-kit/core` by name the way you would. Tests and typechecks resolve that specifier to core's **source**, so you never need to build before running them; the grammar packages' own builds resolve it to core's build output, which the root `pnpm build` produces first.
 
 `packages/sql/README.md` has the SQL grammar's own workflow: the coverage battery, the pg_dump corpus and the lists to keep up to date. `packages/dbml/AGENTS.md` has the DBML grammar's: its layout, the `@dbml/core` differential test and the rules for new constructs. `packages/dbml/README.md` lists the differences from `@dbml/core`, and `packages/dbml/test/readme.test.ts` runs its examples, so a change that moves one of them updates the README too.
 
@@ -34,15 +35,16 @@ Coding agents start from the root `AGENTS.md` (Claude Code reads it through `CLA
 Run these from the repo root:
 
 ```sh
-pnpm test          # core unit tests, @parser-kit/sql, @parser-kit/dbml, js-lite, the .claude hook, the agent skills and the esbuild bundle check
+pnpm test          # core unit tests, @parser-kit/sql, @parser-kit/dbml, @parser-kit/prisma, js-lite, the .claude hook, the agent skills and the esbuild bundle check
 pnpm types:check   # tsc --noEmit across every package
 pnpm lint          # biome
 pnpm lint:fix
-pnpm build         # tsc → packages/{core,sql,dbml}/build/{esm,cjs}
+pnpm build         # tsc → packages/{core,sql,dbml,prisma}/build/{esm,cjs}
 pnpm bench         # @parser-kit/sql vs node-sql-parser, @parser-kit/dbml vs @dbml/core
 pnpm oracle:mysql  # the MySQL server oracle; needs docker, or MYSQL_ORACLE_84 / MYSQL_ORACLE_80
 pnpm oracle:sqlite  # the SQLite engine oracle, in-process (Node >= 22); --update rewrites its goldens
 pnpm oracle:sqlserver  # the SQL Server oracle; needs docker and SQLSERVER_ORACLE_ACCEPT_EULA=1, or SQLSERVER_ORACLE_2022 / _2019 with SQLSERVER_ORACLE_SQLCMD
+pnpm oracle:prisma  # the Prisma engine oracle, in-process; --update rewrites its verdict golden
 ```
 
 `pre-commit` runs `pnpm lint && pnpm test`, and `commit-msg` runs commitlint.
@@ -139,6 +141,22 @@ node scripts/sqlserver-keywords.mjs                   # after server-lists.golde
 ```
 
 Without docker, start the servers yourself and set `SQLSERVER_ORACLE_2022` and `SQLSERVER_ORACLE_2019` to their URLs (`mssql://user:password@host:port`, percent-encoding the password); no licence opt-in is asked for then. The script rows run through sqlcmd 18: with servers of your own, set `SQLSERVER_ORACLE_SQLCMD` to a sqlcmd on this machine (it connects with `-S host,port` from each URL, in `master`); with the runner's containers, it uses each image's own. The oracle first checks each against `scripts/sqlserver-oracle.json` (version, `@@LANGID` 0 for English messages, the database's default compatibility level), and connects with encryption on and the server's certificate trusted, as for a throwaway local server. Never point it at a server holding data you care about. With servers of your own, the objects check (T8: it runs logins, users, roles and GRANT / DENY / REVOKE as a non-sysadmin login it creates, on scratch names only) is skipped unless you set `SQLSERVER_ORACLE_SECURITY=1`, which the runner sets for its own containers; set it only on a dedicated, throwaway server. The goldens are regenerated only this way: while those two variables are exported, `pnpm test -- -u` would rewrite them too, so unset them before regenerating other goldens. The `sqlserver` job of the `sql-oracles` workflow runs the oracle on PRs that touch SQL Server's files (or the shared code and the dependency files); it is advisory. When only a golden is stale it uploads the regenerated goldens as the `sqlserver-oracle-goldens` artifact; a failed setup check is never answered that way.
+
+## Prisma oracle
+
+`@parser-kit/prisma` is checked against Prisma's own schema engine, `@prisma/prisma-schema-wasm`, as two Prisma releases ship it: 6.19.3 (`7.1.1-3.c2990dca…`) and 7.10.1 (`8.1.0-1.d1b3f377…`). Two, because Prisma 7 rejects `url` in a `datasource` and Prisma 6 requires it. Both are test-only devDependencies of `packages/prisma`, through the catalog aliases `@prisma/prisma-schema-wasm-6` and `-7`, pinned in `scripts/prisma-oracle.json` (an alias guard in `engines.test.ts` checks them). They run inside the vitest process: no Docker, no server and no network. They load on Node 18 to 24; where they don't, the tests that need them skip with the reason in their title.
+
+- **Corpus.** `packages/prisma/test/corpus/`: database.io's own schema, real-world schemas under permissive licences, Prisma's examples, a selection of prisma-engines' validation tests (each with the errors it recorded) and schema folders. `corpus.ts` lists every file with each engine's verdict; provenance and licences are in that folder's `README.md`, `NOTICE` and `licenses/`. Its files are kept byte for byte (`.gitattributes`).
+- **Normalisation.** Before asking an engine, `test/oracle/normalise.ts` fits a document to its datasource rules without moving the lines compared: for 7 it blanks `url`, `directUrl` and `shadowDatabaseUrl` lines, for 6 it inserts a `url` and maps the engine's lines back. Our own side always reads the original text.
+- **Classes.** `test/oracle/classes.ts` sorts each engine message (`syntax`, `semantic` with a category, `connector`, `config`, `preview`, `not-checked`); a message no rule covers fails the run.
+- **Mutants and the verdict golden.** Each valid single-file document gets 50 mutants (`test/oracle/mutants.ts`: drop or duplicate a line, delete a token, splice in a keyword), seeded by its path, at most 6,000 in all. Both engines' answers on every mutant are cached in `test/oracle/verdicts.golden.json`. `pnpm test` never asks the engines about mutants: it fails, naming `pnpm oracle:prisma --update`, when a mutant has no row or its text's hash differs. It does ask them about the corpus documents themselves (`corpus.test.ts`), which takes a second or two.
+
+```sh
+pnpm oracle:prisma           # checks the pinned engines, asks them about every mutant, compares with the golden
+pnpm oracle:prisma --update  # rewrites the golden from the engines' answers, then runs the oracle against it
+```
+
+The golden is regenerated only this way, never by `pnpm test -- -u`. `--update` still fails on a pin mismatch, an engine that won't load, an unclassified message or too many mutants, so a passing `--update` means only verdicts moved. The `prisma-oracle` workflow runs the oracle on Node 24 on PRs that touch `packages/prisma/`, core's source, the oracle's scripts, `vitest.config.ts`, the dependency files or the workflow; it is advisory. When the oracle fails and `--update` passes, it uploads the regenerated golden as the `prisma-oracle-golden` artifact.
 
 ## Releases
 
