@@ -17,8 +17,5 @@ The parser accepts what the Prisma 6.19.3 and 7.10.1 engines accept, syntactical
 
 - **D-1. Text after a block's `{` on its line** (other than one comment) is a syntax error. The engine drops it
   silently, so `generator g { provider = "x"` loses its property there, and a model's field on that line is lost.
-- **D-2. Positions after a lone `\r`.** A lone `\r` ends a line, as in the engine, but positions count rows by
-  `\n` only, so in a file with lone `\r` line ends our rows differ from the engine's line numbers. The trees and
-  the verdicts are the same.
 - **Where the engines differ, the union.** An object value (`{ a: 1 }`) is read by the 7.10.1 engine and rejected by
   6.19.3's; the parser accepts it.

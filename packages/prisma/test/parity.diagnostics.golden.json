@@ -187,21 +187,7 @@
             }
           },
           "documentation": [],
-          "comment": {
-            "type": "comment",
-            "text": " a ",
-            "span": {
-              "start": {
-                "row": 1,
-                "col": 14
-              },
-              "end": {
-                "row": 1,
-                "col": 21
-              }
-            },
-            "block": true
-          },
+          "comment": null,
           "members": [],
           "span": {
             "start": {
@@ -258,21 +244,7 @@
             }
           },
           "documentation": [],
-          "comment": {
-            "type": "comment",
-            "text": " a\n b ",
-            "span": {
-              "start": {
-                "row": 1,
-                "col": 14
-              },
-              "end": {
-                "row": 2,
-                "col": 5
-              }
-            },
-            "block": true
-          },
+          "comment": null,
           "members": [
             {
               "type": "property",

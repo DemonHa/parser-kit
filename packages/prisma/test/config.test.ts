@@ -206,10 +206,25 @@ describe("the line rules", () => {
     });
   });
 
-  it("1. reports it with lone `\\r` line ends too, as the engines do", () => {
-    expect(parseError('generator a { /* c\r */\r  provider = "x"\r}\r').msg).toBe(
-      'Expected the comment after "{" to end on its line',
-    );
+  it("1. reports it at the comment's first line break, as the engines count lines (by `\\n` only)", () => {
+    // With lone `\r` line ends the engines report line 1, and so do we, just after the `\r`.
+    expect(parseError('generator a { /* c\r */\r  provider = "x"\r}\r')).toEqual({
+      msg: 'Expected the comment after "{" to end on its line',
+      start: at(1, 19),
+    });
+  });
+
+  it("1. reports a block comment that runs on from the `{` line after other text there, on its next line", () => {
+    // The engines drop the `{` line up to its first line break, inside the comment, and reject the next.
+    for (const text of ['generator g { x /* c\n */\n  o = "a"\n}', 'generator g { /* a */ /* c\n */\n  o = "a"\n}'])
+      expect(parseError(text)).toEqual({ msg: 'Expected the comment after "{" to end on its line', start: at(2, 0) });
+  });
+
+  it("1. reports a lexer error after `{` as text after `{` (D-1), which the engines drop with the line", () => {
+    expect(parseError('generator g { "abc\n  o = "a"\n}')).toEqual({
+      msg: 'Expected a new line after "{" but found text that isn\'t valid PSL (Unterminated string)',
+      start: at(1, 14),
+    });
   });
 
   it("2. closes a body only with a `}` that starts a line", () => {
@@ -360,7 +375,7 @@ describe("comments", () => {
     ]);
   });
 
-  it("attaches documentation the same way with lone `\\r` line ends (README difference D-2)", () => {
+  it("attaches documentation the same way with lone `\\r` line ends, whose rows don't advance", () => {
     const [block] = members('/// a\r/// b\rgenerator g {\r  /// c\r  o = "x"\r}');
     expect(block).toMatchObject({
       documentation: [comment(" a", { doc: true }), comment(" b", { doc: true })],

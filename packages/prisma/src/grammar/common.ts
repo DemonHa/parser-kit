@@ -163,8 +163,9 @@ export const readName = (ctx: Ctx, what: string): Name => {
 
 // --- Comments and documentation ---
 
-export const readComment = (ctx: Ctx): Comment => {
-  const token = ctx.next()!;
+export const readComment = (ctx: Ctx): Comment => readCommentToken(ctx.next()!);
+
+const readCommentToken = (token: Tok): Comment => {
   const comment: Comment = { type: "comment", text: token.value, span: spanOf(token) };
   if (token.type === "docComment") comment.doc = true;
   else if (token.type === "blockComment") comment.block = true;
@@ -174,7 +175,8 @@ export const readComment = (ctx: Ctx): Comment => {
 /**
  * How the items of a run (a body, or the top level) sit on their lines, for documentation: the line
  * breaks read since the last item, and how many came before each comment. Line breaks are counted as
- * tokens, not rows, so a lone `\r` line end (README difference D-2) gives the same tree.
+ * tokens, not rows: rows count `\n` only (as the engines' line numbers do), so a lone `\r` line end
+ * would otherwise read as no line break.
  */
 export interface Lines {
   breaks: number;
@@ -388,6 +390,62 @@ export const readLineEnd = (ctx: Ctx): Comment | null => {
 /** Whether a (block) comment runs over more than one line; read from its text, as rows miss a lone `\r`. */
 const spansLines = (comment: Comment): boolean => /[\n\r]/.test(comment.text);
 
+/**
+ * The rest of a `{` line: nothing, or one comment, which is returned. The engine drops this line up to
+ * its first line break silently (README difference D-1), so the line is read to its end first:
+ *
+ * - a block comment on it that runs onto the next line is reported there, at its first line break,
+ *   since the engine's next line starts inside it, whatever came before it on the `{` line;
+ * - otherwise anything but one comment is `Expected a new line after "{" but found …` (D-1), a token
+ *   the lexer can't read included.
+ */
+const readOpenLine = (ctx: Ctx): Comment | null => {
+  const items: Tok[] = [];
+  let unreadable: ParseError | null = null;
+  for (;;) {
+    let token: Tok | null;
+    try {
+      token = ctx.peek();
+    } catch (error) {
+      if (!(error instanceof ParseError)) throw error;
+      unreadable ??= error;
+      continue;
+    }
+    if (token === null || isNewline(token)) break;
+    ctx.next();
+    if (token.type === "blockComment" && /[\n\r]/.test(token.value)) {
+      throw new ParseError(
+        `Expected the comment after "{" to end on its line`,
+        afterFirstBreak(token),
+        token.position.end,
+      );
+    }
+    items.push(token);
+  }
+  const extra = items.find((token, i) => i > 0 || !isComment(token));
+  if (unreadable !== null && (extra === undefined || before(unreadable.start, extra.position.start)))
+    throw new ParseError(
+      `Expected a new line after "{" but found text that isn't valid PSL (${unreadable.msg})`,
+      unreadable.start,
+      unreadable.end,
+    );
+  if (extra !== undefined) throw expected(ctx, 'a new line after "{"', extra);
+  const [first] = items;
+  if (first === undefined) return null;
+  return readCommentToken(first);
+};
+
+const before = (a: Position, b: Position): boolean => a.row < b.row || (a.row === b.row && a.col < b.col);
+
+/** Where the line after a block comment's first line break starts: rows count `\n` only, as the engines' lines do. */
+const afterFirstBreak = (token: Tok): Position => {
+  const { row, col } = token.position.start;
+  const at = token.value.search(/[\n\r]/);
+  const text = token.value;
+  if (text[at] === "\n" || text[at + 1] === "\n") return { row: row + 1, col: 0 };
+  return { row, col: col + 2 + at + 1 };
+};
+
 /** A body's contents: the comment after its `{`, its members, and whether its `}` was found. */
 export interface Body<M> {
   comment: Comment | null;
@@ -430,16 +488,7 @@ export const readBody = <M extends { type: string; span: Span }>(
   };
 
   try {
-    if (isComment(ctx.peek())) {
-      comment = readComment(ctx);
-      if (spansLines(comment)) {
-        // The engine reads the `{` line to its end, so the comment's next line is its first bad one.
-        const start: Position = { row: open.position.start.row + 1, col: 0 };
-        throw new ParseError(`Expected the comment after "{" to end on its line`, start, comment.span.end);
-      }
-    }
-    const next = ctx.peek();
-    if (next !== null && !isNewline(next)) fail(ctx, 'a new line after "{"', next);
+    comment = readOpenLine(ctx);
   } catch (error) {
     fault(error);
   }

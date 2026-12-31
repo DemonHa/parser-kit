@@ -257,8 +257,7 @@ const blockCommentReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.cust
 
 // The engine's `NEWLINE` is `\n`, `\r\n` or a lone `\r`. A `\n` is punctuation; this reader makes `\r\n`
 // and a lone `\r` the same line-break token (value "\n"), so a `\r` is never part of another token.
-// The input stream counts rows by `\n` only, so after a lone `\r` the rows differ from the engine's
-// line numbers (README difference D-2).
+// Rows count `\n` only, as the engines' line numbers do, so positions agree with theirs either way.
 const carriageReturnReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.custom("punc", {
   startsWith: "\r",
   display: "a new line",
