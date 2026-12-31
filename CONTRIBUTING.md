@@ -18,7 +18,7 @@ pnpm test
 | `packages/core` | `@parser-kit/core` — the published toolkit |
 | `packages/sql` | `@parser-kit/sql` — the published SQL parser, one directory per dialect under `src/`. Shipped: postgres, mysql, sqlite, sqlserver (each exported as its object, `postgres`, `mysql`, `sqlite` or `sqlserver`, on its subpath `@parser-kit/sql/<dialect>` and the parse-only `/<dialect>/parser`; the root re-exports PostgreSQL alone). Plus its benchmarks, coverage batteries and dump corpora |
 | `packages/dbml` | `@parser-kit/dbml` — the published DBML parser and printer, one grammar module per construct under `src/grammar/`, plus its corpus, parity goldens, differential test against `@dbml/core` and benchmarks |
-| `packages/prisma` | `@parser-kit/prisma` — a Prisma schema parser in progress. Private (`"private": true`, no changesets) until its ship slice; so far the lexer, the grammar (config blocks, models, enums, composite types, views and attributes), schema folders (`parseFiles`, `diagnoseFiles`), and the Prisma engine oracle, its corpus and its verdict golden (see "Prisma oracle" below) |
+| `packages/prisma` | `@parser-kit/prisma` — a Prisma schema parser in progress. Private (`"private": true`, no changesets) until its ship slice; so far the lexer, the grammar (config blocks, models, enums, composite types, views and attributes), schema folders (`parseFiles`, `diagnoseFiles`), the printer, and the Prisma engine oracle, its corpus and its verdict golden (see "Prisma oracle" below) |
 | `examples/js-lite` | A JavaScript subset. Not published |
 | `plugins/parser-kit` | The Claude Code plugin (marketplace in `.claude-plugin/`) with agent skills for the packages' users. `test/skills/` tests it; the rules are in `AGENTS.md` under "Agent skills" |
 
