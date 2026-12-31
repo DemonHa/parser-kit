@@ -29,6 +29,10 @@ catalog:
   # stage on its own. Core asks for ^13.1.1, and pinning the same version keeps
   # one copy in the lockfile.
   "@dbml/parse": "13.1.1"
+  # A JavaScript Prisma schema parser (MIT, on chevrotain): the Prisma bench's JavaScript
+  # baseline (packages/prisma/bench), a devDependency of packages/prisma. It and chevrotain 12
+  # declare Node >= 22; CI's Node 18 and 20 installs only warn, and nothing in `pnpm test` loads it.
+  "@mrleebo/prisma-ast": "0.16.0"
 
   # Differential-test oracle: PostgreSQL 17's own parser as WASM. 17.7.4 bundles
   # libpg_query 17-6.1.0 (the upstream release, not the 17.8 line's fork).

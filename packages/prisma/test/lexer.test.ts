@@ -80,6 +80,25 @@ describe("words and numbers", () => {
     ]);
   });
 
+  // The word reader answers ASCII from tables and the rest through the Unicode classes: a word that
+  // switches between the two, mid-word or at its start, is still one token.
+  it("reads a word that mixes ASCII and other letters as one token", () => {
+    expect(lex("a𝒜b ünï-1 1ä éa_9")).toEqual([
+      ["ident", "a𝒜b"],
+      ["ident", "ünï-1"],
+      ["ident", "1ä"],
+      ["ident", "éa_9"],
+    ]);
+  });
+
+  it("ends a word at a character outside its classes, ASCII or not, astral or not", () => {
+    // The lexer names the one UTF-16 unit it stopped at: an astral character's high surrogate.
+    expect(lexError("a😀").msg).toBe('Unexpected character "\ud83d"');
+    expect(lexError("ab\u0301").msg).toBe('Unexpected character "\u0301"');
+    expect(lexError("€a").msg).toBe('Unexpected character "€"');
+    expect(lexError("a$").msg).toBe('Unexpected character "$"');
+  });
+
   it("starts no word with `_`, a combining mark or a digit other than ASCII", () => {
     expect(lexError("_a").msg).toBe('Unexpected character "_"');
     expect(lexError("\u0301a").msg).toBe('Unexpected character "\u0301"');
@@ -98,6 +117,16 @@ describe("words and numbers", () => {
 });
 
 describe("strings", () => {
+  // The reader builds a long value in chunks of 4,096 units: an escape decoded into a chunk's last
+  // unit, and a surrogate pair split across the next edge, still come out in place.
+  it("decodes a long string whole, escapes and astral letters at its chunks' edges", () => {
+    const body = `${"a".repeat(4_095)}\\n${"b".repeat(4_095)}𝒜${"c".repeat(5_000)}`;
+    const value = `${"a".repeat(4_095)}\n${"b".repeat(4_095)}𝒜${"c".repeat(5_000)}`;
+    // The pair's high surrogate is unit 8,191, the second chunk's last; its low one starts the third.
+    expect(value.charCodeAt(8_191)).toBe(0xd835);
+    expect(lex(`"${body}"`)).toEqual([["string", value]]);
+  });
+
   it("decodes JSON's escapes", () => {
     expect(lex(String.raw`"a\"b\\c\/d\b\f\n\r\t"`)).toEqual([["string", 'a"b\\c/d\b\f\n\r\t']]);
   });
@@ -165,6 +194,17 @@ describe("strings", () => {
 });
 
 describe("comments", () => {
+  it("reads long comments whole", () => {
+    const text = "x".repeat(10_000);
+    expect(lex(`// ${text}\n/// ${text}\n/* ${text}\n${text} */`)).toEqual([
+      ["comment", ` ${text}`],
+      ["punc", "\n"],
+      ["docComment", ` ${text}`],
+      ["punc", "\n"],
+      ["blockComment", ` ${text}\n${text} `],
+    ]);
+  });
+
   it("reads `///` before `//`, and `////` as a doc comment", () => {
     expect(lex("/// doc\n// plain\n//// four")).toEqual([
       ["docComment", " doc"],
