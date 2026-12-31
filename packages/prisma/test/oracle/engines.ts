@@ -2,7 +2,7 @@
 // ship it (pinned in scripts/prisma-oracle.json and the workspace catalog), loaded in-process. The
 // package is CommonJS and reads its .wasm with fs at require time, so it needs no network.
 //
-// `loadEngines()` never throws: where an engine can't load (Q8 of the plan: an older Node), it returns
+// `loadEngines()` never throws: where an engine can't load (the WASM on some Node version), it returns
 // the reason, and the tests that need the engines skip with it in their title.
 
 import { createRequire } from "node:module";

@@ -1,7 +1,7 @@
 // Sorts the Prisma engine's errors by their message, as sql's SQLite oracle does (oracle-classes.ts).
 //
-// - syntax: the schema doesn't parse (`prismaSchema.diagnose` must report it, from P1);
-// - semantic: a check `resolve()` mirrors (P5, P6), with its category from §4 of the plan;
+// - syntax: the schema doesn't parse (`prismaSchema.diagnose` must report it, once the grammar exists);
+// - semantic: a check `resolve()` will mirror, with its category (see ../../AGENTS.md);
 // - connector: a capability of the datasource's connector;
 // - config: a datasource or generator property, `url` included;
 // - preview: a construct behind a preview feature (`resolve()` warns);
@@ -41,7 +41,7 @@ export const RULES: readonly Rule[] = [
     syntax,
   ],
 
-  // Datasource and generator configuration: version-specific setup that resolve() doesn't check (§4).
+  // Datasource and generator configuration: version-specific setup that resolve() doesn't check.
   [/^The datasource property `\w+` is no longer supported in schema files\./, config],
   [/^Argument "\w+" is missing in (data source|generator) block "[^"]*"\.$/, config],
   [/^Property \w+ in (generator|datasource) \w+ needs to be assigned a value$/, config],
@@ -50,7 +50,7 @@ export const RULES: readonly Rule[] = [
   [/^Expected a String value, but received functional value `[^`]*`\.$/, config],
   [/^This schema is not defined in the datasource\./, config],
 
-  // A construct behind a preview feature: resolve() warns (§2).
+  // A construct behind a preview feature: resolve() warns rather than errs.
   [/ are only available with the `\w+` preview feature\.$/, preview],
 
   // Connector capabilities, apart from composite types outside MongoDB.
@@ -82,7 +82,7 @@ export const RULES: readonly Rule[] = [
   ],
   [/^Error validating: The name of a \w+ must not start with a number\.$/, semantic("names")],
 
-  // Types. Composite types outside MongoDB look like a connector check, but resolve() mirrors it (§4).
+  // Types. Composite types outside MongoDB look like a connector check, but resolve() mirrors it: the provider is known and the check is cheap.
   [/^Error validating: Composite types are not supported on \w+\.$/, semantic("types")],
   [
     /^Type "[^"]*" is neither a built-in type, nor refers to another model, composite type, or enum\.$/,

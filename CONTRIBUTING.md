@@ -156,7 +156,7 @@ pnpm oracle:prisma           # checks the pinned engines, asks them about every 
 pnpm oracle:prisma --update  # rewrites the golden from the engines' answers, then runs the oracle against it
 ```
 
-The golden is regenerated only this way, never by `pnpm test -- -u`. `--update` still fails on a pin mismatch, an engine that won't load, an unclassified message or too many mutants, so a passing `--update` means only verdicts moved. The `prisma-oracle` workflow runs the oracle on Node 24 on PRs that touch `packages/prisma/`, core's source, the oracle's scripts or the dependency files; it is advisory. When the oracle fails and `--update` passes, it uploads the regenerated golden as the `prisma-oracle-golden` artifact.
+The golden is regenerated only this way, never by `pnpm test -- -u`. `--update` still fails on a pin mismatch, an engine that won't load, an unclassified message or too many mutants, so a passing `--update` means only verdicts moved. The `prisma-oracle` workflow runs the oracle on Node 24 on PRs that touch `packages/prisma/`, core's source, the oracle's scripts, `vitest.config.ts`, the dependency files or the workflow; it is advisory. When the oracle fails and `--update` passes, it uploads the regenerated golden as the `prisma-oracle-golden` artifact.
 
 ## Releases
 

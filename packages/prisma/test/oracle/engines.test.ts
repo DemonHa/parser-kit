@@ -1,6 +1,6 @@
 // The oracle's engines: the alias guard (each alias is the registry copy at its pin) and the smoke
 // test (what both engines say about database.io's schema and a known syntax error). Where the
-// engines can't load (Q8), the smoke tests skip with the reason in their title.
+// engines can't load on this Node, the smoke tests skip with the reason in their title.
 
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
