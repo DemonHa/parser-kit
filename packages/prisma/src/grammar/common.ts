@@ -181,7 +181,8 @@ export interface Lines {
   before: WeakMap<Comment, number>;
 }
 
-export const newLines = (): Lines => ({ breaks: 0, before: new WeakMap() });
+/** A run starts at the start of a line: the start of the input, or the line after a body's `{`. */
+export const newLines = (): Lines => ({ breaks: 1, before: new WeakMap() });
 
 /** Note an item read: a comment remembers the line breaks before it. */
 export const noteItem = (lines: Lines, item: object): void => {
@@ -198,15 +199,18 @@ export const noteBadLine = (lines: Lines): void => {
  * The documentation of the declaration about to be read: the run of `///` comments at the end of
  * `members`, each alone on the line directly above the next, the last directly above the declaration.
  * They are taken off `members`. Anything else between (a blank line, a `//` or `/* *​/` comment) ends
- * the run.
+ * the run, and so does a `///` that isn't alone on its line.
  */
 export const takeDocumentation = (members: { type: string }[], lines: Lines): Comment[] => {
   const docs: Comment[] = [];
   let gap = lines.breaks;
   for (let last = members[members.length - 1]; last !== undefined; last = members[members.length - 1]) {
     if (gap !== 1 || last.type !== "comment" || (last as Comment).doc !== true) break;
+    // A `///` after something else on its line (`} /// d`, `/* c */ /// d`) is not alone on it.
+    const before = lines.before.get(last as Comment) ?? 0;
+    if (before === 0) break;
     docs.unshift(members.pop() as Comment);
-    gap = lines.before.get(last as Comment) ?? 0;
+    gap = before;
   }
   return docs;
 };
@@ -336,7 +340,7 @@ export const readArguments = (ctx: Ctx): Argument[] => {
     return args;
   }
   while (!isPunc(ctx.peek(), ")")) {
-    args.push(readArgument(ctx, args.length === 0 ? 'an argument or ")"' : 'an argument or ")"'));
+    args.push(readArgument(ctx, 'an argument or ")"'));
     if (isPunc(ctx.peek(), ")")) break;
     if (!isPunc(ctx.peek(), ",")) fail(ctx, '"," or ")"');
     ctx.next();
@@ -372,9 +376,17 @@ const readArgument = (ctx: Ctx, what: string): Argument => {
 export const readLineEnd = (ctx: Ctx): Comment | null => {
   const comment = isComment(ctx.peek()) ? readComment(ctx) : null;
   const next = ctx.peek();
-  if (next !== null && !isNewline(next)) fail(ctx, "a new line", next);
+  if (next !== null && !isNewline(next)) {
+    const error = expected(ctx, "a new line", next);
+    // After a block comment that runs onto later lines, the engine rejects the item's own line first.
+    if (comment !== null && spansLines(comment)) throw new ParseError(error.msg, comment.span.start, error.end);
+    throw error;
+  }
   return comment;
 };
+
+/** Whether a (block) comment runs over more than one line; read from its text, as rows miss a lone `\r`. */
+const spansLines = (comment: Comment): boolean => /[\n\r]/.test(comment.text);
 
 /** A body's contents: the comment after its `{`, its members, and whether its `}` was found. */
 export interface Body<M> {
@@ -420,13 +432,10 @@ export const readBody = <M extends { type: string; span: Span }>(
   try {
     if (isComment(ctx.peek())) {
       comment = readComment(ctx);
-      if (comment.span.end.row !== open.position.start.row) {
+      if (spansLines(comment)) {
+        // The engine reads the `{` line to its end, so the comment's next line is its first bad one.
         const start: Position = { row: open.position.start.row + 1, col: 0 };
-        throw new ParseError(
-          `Expected a new line after "{" but found a comment that goes on to the next line`,
-          start,
-          comment.span.end,
-        );
+        throw new ParseError(`Expected the comment after "{" to end on its line`, start, comment.span.end);
       }
     }
     const next = ctx.peek();

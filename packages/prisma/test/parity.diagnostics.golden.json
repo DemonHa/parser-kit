@@ -232,7 +232,7 @@
     "source": "generator g { /* a\n b */\n  p = \"x\"\n}\n",
     "errors": [
       {
-        "message": "Expected a new line after \"{\" but found a comment that goes on to the next line (2:0)",
+        "message": "Expected the comment after \"{\" to end on its line (2:0)",
         "end": {
           "row": 2,
           "col": 5

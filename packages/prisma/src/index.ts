@@ -4,14 +4,12 @@
 import { defineGrammar, type Grammar, type ParseError } from "@parser-kit/core";
 import type { PrismaDocument } from "./ast";
 import { document } from "./grammar/root";
-import { prismaLexer } from "./lexer";
+import { type PrismaTokenType, prismaLexer } from "./lexer";
 
 export type * from "./ast";
 export { type PrismaTokenType, prismaLexer } from "./lexer";
 
-let grammar:
-  | Grammar<PrismaDocument, "ident" | "number" | "string" | "punc" | "comment" | "docComment" | "blockComment">
-  | undefined;
+let grammar: Grammar<PrismaDocument, PrismaTokenType> | undefined;
 
 /** The grammar, built on first use, so that importing the package builds nothing. */
 const built = () => {

@@ -201,9 +201,15 @@ describe("the line rules", () => {
 
   it("1. reports a block comment after `{` that runs onto the next line, on that line", () => {
     expect(parseError("generator g { /* a\n b */\n}")).toEqual({
-      msg: 'Expected a new line after "{" but found a comment that goes on to the next line',
+      msg: 'Expected the comment after "{" to end on its line',
       start: at(2, 0),
     });
+  });
+
+  it("1. reports it with lone `\\r` line ends too, as the engines do", () => {
+    expect(parseError('generator a { /* c\r */\r  provider = "x"\r}\r').msg).toBe(
+      'Expected the comment after "{" to end on its line',
+    );
   });
 
   it("2. closes a body only with a `}` that starts a line", () => {
@@ -243,6 +249,14 @@ describe("the line rules", () => {
     expect(parseError(valueDoc("{ a: 1\n}"))).toEqual({
       msg: 'Expected "," or "}" but found a new line',
       start: at(2, 12),
+    });
+  });
+
+  it("4. reports a member after a trailing comment that runs onto the next line, on the comment's line", () => {
+    // The engines reject the comment's first line (and the next): the first error is on that line.
+    expect(parseError("generator g {\n  o = 1 /* c\n d */ p = 2\n}")).toEqual({
+      msg: 'Expected a new line but found "p"',
+      start: at(2, 8),
     });
   });
 
@@ -327,6 +341,23 @@ describe("comments", () => {
       { documentation: [] },
     ]);
     expect(members("generator g {\n  /// a\n}")[0]).toMatchObject({ members: [comment(" a", { doc: true })] });
+  });
+
+  it("attaches no `///` that shares its line with something before it", () => {
+    expect(members("generator a {\n} /// d\ngenerator b {\n}")).toMatchObject([
+      { type: "generator" },
+      comment(" d", { doc: true }),
+      { type: "generator", documentation: [] },
+    ]);
+    expect(members('generator g {\n  /* c */ /// d\n  o = "x"\n}')[0]).toMatchObject({
+      members: [comment(" c ", { block: true }), comment(" d", { doc: true }), { documentation: [] }],
+    });
+    expect(members("/// a\n/* c */ /// d\ngenerator g {\n}")).toMatchObject([
+      comment(" a", { doc: true }),
+      comment(" c ", { block: true }),
+      comment(" d", { doc: true }),
+      { documentation: [] },
+    ]);
   });
 
   it("attaches documentation the same way with lone `\\r` line ends (README difference D-2)", () => {

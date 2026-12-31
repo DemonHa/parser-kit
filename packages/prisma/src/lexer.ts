@@ -46,8 +46,8 @@ const takeIf = (stream: InputStream, test: (char: string) => boolean): string | 
 // A word, as the engine's `identifier` rule reads it: a letter or an ASCII digit, then letters,
 // digits, `_` and `-`. A word of ASCII digits alone is a number, which takes a fraction when a `.` and
 // a digit follow (`1.5`); any other word is an identifier (`my-field`, `1abc`, `a-1`). A number's
-// value is its source text; the grammar decodes it. `1e3` is the number `1` and the word `e3`, as the
-// engine reads it.
+// value is its source text; the grammar decodes it. `1e3` is one identifier, which the grammar
+// rejects as a value, as the engine (which reads the number `1`, then junk) rejects it.
 const wordReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.custom("ident", {
   startsWith: (char) => isIdStart(char) || isHighSurrogate(char),
   display: "a name",

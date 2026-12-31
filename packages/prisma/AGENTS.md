@@ -26,7 +26,7 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   - To come, as in dbml: `files.ts` (schema folders), `print/` (the `./print` entry) and `resolve/` (the
     `./resolve` entry). The root `vitest.config.ts` already aliases `@parser-kit/prisma`, `/resolve` and `/print`.
 - `test/` — vitest, one file per area (`lexer`, `config`, `recovery`, `entry`, `lazy-entry`, `parity` with
-  `parity.*.golden.json` and `malformed.ts`, `lexer-reference`, and `acceptance`, the differential against the
+  `parity.*.golden.json` and `malformed.ts`, `lexer-reference` over `lexer-samples.ts` and the corpus, and `acceptance`, the differential against the
   engines, over the documents `covered.ts` lists).
   - `corpus/` — the schemas the oracle checks (`corpus.ts` lists them with each engine's verdict; `README.md`,
     `NOTICE` and `licenses/` give their provenance and licences). Groups: `hand` (written for this repo, a few per construct, added by each grammar slice), `database-io`, `real`, `examples`,
