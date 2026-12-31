@@ -1,0 +1,15 @@
+// What resolve() reads, on MySQL: fulltext indexes, index lengths and sort orders.
+
+datasource db {
+  provider = "mysql"
+}
+
+model Article {
+  id    String @id(length: 10) @db.VarChar(36)
+  slug  String @unique(length: 100, sort: Desc) @db.VarChar(255)
+  title String @db.VarChar(255)
+  body  String @db.Text
+
+  @@index([title(length: 20, sort: Asc), slug], map: "article_title_idx")
+  @@fulltext([title, body], map: "article_search")
+}

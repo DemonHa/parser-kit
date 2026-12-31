@@ -300,6 +300,18 @@
     "errors": []
   },
   {
+    "name": "hand/resolve-mysql.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/resolve-postgresql.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/resolve-sqlserver.prisma",
+    "errors": []
+  },
+  {
     "name": "hand/views.prisma",
     "errors": []
   },

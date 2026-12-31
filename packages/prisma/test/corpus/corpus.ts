@@ -285,6 +285,9 @@ export const CORPUS: readonly CorpusEntry[] = [
   { group: "hand", path: "hand/models-attributes-postgresql.prisma", verdict: { "6": "valid", "7": "valid" } },
   { group: "hand", path: "hand/models-basic.prisma", verdict: { "6": "valid", "7": "valid" } },
   { group: "hand", path: "hand/models-comments.prisma", verdict: { "6": "valid", "7": "valid" } },
+  { group: "hand", path: "hand/resolve-mysql.prisma", verdict: { "6": "valid", "7": "valid" } },
+  { group: "hand", path: "hand/resolve-postgresql.prisma", verdict: { "6": "valid", "7": "valid" } },
+  { group: "hand", path: "hand/resolve-sqlserver.prisma", verdict: { "6": "valid", "7": "valid" } },
   { group: "hand", path: "hand/views.prisma", verdict: { "6": "valid", "7": "valid" } },
   {
     group: "multi",

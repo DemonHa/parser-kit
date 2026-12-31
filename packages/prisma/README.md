@@ -14,7 +14,33 @@ enums, composite types (`type`), views and every attribute, which it reads gener
 (`{ path, text }[]`; the package never reads a file system): each file parses on its own, as in Prisma, and errors
 carry their file's path, in the order the files were given. It exports the lexer (`prismaLexer`) and the AST's
 types. `@parser-kit/prisma/print` prints a tree back (`stringify`), laid out as `prisma format` lays it out.
-`resolve()` comes next.
+
+`resolve()` (`@parser-kit/prisma/resolve`) reads a parsed document into a model: the datasource and generators,
+models, views, composite types and enums, with their fields, ids, uniques, indexes, defaults, native types, database
+names, schemas, ignored flags and documentation (as the engine's DMMF has it). It reports the semantic errors the
+engine reports for names, types, attributes, keys, defaults and database names, and warns (never errs) on constructs
+behind preview features (views, partial indexes, shard keys, database extensions). Relations come next: until then
+a relation field carries only its type, `@relation` is checked only for its argument names, and a schema with a
+broken relation may get a validation error (such as a missing unique criterion) that the engine, stopping at the
+relation, never reaches. It reads a document, or a schema folder's files
+(`resolve(prismaSchema.parseFiles(files))`) as one namespace, as Prisma merges them, each error carrying its file's
+path.
+
+### What `resolve()` doesn't check
+
+Checks the engine makes that `resolve()` leaves out on purpose:
+
+- native types per connector (which `@db.X` exist and their arguments): `nativeType` is kept as written;
+- connector capabilities, apart from composite types outside MongoDB and CockroachDB's `sequence()`;
+- datasource and generator configuration (`url`, `env()`, providers, preview feature names);
+- database name lengths and constraint-name clashes per provider, and `lint`'s deprecations.
+
+`resolve()` differs from the engine in one place: its walk for composite types that hold themselves enters each
+type once per starting field. The engine's walk can loop for ever on a required cycle it enters past its first type
+(`A → B → C → D → C`), and reports a field reached by two paths twice; `resolve()` reports the cycle, once.
+
+Where the engine stops early on one of these (a configuration error, say), it never reaches its model-level
+validations; `resolve()` doesn't see that error, so it may report a validation error the engine doesn't.
 
 ## Differences from Prisma
 

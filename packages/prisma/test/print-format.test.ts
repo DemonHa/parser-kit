@@ -62,6 +62,7 @@ export const LEFT_OUT: ReadonlyMap<string, string> = new Map([
   ["hand/models-attributes-mysql.prisma", "sorts block attributes"],
   ["hand/models-attributes-postgresql.prisma", "sorts block attributes"],
   ["hand/models-comments.prisma", "drops the comment after a `{`, rewrites block comments"],
+  ["hand/resolve-postgresql.prisma", "rewrites a block comment"],
 ]);
 
 const FIXTURE = join(import.meta.dirname, "print");
@@ -143,10 +144,10 @@ describe.skipIf(!loaded.ok)(
       const counts: Record<string, number> = {};
       for (const outcome of outcomes.values()) counts[outcome] = (counts[outcome] ?? 0) + 1;
       expect({ documents: documents.length, ...counts }).toEqual({
-        documents: 92,
-        identical: 83,
+        documents: 95,
+        identical: 85,
         "F-1": 1,
-        "left-out": 8,
+        "left-out": 9,
       });
     });
   },

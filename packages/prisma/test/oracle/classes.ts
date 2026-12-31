@@ -56,9 +56,13 @@ export const RULES: readonly Rule[] = [
   [/^This schema is not defined in the datasource\./, config],
   [/^Error validating model "[^"]*": This model is missing an `@@schema` attribute\.$/, config],
   [/^Exactly one string parameter must be passed to the env function\.$/, config],
+  // A preview feature the engine doesn't know (6.19.3 lacks some of 7.10.1's).
+  [/^The preview feature "\w+" is not known\. Expected one of: /, config],
 
   // A construct behind a preview feature: resolve() warns rather than errs.
-  [/ are only available with the `\w+` preview feature\.$/, preview],
+  [/ (is|are) only available with the `\w+` preview feature\.$/, preview],
+  [/^Error parsing attribute "@@?\w+": Partial indexes are a preview feature\./, preview],
+  [/^Defining shard keys requires enabling the `shardKeys` preview feature\.$/, preview],
 
   // Connector capabilities, apart from composite types outside MongoDB.
   [
@@ -88,13 +92,47 @@ export const RULES: readonly Rule[] = [
     /^The (model|view|enum|type) "[^"]*" cannot be defined because a (model|view|enum|type) with that name already exists\.$/,
     semantic("names"),
   ],
-  [/^Error validating: The name of a \w+ must not start with a number\.$/, semantic("names")],
+  [/^Error validating: The name of a [\w ]+ must not start with a number\.$/, semantic("names")],
+  [/^Error validating: The character `-` is not allowed in [\w ]+ names\.$/, semantic("names")],
+  [
+    /^Error validating (model|view) "[^"]*": The (model|view) name `[^`]*` is invalid\. It is a reserved name\./,
+    semantic("names"),
+  ],
+  [/^Error validating enum `[^`]*`: The enum name `[^`]*` is invalid\. It is a reserved name\./, semantic("names")],
+  [/^"[^"]*" is a reserved scalar type name and cannot be used\.$/, semantic("names")],
+  [/^Error validating datasource `[^`]*`: You defined more than one datasource\./, semantic("names")],
+  [
+    /^Error validating (model|view) "[^"]*": The custom name `[^`]*` specified for the `@@\w+` attribute is already used as a name for a field\./,
+    semantic("names"),
+  ],
+  [
+    /^Error parsing attribute "@@\w+": The given custom name `[^`]*` has to be unique on the model\./,
+    semantic("names"),
+  ],
+  [
+    /^Error validating model "[^"]*": The `name` property within the `@@\w+` attribute only allows for the following characters: /,
+    semantic("names"),
+  ],
+  [
+    /^The (source|generator) "[^"]*" cannot be defined because a \1 with that name already exists\.$/,
+    semantic("names"),
+  ],
 
   // Types. Composite types outside MongoDB look like a connector check, but resolve() mirrors it: the provider is known and the check is cheap.
   [/^Error validating: Composite types are not supported on \w+\.$/, semantic("types")],
   [/^Optional lists are not supported\. Use either `Type\[\]` or `Type\?`\.$/, semantic("types")],
   [
-    /^Type "[^"]*" is neither a built-in type, nor refers to another model, composite type, or enum\.$/,
+    /^Type "[^"]*" is neither a built-in type, nor refers to another model, composite type, or enum\.( Did you mean "[^"]*"\?)?$/,
+    semantic("types"),
+  ],
+
+  [
+    /^Error validating composite type "[^"]*": \w+ refers to a model, making this a relation field\. Relation fields inside composite types are not supported\.$/,
+    semantic("types"),
+  ],
+
+  [
+    /^Error validating field `[^`]*` in composite type `[^`]*`: The types? (is the same as the parent and causes|cause) an endless cycle/,
     semantic("types"),
   ],
 
@@ -105,6 +143,8 @@ export const RULES: readonly Rule[] = [
   ],
 
   // Keys and indexes.
+  [/^Error parsing attribute "@id": Fields that are marked as id must be required\.$/, semantic("keys")],
+  [/^Error validating model "[^"]*": The id definition refers to the optional fields? /, semantic("keys")],
   [
     /^Error validating model "[^"]*": At most one field must be marked as the id field with the `@id` attribute\.$/,
     semantic("keys"),
@@ -144,7 +184,8 @@ export const RULES: readonly Rule[] = [
   [/^Error validating: Implicit many-to-many relations are not supported for views\.$/, semantic("relations")],
   [/^Argument "(fields|references)" is missing\.$/, semantic("relations")],
 
-  // Defaults.
+  // Defaults (`@updatedAt`'s type and arity among them).
+  [/^Error parsing attribute "@updatedAt": Fields that are marked with @updatedAt /, semantic("defaults")],
   [/^Unknown function in @default\(\): `[^`]*` is not known\./, semantic("defaults")],
   [/^Error parsing attribute "@default": /, semantic("defaults")],
 
@@ -163,6 +204,10 @@ export const RULES: readonly Rule[] = [
   [/^No such argument\.$/, semantic("attributes")],
   [/^Unexpected token\. Expected one of: Asc, Desc$/, semantic("attributes")],
   [/^Argument "\w+" is missing\.$/, semantic("attributes")],
+  [/^Expected an? \w+ value, but received [\w ]+ value `/, semantic("attributes")],
+  [/^Error parsing attribute "@@?[\w.]+": You provided multiple unnamed arguments\./, semantic("attributes")],
+  [/^The prefix \w+ is invalid\. It must be equal to the name of an existing datasource /, semantic("attributes")],
+  [/^Error parsing attribute "@@?\w+": Unknown index type: \w+\.$/, semantic("attributes")],
 ];
 
 export const classify = (message: string): Classified => {
