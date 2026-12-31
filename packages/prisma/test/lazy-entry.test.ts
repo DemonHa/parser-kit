@@ -39,6 +39,8 @@ describe("the entry builds nothing at import", () => {
 
     prismaSchema.parse("generator g {\n}");
     prismaSchema.diagnose("x");
+    prismaSchema.parseFiles([{ path: "a.prisma", text: "generator g {\n}" }]);
+    prismaSchema.diagnoseFiles([{ path: "a.prisma", text: "x" }]);
     expect(calls).toEqual({ lexer: 1, grammar: 1 });
   });
 });

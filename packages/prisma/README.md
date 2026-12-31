@@ -8,10 +8,13 @@ the oracle its parser will be held to: Prisma's engine as WASM (the versions Pri
 real-world and Prisma-authored schemas, and the harness around them. See [`AGENTS.md`](AGENTS.md) for the layout and
 the rules, and `CONTRIBUTING.md`'s "Prisma oracle" at the repository root for the oracle.
 
-So far it parses a single schema file (`prismaSchema.parse` and `diagnose`): `datasource` and `generator` blocks,
-models, enums, composite types (`type`), views and every attribute, which it reads generically. It exports the lexer
-(`prismaLexer`) and the AST's types. `@parser-kit/prisma/print` prints a tree back (`stringify`), laid out as
-`prisma format` lays it out. Schema folders and `resolve()` come next.
+So far it parses a schema file (`prismaSchema.parse` and `diagnose`): `datasource` and `generator` blocks, models,
+enums, composite types (`type`), views and every attribute, which it reads generically. It reads a schema folder
+(`prismaSchemaFolder`) with `prismaSchema.parseFiles` and `diagnoseFiles`, which take the files themselves
+(`{ path, text }[]`; the package never reads a file system): each file parses on its own, as in Prisma, and errors
+carry their file's path, in the order the files were given. It exports the lexer (`prismaLexer`) and the AST's
+types. `@parser-kit/prisma/print` prints a tree back (`stringify`), laid out as `prisma format` lays it out.
+`resolve()` comes next.
 
 ## Differences from Prisma
 

@@ -12,9 +12,9 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
 ## Layout
 
 - `src/` — the published code, once it ships.
-  - `index.ts` — the parse-only entry: `prismaSchema` (`parse`, `diagnose`), `prismaLexer`, `PrismaTokenType` and
-    the AST's types. `prismaSchema` and the lexer are built on first use, so a bare import builds nothing
-    (`test/lazy-entry.test.ts`).
+  - `index.ts` — the parse-only entry: `prismaSchema` (`parse`, `diagnose`, `parseFiles`, `diagnoseFiles`),
+    `prismaLexer`, `PrismaTokenType`, the AST's types and the schema-folder types. `prismaSchema` and the lexer are
+    built on first use, so a bare import builds nothing (`test/lazy-entry.test.ts`).
   - `text.ts` — the lexical rules: word characters, whitespace, escapes and `isBareName`. The printer shares the
     name rules (`isBareName`, `isDigit`); it writes strings with its own escape table.
   - `lexer.ts` — the lexer (`prismaLexerDef()` builds its definition). Comments are tokens, not trivia: the grammar
@@ -25,20 +25,28 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
     and their types), `enum.ts` (`enum`: values), `attribute.ts` (field and block attributes, read generically),
     `root.ts` (`BLOCKS`, the registry: a block is one module plus one line there, and the top-level loop) and
     `recovery.ts`. Each module defines its AST types; `src/ast.ts` re-exports them.
+  - `files.ts` — schema folders (`prismaSchemaFolder`): `parseFiles` and `diagnoseFiles` over the files the caller
+    passes (`PrismaSourceFile`: `path`, `text`; the package never reads a file system). Each file parses on its own,
+    as in the engine (a block left open at a file's end doesn't run into the next), with its own rows; files keep
+    the order given (duplicate paths included), and errors (`FileError`: `path`, `error`) come in that order, as the
+    engine reports them. `parseFiles` throws the first of them. It takes `diagnose` from `index.ts`, so it builds
+    nothing itself. Which names the files share is `resolve()`'s.
   - `print/` — the `./print` entry (`stringify`, `NotPrintableError`): `context.ts` (the error, the settings, the
     name and path checks), `values.ts` (expressions, arguments, attributes, field types), `blocks.ts` (comments, the
     body table, blocks, the document) and `index.ts`. It imports only the AST's types, `../text` and
     `@parser-kit/core/print` (`print-grammar.test.ts` checks that). See "The printer" below.
-  - To come, as in dbml: `files.ts` (schema folders) and `resolve/` (the `./resolve` entry). The root
+  - To come, as in dbml: `resolve/` (the `./resolve` entry). The root
     `vitest.config.ts` already aliases `@parser-kit/prisma`, `/resolve` and `/print`.
 - `test/` — vitest, one file per area (`lexer`, `config`, `model`, `enum`, `attribute`, `comment`, `recovery`,
-  `entry`, `lazy-entry`, `parity` with `parity.*.golden.json` and `malformed.ts`, `lexer-reference` over
-  `lexer-samples.ts` and the corpus, and `acceptance`, the differential against the engines, over the documents
-  `covered.ts` lists: every single-file corpus document, and each file of a `multi` set read on its own; its
-  `SYNTAX_INVALID` names the ones both engines reject as syntax, which parity keeps out of the AST golden). The
-  printer's: `print` (exact output, rule by rule), `print-format` (against the engines' `format`, with
-  `FORMAT_DIFFERENCES` and `LEFT_OUT`, and the edge-case fixture in `print/`), `print-roundtrip`,
-  `print-hand-built`, `print-golden` (`print.golden.json`), `print-grammar` and `print-helpers.ts`.
+  `entry`, `lazy-entry`, `files`, `parity` with `parity.*.golden.json` and `malformed.ts`, `lexer-reference` over
+  `lexer-samples.ts` and the corpus, and `acceptance`, the differential against the engines, over what `covered.ts`
+  lists: every single-file corpus document (`SINGLE_DOCUMENTS`) and every `multi` set read whole (`COVERED_SETS`);
+  `COVERED` also lists each set's files, which parity's AST golden holds file by file; its `SYNTAX_INVALID` names
+  the ones both engines reject as syntax, which parity keeps out of the AST golden). `parity.files.golden.json`
+  holds `diagnoseFiles` on the sets and on `MALFORMED_SETS`. The printer's: `print` (exact output, rule by rule),
+  `print-format` (against the engines' `format`, with `FORMAT_DIFFERENCES` and `LEFT_OUT`, and the edge-case fixture
+  in `print/`), `print-roundtrip`, `print-hand-built`, `print-golden` (`print.golden.json`), `print-grammar` and
+  `print-helpers.ts`.
   - `print/` — `edge-cases.prisma` and its pinned `format` output `edge-cases.formatted.prisma`: not a corpus
     document, so it has no mutants. Written so that `format` only re-lays it out. The pinned output is read and
     compared, never a snapshot: regenerate it only from the engines, with `PRISMA_PRINT_FIXTURE_WRITE=1 pnpm exec
@@ -67,13 +75,18 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   loosen one. Compare verdicts and lines with the engine, never messages: ours keep the kit's `Expected X but found
   Y` style.
 - **Mutants** (`mutants.ts`): 50 per valid single-file document of the `hand`, `database-io`, `real` and `examples` groups,
-  seeded by the document's path, so adding a file only adds rows; at most 6,000 in all (`mutants.test.ts` fails past
-  that: lower the quota in that PR). `engine-tests` are checked whole, never mutated; `multi` sets are checked whole
-  by `corpus.test.ts`, and their files one at a time by the differential and parity, until the schema-folder slice
-  checks the sets whole and mutates them.
+  and 50 per file of a valid `multi` set, each seeded by the file's path, so adding a file only adds rows; at most
+  6,000 in all (`mutants.test.ts` fails past that: lower the quota in that PR). A set file's mutant carries `files`,
+  the whole set with that file mutated, and is asked whole (sent un-normalised when it is exempt: each corpus set has
+  its datasource in one file). `engine-tests` are checked whole, never mutated.
+- **Across files** (`acceptance.test.ts`): "first" is in file order (the order given, which is the engines'), then
+  line. Every file before the engines' first syntax error's must have no error of ours, or one an intended difference
+  explains, and our first error in that file must be on its line.
 - **The verdict golden** (`verdicts.golden.json`, `verdicts.ts`): both engines' answers on every mutant, `[line,
-  message]` per error. `pnpm test` reads it and never asks the engines about mutants; it fails when a mutant has no
-  row or its text's hash differs, naming `pnpm oracle:prisma --update`. **Only `pnpm oracle:prisma --update`
+  message]` per error, or `[line, message, path]` for an error in another file of a set than the mutated one.
+  `pnpm test` reads it and never asks the engines about mutants; it fails when a mutant has no row or its hash
+  differs (its text's, or for a set file's mutant the whole set's: paths and texts in order), naming
+  `pnpm oracle:prisma --update`. **Only `pnpm oracle:prisma --update`
   rewrites it** (`verdicts.oracle.test.ts`, run by `../../scripts/prisma-oracle.mjs`), never `pnpm test -- -u`.
   `--update` still fails on a pin mismatch, an engine that won't load, an unclassified message or too many mutants.
 

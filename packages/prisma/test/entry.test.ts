@@ -1,11 +1,21 @@
-// The public surface of `@parser-kit/prisma` so far: `prismaSchema` (parse, diagnose), the lexer and
-// the AST's types (models, enums and attributes included), and of `@parser-kit/prisma/print`. The package is private, so there is no `exports` map to pin yet.
+// The public surface of `@parser-kit/prisma` so far: `prismaSchema` (parse, diagnose, parseFiles,
+// diagnoseFiles), the lexer, the AST's types (models, enums and attributes included) and the
+// schema-folder types, and of `@parser-kit/prisma/print`. The package is private, so there is no `exports` map to pin yet.
 
 import type { Lexer, ParseError } from "@parser-kit/core";
 import type { Printable } from "@parser-kit/core/print";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import * as entry from "../src/index";
-import { type PrismaDocument, type PrismaTokenType, prismaLexer, prismaSchema } from "../src/index";
+import {
+  type FileError,
+  type PrismaDocument,
+  type PrismaFile,
+  type PrismaSchemaFiles,
+  type PrismaSourceFile,
+  type PrismaTokenType,
+  prismaLexer,
+  prismaSchema,
+} from "../src/index";
 import * as printEntry from "../src/print/index";
 
 describe("@parser-kit/prisma", () => {
@@ -13,8 +23,8 @@ describe("@parser-kit/prisma", () => {
     expect(Object.keys(entry).sort()).toEqual(["prismaLexer", "prismaSchema"]);
   });
 
-  it("gives prismaSchema parse and diagnose, frozen", () => {
-    expect(Object.keys(prismaSchema).sort()).toEqual(["diagnose", "parse"]);
+  it("gives prismaSchema parse, diagnose, parseFiles and diagnoseFiles, frozen", () => {
+    expect(Object.keys(prismaSchema).sort()).toEqual(["diagnose", "diagnoseFiles", "parse", "parseFiles"]);
     expect(Object.isFrozen(prismaSchema)).toBe(true);
     expect(Object.isFrozen(prismaLexer)).toBe(true);
   });
@@ -30,10 +40,21 @@ describe("@parser-kit/prisma", () => {
     expectTypeOf(prismaSchema.diagnose).toEqualTypeOf<
       (text: string) => { ast: PrismaDocument; errors: ParseError[] }
     >();
+    expectTypeOf(prismaSchema.parseFiles).toEqualTypeOf<(files: readonly PrismaSourceFile[]) => PrismaSchemaFiles>();
+    expectTypeOf(prismaSchema.diagnoseFiles).toEqualTypeOf<
+      (files: readonly PrismaSourceFile[]) => { schema: PrismaSchemaFiles; errors: FileError[] }
+    >();
     expectTypeOf(prismaLexer).toEqualTypeOf<Lexer<PrismaTokenType>>();
     expectTypeOf<PrismaTokenType>().toEqualTypeOf<
       "ident" | "number" | "string" | "punc" | "comment" | "docComment" | "blockComment"
     >();
+  });
+
+  it("exports the schema-folder types", () => {
+    expectTypeOf<PrismaSourceFile>().toEqualTypeOf<{ path: string; text: string }>();
+    expectTypeOf<PrismaFile>().toEqualTypeOf<{ path: string; ast: PrismaDocument }>();
+    expectTypeOf<PrismaSchemaFiles>().toEqualTypeOf<{ files: PrismaFile[] }>();
+    expectTypeOf<FileError>().toEqualTypeOf<{ path: string; error: ParseError }>();
   });
 
   it("exports the AST's types", () => {

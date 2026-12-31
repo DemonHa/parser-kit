@@ -79,3 +79,34 @@ export const MALFORMED: readonly Sample[] = [
   { name: "underscore-led name", text: 'generator _g {\n  p = "x"\n}\n' },
   { name: "comment inside a property", text: 'generator g {\n  o /* x */ = "a"\n}\n' },
 ];
+
+/** A malformed schema folder: its files, in order. */
+export interface SampleSet {
+  name: string;
+  files: readonly { path: string; text: string }[];
+}
+
+/** Malformed schema folders for the parity harness (parity.files.golden.json). Each must stay malformed. */
+export const MALFORMED_SETS: readonly SampleSet[] = [
+  {
+    name: "folder: errors in two files",
+    files: [
+      { path: "b.prisma", text: "model B {\n  id Int @id\n  bad bad bad\n}\n" },
+      { path: "a.prisma", text: 'datasource db {\n  provider = "sqlite"\n}\nfoo\n' },
+    ],
+  },
+  {
+    name: "folder: a block left open at a file's end",
+    files: [
+      { path: "a.prisma", text: "model A {\n  id Int @id\n" },
+      { path: "b.prisma", text: "}\nmodel B {\n  id Int @id\n}\n" },
+    ],
+  },
+  {
+    name: "folder: an empty file and an error after it",
+    files: [
+      { path: "empty.prisma", text: "" },
+      { path: "a.prisma", text: "enum E {\n  A B\n}\n" },
+    ],
+  },
+];
