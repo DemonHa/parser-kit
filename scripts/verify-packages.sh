@@ -147,7 +147,37 @@ if [ "$status" -ne 1 ]; then
   echo "::error::@parser-kit/dbml: a published file imports @dbml/core or @dbml/parse (or grep failed)"
   exit 1
 fi
-
+# @parser-kit/prisma's tarball is held to the same allowlist as dbml's: the
+# parse-only root, the opt-in ./resolve and ./print entries, each in both
+# formats. Its `verify` comes after dbml's manifest check, which reads the
+# manifest the last `verify` extracted.
+verify packages/prisma parser-kit-prisma '^package/(build/|src/|LICENSE$|README\.md$|CHANGELOG\.md$|package\.json$)' \
+  build/esm/resolve/index.js build/cjs/resolve/index.js build/esm/resolve/index.d.ts build/cjs/resolve/index.d.ts \
+  build/esm/print/index.js build/cjs/print/index.js build/esm/print/index.d.ts build/cjs/print/index.d.ts
+# Prisma's schema engines (@prisma/prisma-schema-wasm, the oracle) and
+# @mrleebo/prisma-ast (a bench baseline) are test and bench dependencies only:
+# the runtime dependencies are @parser-kit/core alone, and no published file
+# imports them. `$WORK/manifest.json` is now prisma's.
+node -e '
+  const m = require(process.argv[1]);
+  const fail = (msg) => { console.error(`::error::@parser-kit/prisma: ${msg}`); process.exit(1); };
+  if (m.private) fail("the packed manifest is private");
+  for (const field of ["dependencies", "peerDependencies", "optionalDependencies", "bundleDependencies", "bundledDependencies"]) {
+    const names = Object.keys(m[field] ?? {});
+    const allowed = field === "dependencies" ? ["@parser-kit/core"] : [];
+    const extra = names.filter((name) => !allowed.includes(name));
+    if (extra.length) fail(`unexpected ${field} ${extra}`);
+  }
+  console.log("Manifest ok: @parser-kit/prisma depends on @parser-kit/core only");
+' "$WORK/manifest.json"
+mkdir -p "$WORK/prisma"
+tar -xzf "$PACK"/parser-kit-prisma-*.tgz -C "$WORK/prisma"
+status=0
+grep -rlE "['\"]@(prisma|mrleebo)/" "$WORK/prisma/package/build" "$WORK/prisma/package/src" || status=$?
+if [ "$status" -ne 1 ]; then
+  echo "::error::@parser-kit/prisma: a published file imports a Prisma engine or @mrleebo/prisma-ast (or grep failed)"
+  exit 1
+fi
 
 # Install the tarballs together, so the grammars' core dependency is the core
 # packed here rather than the registry copy.
@@ -284,10 +314,81 @@ if (loaded.workspace.files.length !== 1 || !(loaded.errors[0]?.error instanceof 
 console.log("CJS ok: dbml parses, diagnoses and loads workspaces; /resolve resolves; /print prints");
 JS
 
+cat > prisma-esm.mjs <<'JS'
+import * as core from "@parser-kit/core";
+import * as entry from "@parser-kit/prisma";
+import * as resolveEntry from "@parser-kit/prisma/resolve";
+import * as printEntry from "@parser-kit/prisma/print";
+const fail = (msg) => { throw new Error(`prisma (ESM): ${msg}`); };
+const { prismaSchema, prismaLexer } = entry;
+if (Object.keys(entry).sort().join() !== "prismaLexer,prismaSchema") fail(`unexpected exports ${Object.keys(entry)}`);
+if (Object.keys(prismaSchema).sort().join() !== "diagnose,diagnoseFiles,parse,parseFiles") fail(`unexpected prismaSchema members ${Object.keys(prismaSchema)}`);
+const source = "model User {\n  id    Int    @id\n  posts Post[]\n}\n\nmodel Post {\n  id     Int  @id\n  userId Int\n  user   User @relation(fields: [userId], references: [id])\n}\n";
+const doc = prismaSchema.parse(source);
+if (doc.members.map((m) => `${m.type} ${m.name.value}`).join() !== "model User,model Post") fail("parse failed");
+const { ast, errors } = prismaSchema.diagnose("model A {\n  id Int @id\n  x\n}\nenum E {\n  B\n}\n");
+if (errors.length !== 1 || !(errors[0] instanceof core.ParseError) || ast.members.length !== 2) fail("diagnose failed");
+try {
+  prismaSchema.parse("model {");
+  fail("parse accepted malformed input");
+} catch (e) {
+  // prisma must share core's ParseError class, not bundle a copy of it.
+  if (!(e instanceof core.ParseError)) throw e;
+}
+const files = [{ path: "a.prisma", text: "model A {\n  id Int @id\n}\n" }, { path: "b.prisma", text: "model {\n" }];
+const loaded = prismaSchema.diagnoseFiles(files);
+if (loaded.schema.files.length !== 2 || loaded.errors[0]?.path !== "b.prisma" || !(loaded.errors[0].error instanceof core.ParseError)) fail("diagnoseFiles failed");
+if (prismaSchema.parseFiles(files.slice(0, 1)).files[0]?.ast.members.length !== 1) fail("parseFiles failed");
+if (prismaLexer.tokenize(core.createInputStream("// c")).next()?.type !== "comment") fail("lexer failed");
+if (Object.keys(resolveEntry).join() !== "resolve") fail(`unexpected /resolve exports ${Object.keys(resolveEntry)}`);
+const resolved = resolveEntry.resolve(doc);
+if (resolved.errors.length !== 0 || resolved.model.relations[0]?.name !== "PostToUser") fail("/resolve model failed");
+const bad = resolveEntry.resolve(prismaSchema.parseFiles([{ path: "s.prisma", text: "model A {\n  id Nope @id\n}\n" }]));
+if (bad.errors[0]?.path !== "s.prisma" || !(bad.errors[0].error instanceof core.ParseError)) fail("/resolve errors failed");
+if (Object.keys(printEntry).sort().join() !== "NotPrintableError,stringify") fail(`unexpected /print exports ${Object.keys(printEntry)}`);
+if (printEntry.stringify(doc) !== source) fail("/print stringify failed");
+if (printEntry.stringify(doc, { indent: "\t", align: false }) !== source.replace(/^  /gm, "\t").replace(/ +(?=\S)/g, " ")) fail("/print options failed");
+try {
+  const renamed = prismaSchema.parse("enum E {\n  A\n}\n");
+  renamed.members[0].name.value = "has space";
+  printEntry.stringify(renamed);
+  fail("/print printed a name PSL can't hold");
+} catch (e) {
+  if (!(e instanceof printEntry.NotPrintableError) || e.reason !== "bad-name") throw e;
+}
+console.log("ESM ok: prisma parses, diagnoses, reads schema folders and tokenizes; /resolve resolves; /print prints");
+JS
+
+cat > prisma-cjs.cjs <<'JS'
+const core = require("@parser-kit/core");
+const { prismaSchema, prismaLexer } = require("@parser-kit/prisma");
+const { resolve } = require("@parser-kit/prisma/resolve");
+const { stringify, NotPrintableError } = require("@parser-kit/prisma/print");
+const fail = (msg) => { throw new Error(`prisma (CJS): ${msg}`); };
+const doc = prismaSchema.parse("model A {\n  id Int @id\n}\n");
+if (stringify(doc) !== "model A {\n  id Int @id\n}\n") fail("/print stringify failed");
+if (typeof NotPrintableError !== "function") fail("/print NotPrintableError missing");
+if (resolve(doc).model.models[0]?.fields[0]?.id !== true) fail("/resolve model failed");
+if (!(resolve(prismaSchema.parse("model A {\n  id Nope @id\n}\n")).errors[0] instanceof core.ParseError)) fail("/resolve errors failed");
+if (prismaSchema.diagnose("model A {\n  x\n}\n").errors.length !== 1) fail("diagnose failed");
+if (prismaSchema.diagnoseFiles([{ path: "a.prisma", text: "model {\n" }]).errors[0]?.path !== "a.prisma") fail("diagnoseFiles failed");
+if (typeof prismaLexer?.tokenize !== "function") fail("lexer missing");
+try {
+  prismaSchema.parse("model {");
+  fail("parse accepted malformed input");
+} catch (e) {
+  // prisma must share core's ParseError class, not bundle a copy of it.
+  if (!(e instanceof core.ParseError)) throw e;
+}
+console.log("CJS ok: prisma parses, diagnoses and reads schema folders; /resolve resolves; /print prints");
+JS
+
 node esm.mjs
 node cjs.cjs
 node dbml-esm.mjs
 node dbml-cjs.cjs
+node prisma-esm.mjs
+node prisma-cjs.cjs
 
 # Each shipped dialect, as a consumer loads it from ESM and CJS: the subpath
 # exports its object and the shared NotPrintableError (the root's and
@@ -529,6 +630,51 @@ TS
   dbml-legacy.ts
 echo "TypeScript ok: @parser-kit/dbml/resolve and /print types resolve under moduleResolution node"
 
+cat > prisma-consumer.mts <<'TS'
+import type { ParseError } from "@parser-kit/core";
+import { type FileError, type Model, type PrismaDocument, type PrismaSchemaFiles, type PrismaSourceFile, type PrismaTokenType, prismaSchema, type TopMember } from "@parser-kit/prisma";
+const doc: PrismaDocument = prismaSchema.parse("model A {\n  id Int @id\n}\n");
+const members: TopMember[] = doc.members;
+export const models: Model[] = members.filter((m): m is Model => m.type === "model");
+export const errors: ParseError[] = prismaSchema.diagnose("x").errors;
+export const token: PrismaTokenType = "ident";
+const files: PrismaSourceFile[] = [{ path: "a.prisma", text: "model A {\n  id Int @id\n}\n" }];
+const schema: PrismaSchemaFiles = prismaSchema.parseFiles(files);
+export const fileErrors: FileError[] = prismaSchema.diagnoseFiles(files).errors;
+import { type PrismaModel, type ResolvedModel, type ResolvedRelation, resolve } from "@parser-kit/prisma/resolve";
+const resolved: { model: PrismaModel; errors: ParseError[]; warnings: ParseError[] } = resolve(doc);
+export const resolvedModels: ResolvedModel[] = resolved.model.models;
+export const relations: ResolvedRelation[] = resolve(schema).model.relations;
+export const folderErrors: FileError[] = resolve(schema).errors;
+import { NotPrintableError, type StringifyOptions, stringify } from "@parser-kit/prisma/print";
+const options: StringifyOptions = { indent: "\t", align: false };
+export const printed: string = stringify(doc, options);
+export const printError: string = new NotPrintableError("bad-name", "m", null).reason;
+TS
+cat > prisma-consumer.cts <<'TS'
+import pkg = require("@parser-kit/prisma");
+import resolver = require("@parser-kit/prisma/resolve");
+import printer = require("@parser-kit/prisma/print");
+const result: { ast: pkg.PrismaDocument; errors: unknown[] } = pkg.prismaSchema.diagnose("model A {\n  id Int @id\n}\n");
+export const enums: pkg.Enum[] = result.ast.members.filter((m): m is pkg.Enum => m.type === "enum");
+export const model: resolver.PrismaModel = resolver.resolve(result.ast).model;
+export const printed: string = printer.stringify(result.ast, { indent: 4 } satisfies printer.StringifyOptions);
+TS
+"$ROOT/node_modules/.bin/tsc" --noEmit --strict --module nodenext --moduleResolution nodenext \
+  prisma-consumer.mts prisma-consumer.cts
+echo "TypeScript ok: @parser-kit/prisma, /resolve and /print types resolve from ESM and CJS (nodenext)"
+# The legacy `node` resolution ignores `exports`; prisma's `typesVersions` maps /resolve and /print for it.
+cat > prisma-legacy.ts <<'TS'
+import { prismaSchema } from "@parser-kit/prisma";
+import { type StringifyOptions, stringify } from "@parser-kit/prisma/print";
+import { type PrismaModel, resolve } from "@parser-kit/prisma/resolve";
+export const model: PrismaModel = resolve(prismaSchema.parse("model A {\n  id Int @id\n}\n")).model;
+export const text: string = stringify(prismaSchema.parse("model A {\n  id Int @id\n}\n"), { align: false } satisfies StringifyOptions);
+TS
+"$ROOT/node_modules/.bin/tsc" --noEmit --strict --target es2022 --module commonjs --moduleResolution node --ignoreDeprecations 5.0 \
+  prisma-legacy.ts
+echo "TypeScript ok: @parser-kit/prisma/resolve and /print types resolve under moduleResolution node"
+
 # core's ./print subpath: types from ESM and CJS (nodenext), and under the
 # legacy node10 resolution through core's typesVersions map.
 cat > print-consumer.mts <<'TS'
@@ -680,6 +826,19 @@ check_size "@parser-kit/dbml/resolve" "$(size_of "@parser-kit/dbml/resolve")" 14
 # front matter; 7,332 with them). The main entry doesn't import it, so a bundle
 # that only parses leaves it out.
 check_size "@parser-kit/dbml/print" "$(size_of "@parser-kit/dbml/print")" 7680
+# @parser-kit/prisma's entries, each with @parser-kit/core (and the printer's
+# with @parser-kit/core/print) included. Budgets are the first multiple of 256
+# at or above the measured size + 1%, as for the SQL dialects (10,647, 13,932
+# and 3,081 bytes when the package shipped, December 2026). The root is
+# parse-only: neither /resolve nor /print reaches it.
+check_size "@parser-kit/prisma" "$(size_of "@parser-kit/prisma")" 11008
+check_size "@parser-kit/prisma/resolve" "$(size_of "@parser-kit/prisma/resolve")" 14080
+check_size "@parser-kit/prisma/print" "$(size_of "@parser-kit/prisma/print")" 3328
+# A bare import of the root or /resolve keeps nothing, as for the SQL entries:
+# prismaSchema and the lexer are built on first use. /print isn't checked: a
+# bare import of @parser-kit/core/print itself keeps its precedence table
+# (86 bytes), since core's build doesn't declare `sideEffects: false`.
+for entry in @parser-kit/prisma @parser-kit/prisma/resolve; do check_bare "$entry"; done
 
 # Every entry must also load and parse once bundled the way Vite's dev server
 # pre-bundles a dependency: esbuild, ESM, unminified. Bundling rewrites
@@ -706,3 +865,4 @@ for d in $SHIPPED_NAMES; do
   check_bundled "@parser-kit/sql/$d/parser" "$d" '"select 1;"'
 done
 check_bundled "@parser-kit/dbml" dbml '"Table users {\n  id int [pk]\n}\n"'
+check_bundled "@parser-kit/prisma" prismaSchema '"model User {\n  id Int @id\n}\n"'

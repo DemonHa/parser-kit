@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Importing `@parser-kit/prisma` builds nothing: the lexer and the grammar are built on first use, and
 // once. core's `defineLexer` and `defineGrammar` are wrapped in call counters, and the entry is
-// imported into a fresh module graph. (The ship slice adds the esbuild check of a bare import to
-// scripts/verify-packages.sh; this pins what the modules do at import.)
+// imported into a fresh module graph. (scripts/verify-packages.sh checks a bare import of the packed
+// entry with esbuild; this pins what the modules do at import.)
 
 const calls = { lexer: 0, grammar: 0 };
 

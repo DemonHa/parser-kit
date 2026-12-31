@@ -1,12 +1,13 @@
 # parser-kit agent skills
 
-A Claude Code plugin with three [Agent Skills](https://agentskills.io) that teach coding agents to use the parser-kit packages in your project:
+A Claude Code plugin with four [Agent Skills](https://agentskills.io) that teach coding agents to use the parser-kit packages in your project:
 
 | Skill | Package | Use it for |
 |---|---|---|
 | [`parser-kit-core`](skills/parser-kit-core/SKILL.md) | [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core) | Writing your own lexer, grammar, Pratt expression parser or AST printer |
 | [`parser-kit-sql`](skills/parser-kit-sql/SKILL.md) | [`@parser-kit/sql`](https://www.npmjs.com/package/@parser-kit/sql) | Parsing, analysing, rewriting, printing and formatting PostgreSQL and psql scripts |
 | [`parser-kit-dbml`](skills/parser-kit-dbml/SKILL.md) | [`@parser-kit/dbml`](https://www.npmjs.com/package/@parser-kit/dbml) | Reading DBML schemas and building DBML editor tooling |
+| [`parser-kit-prisma`](skills/parser-kit-prisma/SKILL.md) | [`@parser-kit/prisma`](https://www.npmjs.com/package/@parser-kit/prisma) | Reading, resolving, linting and rewriting Prisma schemas (`schema.prisma`) without Prisma's engine |
 
 Each skill holds a short `SKILL.md` (when to use the package, the workflow, the API map and the pitfalls) and `references/` with runnable examples. The agent loads a skill only when a task needs it. The skills point the agent at the package's own README in `node_modules`, which matches the version you installed.
 

@@ -1,7 +1,9 @@
-// The public surface of `@parser-kit/prisma` so far: `prismaSchema` (parse, diagnose, parseFiles,
+// The public surface of `@parser-kit/prisma`: `prismaSchema` (parse, diagnose, parseFiles,
 // diagnoseFiles), the lexer, the AST's types (models, enums and attributes included) and the
-// schema-folder types, and of `@parser-kit/prisma/print`. The package is private, so there is no `exports` map to pin yet.
+// schema-folder types, of `@parser-kit/prisma/resolve` and `@parser-kit/prisma/print`, and the manifest
+// that maps those entries for consumers.
 
+import { readFileSync } from "node:fs";
 import type { Lexer, ParseError } from "@parser-kit/core";
 import type { Printable } from "@parser-kit/core/print";
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -130,5 +132,40 @@ describe("@parser-kit/prisma/print", () => {
     >();
     expectTypeOf<printEntry.StringifyOptions>().toEqualTypeOf<{ indent?: number | string; align?: boolean }>();
     expectTypeOf<printEntry.NotPrintableError["reason"]>().toEqualTypeOf<string>();
+  });
+});
+
+describe("the package manifest", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+
+  it("is public, and ships the build, the source and the changelog", () => {
+    expect(manifest.private).toBeUndefined();
+    expect(manifest.publishConfig).toEqual({ access: "public" });
+    expect(manifest.files).toEqual(["build", "src", "CHANGELOG.md"]);
+    expect(manifest.sideEffects).toBe(false);
+    expect(Object.keys(manifest.dependencies)).toEqual(["@parser-kit/core"]);
+  });
+
+  it("maps the entries, with types for the legacy node resolution", () => {
+    expect(Object.keys(manifest.exports)).toEqual([".", "./resolve", "./print", "./package.json"]);
+    for (const [entry, dir] of [
+      [".", ""],
+      ["./resolve", "resolve/"],
+      ["./print", "print/"],
+    ]) {
+      expect(manifest.exports[entry!]).toEqual({
+        import: { types: `./build/esm/${dir}index.d.ts`, default: `./build/esm/${dir}index.js` },
+        require: { types: `./build/cjs/${dir}index.d.ts`, default: `./build/cjs/${dir}index.js` },
+      });
+    }
+    expect(manifest.exports["./package.json"]).toBe("./package.json");
+    expect([manifest.main, manifest.module, manifest.types]).toEqual([
+      "./build/cjs/index.js",
+      "./build/esm/index.js",
+      "./build/esm/index.d.ts",
+    ]);
+    expect(manifest.typesVersions).toEqual({
+      "*": { resolve: ["./build/cjs/resolve/index.d.ts"], print: ["./build/cjs/print/index.d.ts"] },
+    });
   });
 });

@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     // `paths` in an extending config replaces the root's, so the root entries
-    // are restated here (relative to this file) next to sql's and dbml's.
+    // are restated here (relative to this file) next to sql's, dbml's and prisma's.
     "paths": {
       "@parser-kit/core": ["../../packages/core/src/index.ts"],
       "@parser-kit/core/print": ["../../packages/core/src/print/index.ts"],
@@ -18,7 +18,10 @@
       "@parser-kit/sql/sqlserver": ["../../packages/sql/src/sqlserver/index.ts"],
       "@parser-kit/dbml": ["../../packages/dbml/src/index.ts"],
       "@parser-kit/dbml/resolve": ["../../packages/dbml/src/resolve/index.ts"],
-      "@parser-kit/dbml/print": ["../../packages/dbml/src/print/index.ts"]
+      "@parser-kit/dbml/print": ["../../packages/dbml/src/print/index.ts"],
+      "@parser-kit/prisma": ["../../packages/prisma/src/index.ts"],
+      "@parser-kit/prisma/resolve": ["../../packages/prisma/src/resolve/index.ts"],
+      "@parser-kit/prisma/print": ["../../packages/prisma/src/print/index.ts"]
     }
   },
   // Top level only: the generated block modules in .generated/ are checked by

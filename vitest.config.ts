@@ -3,8 +3,8 @@ import { defineConfig } from "vitest/config";
 
 // One vitest run covers the whole workspace: core's unit tests, the published
 // PostgreSQL grammar (`@parser-kit/sql`), the published DBML grammar
-// (`@parser-kit/dbml`), the Prisma schema package (`@parser-kit/prisma`, private
-// until its first release) and the js-lite example. The PostgreSQL and js-lite
+// (`@parser-kit/dbml`), the published Prisma schema grammar
+// (`@parser-kit/prisma`) and the js-lite example. The PostgreSQL and js-lite
 // grammars double as the kit's genericity/integration guard.
 // `@parser-kit/core` resolves to source so tests and benches need no build.
 export default defineConfig({

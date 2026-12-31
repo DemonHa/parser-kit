@@ -1,5 +1,5 @@
 // The parse-only entry of @parser-kit/prisma. The lexer is public for highlighters; the grammar's
-// rules are internals and stay out. The package is private until its first release (see AGENTS.md).
+// rules are internals and stay out.
 
 import { defineGrammar, type Grammar, type ParseError } from "@parser-kit/core";
 import type { PrismaDocument } from "./ast";

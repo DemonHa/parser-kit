@@ -11,6 +11,7 @@
 import { join } from "node:path";
 import { readers } from "@parser-kit/core";
 import { dbml } from "@parser-kit/dbml";
+import { prismaSchema } from "@parser-kit/prisma";
 import * as sqlRoot from "@parser-kit/sql";
 import * as sqlMysql from "@parser-kit/sql/mysql";
 import * as sqlMysqlParser from "@parser-kit/sql/mysql/parser";
@@ -43,9 +44,12 @@ const ENTRIES = [
   { entry: "@parser-kit/dbml", file: src("dbml/src/index.ts"), skill: "parser-kit-dbml" },
   { entry: "@parser-kit/dbml/resolve", file: src("dbml/src/resolve/index.ts"), skill: "parser-kit-dbml" },
   { entry: "@parser-kit/dbml/print", file: src("dbml/src/print/index.ts"), skill: "parser-kit-dbml" },
+  { entry: "@parser-kit/prisma", file: src("prisma/src/index.ts"), skill: "parser-kit-prisma" },
+  { entry: "@parser-kit/prisma/resolve", file: src("prisma/src/resolve/index.ts"), skill: "parser-kit-prisma" },
+  { entry: "@parser-kit/prisma/print", file: src("prisma/src/print/index.ts"), skill: "parser-kit-prisma" },
 ];
 
-/** Modules whose exports are the AST node types (and the DBML model's), exempt as a group. */
+/** Modules whose exports are the AST node types (and the DBML and Prisma models'), exempt as a group. */
 const AST_MODULES = [
   src("sql/src/postgres/ast.ts"),
   src("sql/src/mysql/ast.ts"),
@@ -53,6 +57,8 @@ const AST_MODULES = [
   src("sql/src/sqlserver/ast.ts"),
   src("dbml/src/ast.ts"),
   src("dbml/src/resolve/model.ts"),
+  src("prisma/src/ast.ts"),
+  src("prisma/src/resolve/model.ts"),
 ];
 
 /** Exports a skill deliberately doesn't teach, per entry, with the reason. */
@@ -153,6 +159,7 @@ describe("dialect object and namespace members", () => {
     ["@parser-kit/sql/sqlserver", "sqlserver", Object.keys(sqlSqlserver.sqlserver)],
     ["@parser-kit/sql/sqlserver/parser", "sqlserver", Object.keys(sqlSqlserverParser.sqlserver)],
     ["@parser-kit/dbml", "dbml", Object.keys(dbml)],
+    ["@parser-kit/prisma", "prismaSchema", Object.keys(prismaSchema)],
     ["@parser-kit/core", "readers", Object.keys(readers)],
   ])("%s: every %s member is named as object.member", (_entry, object, members) => {
     expect(members.length).toBeGreaterThan(0);

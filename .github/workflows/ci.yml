@@ -60,7 +60,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
 
-      # Packs core, sql and dbml the way the release does, checks each tarball's
+      # Packs core, sql, dbml and prisma the way the release does, checks each tarball's
       # manifest and contents, and installs them into a scratch project to
       # import them from ESM, CJS and TypeScript. See the script for details.
       - name: Pack and verify the tarballs
