@@ -437,6 +437,24 @@ model B {
     ]);
   });
 
+  it("reports references on both sides of a one-to-one, which keeps the engine from its mix-up check", () => {
+    const text = pg(`model A {
+  id Int @id
+  b  B?  @relation(references: [id])
+}
+
+model B {
+  id  Int  @id
+  aId Int? @unique
+  a   A?   @relation(fields: [aId], references: [id])
+}
+`);
+    expect(errorsOf(text)).toEqual([
+      "7: Both B.a and A.b give references: give them on one side only",
+      "13: Both B.a and A.b give references: give them on one side only",
+    ]);
+  });
+
   it("reports ambiguous relations between two models", () => {
     const text = pg(`model User {
   id      Int    @id

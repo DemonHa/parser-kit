@@ -209,11 +209,12 @@ export interface ResolvedRelation {
    */
   onDelete: ReferentialAction | null;
   onUpdate: ReferentialAction | null;
-  /** `map: "x"` on the referencing side: the foreign key's name. */
+  /** `map: "x"` on the referencing side (`ends[0]`): the foreign key's name. */
   map: string | null;
   /**
    * An implicit many-to-many's table: `_` and the name (`_PostToTag`), with column A referencing `ends[0]`'s
-   * model's id and B `ends[1]`'s. Null otherwise, and for MongoDB's many-to-many, which writes lists of ids.
+   * model's id and B `ends[1]`'s. Null otherwise, and for MongoDB's many-to-many, which writes lists of ids. An
+   * implicit many-to-many on MongoDB, which the engine rejects (a connector check `resolve()` leaves out), keeps it.
    */
   joinTable: string | null;
 }

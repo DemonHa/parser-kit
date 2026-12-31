@@ -65,8 +65,8 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   - `resolve.test.ts` — the model, documentation, each check's error, the preview warnings, and `resolve()` on
     every mutant's recovered tree; `relations.test.ts` — relations: kinds, pairing, names, ends, join tables, the
     default referential actions per provider and mode, `Field.relation`, which relations the model keeps, and the
-    relation errors' lines (every relation check is also a `SEMANTIC` entry in `resolve/semantic.ts`, held to both
-    engines); `resolve.differential.test.ts` — the resolve differential (below), with
+    relation errors' lines (every relation check also has a `SEMANTIC` entry in `resolve/semantic.ts`, whose line both
+    engines must give; where another check fires on the same line, `relations.test.ts` pins the message); `resolve.differential.test.ts` — the resolve differential (below), with
     `resolve/projection.ts` (the model in DMMF's shape) and `resolve/semantic.ts` (the `SEMANTIC` and `PREVIEW`
     entries).
 

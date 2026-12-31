@@ -686,6 +686,30 @@ export const SEMANTIC: readonly SemanticEntry[] = [
     line: 8,
     text: mongo(MONGO_M2M.replace("@relation(fields: [tagIds], references: [id])", "@relation(references: [id])")),
   },
+  {
+    id: "relations/many-to-many-references-only",
+    category: "relations",
+    line: 7,
+    text: pg(
+      "model A {\n  id Int @id\n  b  B[] @relation(references: [id])\n}\n\nmodel B {\n  id Int @id\n  a  A[]\n}\n",
+    ),
+  },
+  {
+    id: "relations/one-to-one-no-references",
+    category: "relations",
+    line: 7,
+    text: pg(
+      "model A {\n  id Int @id\n  b  B?\n}\n\nmodel B {\n  id  Int  @id\n  aId Int? @unique\n  a   A?   @relation(fields: [aId])\n}\n",
+    ),
+  },
+  {
+    id: "relations/one-to-one-references-on-both",
+    category: "relations",
+    line: 7,
+    text: pg(
+      "model A {\n  id Int @id\n  b  B?  @relation(references: [id])\n}\n\nmodel B {\n  id  Int  @id\n  aId Int? @unique\n  a   A?   @relation(fields: [aId], references: [id])\n}\n",
+    ),
+  },
   // Mapping
   {
     id: "mapping/models",
