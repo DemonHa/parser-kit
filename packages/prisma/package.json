@@ -25,6 +25,7 @@
     "@parser-kit/core": "workspace:^"
   },
   "devDependencies": {
+    "@parser-kit/core-0.3.1": "catalog:",
     "@prisma/prisma-schema-wasm-6": "catalog:",
     "@prisma/prisma-schema-wasm-7": "catalog:",
     "tsc-alias": "catalog:",

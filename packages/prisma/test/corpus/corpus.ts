@@ -3,6 +3,7 @@
 // README.md. corpus.test.ts holds the files on disk and this list to each other, and each verdict to
 // the engines.
 //
+// - hand: documents written for this repo, a few per construct, added by each grammar slice.
 // - database-io: database.io's own apps/backend/prisma/schema.prisma (a Prisma 6 schema).
 // - real: real-world schemas under permissive licences.
 // - examples: schemas from prisma/prisma-examples.
@@ -17,7 +18,7 @@ import { join } from "node:path";
 import type { EngineVersion, SchemaFile } from "../oracle/engines";
 
 export type Verdict = "valid" | "invalid";
-export type Group = "database-io" | "real" | "examples" | "engine-tests" | "multi";
+export type Group = "hand" | "database-io" | "real" | "examples" | "engine-tests" | "multi";
 
 export interface CorpusEntry {
   group: Group;
@@ -271,6 +272,12 @@ export const CORPUS: readonly CorpusEntry[] = [
   { group: "examples", path: "examples/orm-starter.prisma", verdict: { "6": "valid", "7": "valid" } },
   { group: "examples", path: "examples/orm-testing-express.prisma", verdict: { "6": "valid", "7": "valid" } },
   { group: "examples", path: "examples/orm-typedsql.prisma", verdict: { "6": "valid", "7": "valid" } },
+  { group: "hand", path: "hand/config-comments.prisma", verdict: { "6": "valid", "7": "valid" } },
+  { group: "hand", path: "hand/config-keywords.prisma", verdict: { "6": "valid", "7": "valid" } },
+  { group: "hand", path: "hand/config-postgresql.prisma", verdict: { "6": "valid", "7": "valid" } },
+  { group: "hand", path: "hand/config-prisma6.prisma", verdict: { "6": "valid", "7": "valid" } },
+  { group: "hand", path: "hand/config-providers.prisma", verdict: { "6": "valid", "7": "valid" } },
+  { group: "hand", path: "hand/config-values.prisma", verdict: { "6": "valid", "7": "valid" } },
   {
     group: "multi",
     path: "multi/align_blocks",
@@ -301,7 +308,7 @@ export const CORPUS: readonly CorpusEntry[] = [
 ];
 
 /** The groups whose valid documents are mutated (mutants.ts). `multi` joins with the multi-file slice. */
-export const MUTATED_GROUPS: readonly Group[] = ["database-io", "real", "examples"];
+export const MUTATED_GROUPS: readonly Group[] = ["hand", "database-io", "real", "examples"];
 
 /** An entry's schema files, as the engines take them: `[path relative to this folder, text]`. */
 export const schemaFiles = (entry: CorpusEntry): SchemaFile[] =>

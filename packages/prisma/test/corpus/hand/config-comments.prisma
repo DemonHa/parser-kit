@@ -1,0 +1,27 @@
+/*
+ * Comments in every place PSL allows them.
+ * This block comment spans several lines.
+ */
+
+// A plain comment before the datasource.
+/// The main database.
+/// Documentation runs over two lines.
+datasource db { // a comment after the opening brace
+  /// The database vendor.
+  provider = "sqlite" // a trailing comment
+
+  // A comment line inside the body.
+  /* a block comment on its own line */
+} // a comment after the closing brace
+
+/* a block comment before a block */ generator client {
+  provider = "prisma-client-js" /// a trailing doc comment
+  output   = "./generated" /* a trailing block comment */
+  //// four slashes make a doc comment
+}
+
+/// A doc comment followed by a blank line.
+
+generator docs {
+  provider = "node node_modules/prisma-docs-generator"
+}

@@ -1,0 +1,155 @@
+// The acceptance differential (the plan's §3.3.1): on every document the grammar covers so far and on
+// those documents' mutants, `prismaSchema.diagnose` reports a syntax error exactly when the Prisma
+// engines do, and its first error is on the engines' first syntax-error line.
+//
+// - An engine's verdict is "syntax" when any of its errors classifies `syntax` (oracle/classes.ts).
+// - When the two engines agree, so must we. When they disagree, it is a pinned version difference:
+//   the parser accepts the union of what they accept. One disagreement isn't a version's: Prisma 7
+//   never sees a datasource's `url`, `directUrl` or `shadowDatabaseUrl` line, which the harness blanks
+//   for it (oracle/normalise.ts), so a syntax error that only 6 reports on such a line is 6's verdict
+//   for both ("hidden from 7").
+// - Intended differences (DIFFERENCES) are allowlisted with a reason, and listed in the README's
+//   "Differences from Prisma".
+//
+// The covered documents are asked live; the mutants' engine answers come from verdicts.golden.json
+// (only `pnpm oracle:prisma --update` rewrites it). `covered.ts` says which documents are covered.
+
+import type { ParseError } from "@parser-kit/core";
+import { describe, expect, it } from "vitest";
+import { prismaSchema } from "../src/index";
+import { schemaFiles } from "./corpus/corpus";
+import { COVERED } from "./covered";
+import { classify } from "./oracle/classes";
+import { ask, ENGINE_VERSIONS, type EngineVersion, loadEngines } from "./oracle/engines";
+import { allMutants } from "./oracle/mutants";
+import { normalise } from "./oracle/normalise";
+import { type GoldenError, readGolden } from "./oracle/verdicts";
+
+/** An intended difference: the engines accept and we report `ours` (see the README's list). */
+interface Difference {
+  id: string;
+  reason: string;
+  ours: (error: ParseError) => boolean;
+}
+
+export const DIFFERENCES: readonly Difference[] = [
+  {
+    id: "D-1",
+    reason:
+      "Text after a block's `{` on its line (other than one comment): the engine drops it silently, a field or property included; we report it (Q5).",
+    ours: (error) => error.msg.startsWith(`Expected a new line after "{" but found`),
+  },
+];
+
+type EngineAnswer = Record<EngineVersion, GoldenError[]>;
+
+/** The smallest line of an engine's syntax errors, or null when it has none. */
+const syntaxLine = (errors: GoldenError[]): number | null => {
+  const lines = errors.filter(([, message]) => classify(message).class === "syntax").map(([line]) => line);
+  return lines.length === 0 ? null : Math.min(...lines);
+};
+
+/** The 1-based lines normalisation blanks for Prisma 7 (none for a mutant sent as it is). */
+const hiddenFrom7 = (text: string, normalised: boolean): Set<number> => {
+  const hidden = new Set<number>();
+  if (!normalised) return hidden;
+  const original = text.split(/\r?\n/);
+  const blanked = normalise(text, "7").text.split(/\r?\n/);
+  original.forEach((line, i) => {
+    if (line !== blanked[i]) hidden.add(i + 1);
+  });
+  return hidden;
+};
+
+type Outcome =
+  | { kind: "agreed" }
+  | { kind: "hidden-from-7" }
+  | { kind: "difference"; id: string }
+  | { kind: "version-difference" }
+  | { kind: "mismatch"; detail: string };
+
+const compare = (text: string, answer: EngineAnswer, normalised = true): Outcome => {
+  const { errors } = prismaSchema.diagnose(text);
+  const first = errors[0];
+  const lines = ENGINE_VERSIONS.map((version) => syntaxLine(answer[version]));
+  if (lines[0] !== null && lines[1] === null) {
+    const hidden = hiddenFrom7(text, normalised);
+    const seen6 = answer["6"].filter(([line, m]) => classify(m).class === "syntax" && !hidden.has(line));
+    if (seen6.length === 0) {
+      // Every syntax error 6 reports is on a line 7 never saw: 6's verdict stands for both.
+      if (first === undefined)
+        return { kind: "mismatch", detail: `6 rejects at line ${lines[0]} (hidden from 7); we accept` };
+      if (first.start.row !== lines[0])
+        return {
+          kind: "mismatch",
+          detail: `6's first syntax error is on line ${lines[0]} (hidden from 7); ours: ${first.message}`,
+        };
+      return { kind: "hidden-from-7" };
+    }
+  }
+  if ((lines[0] === null) !== (lines[1] === null)) {
+    // The engines disagree: we accept the union.
+    return first === undefined
+      ? { kind: "version-difference" }
+      : { kind: "mismatch", detail: `engines disagree, and we reject: ${first.message}` };
+  }
+  const engineLine = lines[0] ?? lines[1] ?? null;
+  if (engineLine === null) {
+    if (first === undefined) return { kind: "agreed" };
+    const difference = DIFFERENCES.find((d) => d.ours(first));
+    if (difference !== undefined) return { kind: "difference", id: difference.id };
+    return { kind: "mismatch", detail: `the engines accept; we report ${first.message}` };
+  }
+  const both = Math.min(...lines.filter((line): line is number => line !== null));
+  if (first === undefined) return { kind: "mismatch", detail: `the engines reject at line ${both}; we accept` };
+  if (first.start.row !== both)
+    return { kind: "mismatch", detail: `the engines' first syntax error is on line ${both}; ours: ${first.message}` };
+  return { kind: "agreed" };
+};
+
+const loaded = loadEngines();
+const skipped = loaded.ok ? "" : ` (skipped: ${loaded.reason})`;
+
+const covered = COVERED;
+const mutants = allMutants().filter((mutant) => covered.some((entry) => entry.path === mutant.source));
+
+const tally = (outcomes: Outcome[]) => {
+  const counts: Record<string, number> = {};
+  for (const outcome of outcomes) {
+    const key = outcome.kind === "difference" ? outcome.id : outcome.kind;
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+};
+
+describe("the acceptance differential: mutants (engine answers from verdicts.golden.json)", () => {
+  const golden = readGolden();
+  const outcomes = mutants.map((mutant) => [mutant, compare(mutant.text, golden[mutant.id]!, !mutant.exempt)] as const);
+
+  it("covers every mutant of the covered documents", () => {
+    expect(mutants.length).toBe(covered.filter((e) => e.group === "hand").length * 50);
+    for (const mutant of mutants) expect(golden[mutant.id]?.hash, mutant.id).toBe(mutant.hash);
+  });
+
+  it("agrees with the engines on every mutant, apart from the allowlisted differences", () => {
+    const mismatches = outcomes
+      .filter(([, outcome]) => outcome.kind === "mismatch")
+      .map(([mutant, outcome]) => `${mutant.id}: ${(outcome as { detail: string }).detail}`);
+    expect(mismatches).toEqual([]);
+  });
+
+  it("pins the counts", () => {
+    expect(tally(outcomes.map(([, outcome]) => outcome))).toEqual({ agreed: 294, "hidden-from-7": 5, "D-1": 1 });
+  });
+});
+
+describe.skipIf(!loaded.ok)(`the acceptance differential: the covered documents, asked live${skipped}`, () => {
+  it.each(covered.map((entry) => [entry.path, entry] as const))("%s", (_, entry) => {
+    const [[path, text]] = schemaFiles(entry) as [[string, string]];
+    if (!loaded.ok) throw new Error(loaded.reason);
+    const answer = {} as EngineAnswer;
+    for (const version of ENGINE_VERSIONS)
+      answer[version] = ask(loaded.engines[version], [[path, text]]).map((e) => [e.line, e.message] as GoldenError);
+    expect(compare(text, answer)).toEqual({ kind: "agreed" });
+  });
+});

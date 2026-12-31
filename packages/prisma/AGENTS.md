@@ -11,14 +11,25 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
 
 ## Layout
 
-- `src/` — the published code, once there is some.
-  - `index.ts` — the parse-only entry (`prismaSchema` and the lexer, to come). It exports nothing yet.
-  - The rest follows dbml: `text.ts`, `lexer.ts`, `grammar/` (one module per block, a `root.ts` registry, `common.ts`,
-    `recovery.ts`), `files.ts` (schema folders), `print/` (the `./print` entry) and `resolve/` (the `./resolve`
-    entry). The root `vitest.config.ts` already aliases `@parser-kit/prisma`, `/resolve` and `/print`.
-- `test/` — vitest, one file per area.
+- `src/` — the published code, once it ships.
+  - `index.ts` — the parse-only entry: `prismaSchema` (`parse`, `diagnose`), `prismaLexer`, `PrismaTokenType` and
+    the AST's types. `prismaSchema` and the lexer are built on first use, so a bare import builds nothing
+    (`test/lazy-entry.test.ts`).
+  - `text.ts` — the lexical rules the lexer and (later) the printer share: word characters, whitespace, escapes,
+    `isBareName`.
+  - `lexer.ts` — the lexer (`prismaLexerDef()` builds its definition). Comments are tokens, not trivia: the grammar
+    reads them, as they stay in the AST.
+  - `grammar/` — `common.ts` (names, expressions, arguments, comments and documentation, and `readBody`, the one
+    `{ … }` body reader every block uses with its own member reader), `config.ts` (`datasource`, `generator`),
+    `root.ts` (`BLOCKS`, the registry: a block is one module plus one line there, and the top-level loop) and
+    `recovery.ts`. Each module defines its AST types; `src/ast.ts` re-exports them.
+  - To come, as in dbml: `files.ts` (schema folders), `print/` (the `./print` entry) and `resolve/` (the
+    `./resolve` entry). The root `vitest.config.ts` already aliases `@parser-kit/prisma`, `/resolve` and `/print`.
+- `test/` — vitest, one file per area (`lexer`, `config`, `recovery`, `entry`, `lazy-entry`, `parity` with
+  `parity.*.golden.json` and `malformed.ts`, `lexer-reference`, and `acceptance`, the differential against the
+  engines, over the documents `covered.ts` lists).
   - `corpus/` — the schemas the oracle checks (`corpus.ts` lists them with each engine's verdict; `README.md`,
-    `NOTICE` and `licenses/` give their provenance and licences). Groups: `database-io`, `real`, `examples`,
+    `NOTICE` and `licenses/` give their provenance and licences). Groups: `hand` (written for this repo, a few per construct, added by each grammar slice), `database-io`, `real`, `examples`,
     `engine-tests` (prisma-engines' validation tests, each with the errors it recorded) and `multi` (schema folders).
   - `corpus.test.ts` — the manifest against the files, each entry's verdict on both engines, and each engine test's
     recorded errors against engine 7.
@@ -40,7 +51,7 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   covers throws, so a new engine message is never misread; add a rule (with a `classes.test.ts` case) rather than
   loosen one. Compare verdicts and lines with the engine, never messages: ours keep the kit's `Expected X but found
   Y` style.
-- **Mutants** (`mutants.ts`): 50 per valid single-file document of the `database-io`, `real` and `examples` groups,
+- **Mutants** (`mutants.ts`): 50 per valid single-file document of the `hand`, `database-io`, `real` and `examples` groups,
   seeded by the document's path, so adding a file only adds rows; at most 6,000 in all (`mutants.test.ts` fails past
   that: lower the quota in that PR). `engine-tests` are checked whole, never mutated; `multi` sets are checked whole
   until the schema-folder slice mutates them.
@@ -56,18 +67,26 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   on the exact text, and vendored files stay as their source has them. Add a file rather than edit one; a new file
   goes in `corpus.ts` with its verdicts and in `corpus/README.md` with its source, commit or version and licence.
   Permissive licences only (MIT, Apache-2.0, BSD); Apache-2.0 files also go in `corpus/NOTICE`.
-- **Line-oriented.** Newlines are tokens and `\r` is whitespace; unlike dbml, newlines inside `( … )` and `[ … ]` are
-  not whitespace, since the engine rejects arguments that span lines.
+- **Line-oriented.** Line breaks are tokens: `\n`, `\r\n` and a lone `\r` (the engine's `NEWLINE`), so `\r` is never
+  whitespace. Core counts rows by `\n` only, so a file with lone `\r` line ends has other rows than the engine's
+  lines (README difference D-2); anything that depends on lines (documentation) counts line-break tokens, not rows.
+  Unlike dbml, line breaks inside `( … )`, `[ … ]` and `{ … }` values are not whitespace, since the engine rejects
+  values that span lines. The line rules: after a block's `{` only one comment may follow on its line (D-1); `}`
+  closes a body only as the first item of a line; one member per line.
 - **Keywords are case-sensitive and contextual, never reserved.** `model`, `enum`, `type`, `view`, `datasource` and
-  `generator` start a block only at the start of a top-level line; every keyword gets a "keeps *word* usable as a
+  `generator` start a block only where a top-level item starts: at the start of a line, or after a block's `}` or a
+  comment on the same line (`} generator b {`, as in the engine); every keyword gets a "keeps *word* usable as a
   name" test.
 - **AST shape.** Blocks and members are discriminated by `type`, expressions by `kind`; every node has a `span`;
   fields that exist when a node is introduced are always present (`null` or `[]` when absent); flags are `?: true`.
-  Expressions: `string` (decoded, its span covering the quotes), `number` (with dbml's `raw` rule), `constant`,
-  `array` and `function`. Attribute names are paths (`@db.VarChar` is `{ namespace: "db", name: "VarChar" }`).
+  Expressions: `string` (decoded, its span covering the quotes), `number` (with dbml's `raw` rule), `constant` (a
+  path as written), `array`, `function` and `object` (which only the Prisma 7 engine reads: the parser accepts the
+  union of what the two engines accept). Attribute names are paths (`@db.VarChar` is `{ namespace: "db", name: "VarChar" }`).
 - **Comments stay in the AST**, unlike dbml: `prisma format` keeps them and the printer must reproduce them. A `///`
-  run documents the declaration below it, or its own line's field when it trails; `//` is a `comment` member;
-  `/* … */` is a `comment` with `block: true`.
+  run on the lines directly above a declaration (no blank line or other comment between) is its `documentation`;
+  every other comment is a `comment` member (`doc: true` for `///`, `block: true` for `/* … */`), and the one that
+  ends an item's line is the item's `comment` (a trailing `///` there is `resolve()`'s documentation for it).
 - **Syntax errors only in `diagnose`.** Semantic checks live in `resolve()` and mirror the engine's, and no more.
-- **Every intended difference from the engine** goes in the differential's allowlist with a reason and in the
-  README's "Differences from Prisma" list.
+- **Every intended difference from the engine** goes in the differential's allowlist (`DIFFERENCES` in
+  `test/acceptance.test.ts`) with a reason and in the README's "Differences from Prisma" list. The differential's
+  summary test pins its counts; a moved number is called out in the PR.

@@ -1,0 +1,21 @@
+// A Prisma 7 schema's configuration: the connection URL lives in prisma.config.ts, so the
+// datasource names only its provider and the schemas it spans.
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["public", "auth", "billing"]
+}
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "esm"
+  runtime         = "nodejs"
+  previewFeatures = ["relationJoins", "nativeDistinct"]
+}
+
+generator erd {
+  provider = "prisma-erd-generator"
+  output   = "../docs/erd.svg"
+  theme    = "forest"
+}
