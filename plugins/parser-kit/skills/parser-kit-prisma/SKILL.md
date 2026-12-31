@@ -23,7 +23,7 @@ metadata:
 |---|---|
 | `prismaSchema.parse(text)` (unreleased) | A `PrismaDocument` (`{ type: "document", members, span }`), or throws the first `ParseError` |
 | `prismaSchema.diagnose(text)` (unreleased) | `{ ast: PrismaDocument, errors: ParseError[] }`; recovers and never throws |
-| `prismaSchema.parseFiles(files)` (unreleased) | A schema folder (`prismaSchemaFolder`) from the files you pass (`PrismaSourceFile[]`, `{ path, text }`; the package reads no files): `PrismaSchemaFiles`, `{ files: PrismaFile[] }` with `{ path, ast }`, or throws the first file's first error |
+| `prismaSchema.parseFiles(files)` (unreleased) | A schema folder (`prismaSchemaFolder`) from the files you pass (`PrismaSourceFile[]`, `{ path, text }`; the package reads no files): `PrismaSchemaFiles`, `{ files: PrismaFile[] }` with `{ path, ast }`, or throws the first error of the first file that has one |
 | `prismaSchema.diagnoseFiles(files)` (unreleased) | `{ schema: PrismaSchemaFiles, errors: FileError[] }`, each error `{ path, error }` |
 | `prismaLexer` (unreleased) | The lexer, comments included, for highlighters; tokens are typed `PrismaTokenType` |
 | AST types (unreleased) | `PrismaDocument`, `TopMember`, `Datasource`, `Generator`, `Model`, `View`, `CompositeType`, `Enum`, `Field`, `FieldAttribute`, `BlockAttribute`, `Expression`, `Comment`, … (type-only) |
@@ -63,7 +63,7 @@ The object is `prismaSchema`, not `prisma` (apps name their `PrismaClient` `pris
 ## Limits
 
 - **Syntax differences from Prisma's engine are few and listed** in the README's "Differences from Prisma": text after a block's `{` is an error (the engine drops it silently), and so is a block comment starting on a `{` line that runs onto the next. Where the 6.19 and 7.10 engines differ, the parser accepts either.
-- **Error messages are the kit's** (`Expected a type but found a new line (3:7)`), not Prisma's; positions match the engine's line.
+- **Error messages are the kit's** (`Expected a type but found a new line (3:7)`), not Prisma's; positions match the engine's line, apart from the differences above.
 - **Not supported:** Prisma 8's own TypeScript PSL front end and anything it adds; `prisma.config.ts`; migrations. Preview features parse; `resolve()` warns on them.
 
 Report bugs at <https://github.com/DemonHa/parser-kit/issues>.

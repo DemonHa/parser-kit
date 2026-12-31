@@ -43,7 +43,7 @@ check, `stripSpans`, `createInputStream`), add it to your own dependencies too, 
 |---|---|
 | `prismaSchema.parse(text)` | Parses a schema into a `PrismaDocument`, or throws a `ParseError` at the first syntax error |
 | `prismaSchema.diagnose(text)` | `{ ast, errors }`: every syntax error, and the tree it recovered; never throws |
-| `prismaSchema.parseFiles(files)` | Parses a schema folder (`{ path, text }[]`) into `{ files: { path, ast }[] }`, or throws the first file's first error |
+| `prismaSchema.parseFiles(files)` | Parses a schema folder (`{ path, text }[]`) into `{ files: { path, ast }[] }`, or throws the first error of the first file that has one |
 | `prismaSchema.diagnoseFiles(files)` | `{ schema, errors }`, each error a `FileError` (`{ path, error }`) |
 | `prismaLexer` | The lexer, comments included, for highlighters; tokens are typed `PrismaTokenType` |
 | `resolve(doc)`, `resolve(files)` | From `@parser-kit/prisma/resolve`: `{ model, errors, warnings }`, the schema's `PrismaModel`, its semantic errors and its warnings (preview features) |
@@ -286,7 +286,6 @@ faster than prisma-ast at every size. From a clone of the repository root: `pnpm
 Prisma 7, which this package covers), `prisma.config.ts`, and migrations.
 
 ## Differences from Prisma
-
 
 The parser accepts what the Prisma 6.19.3 and 7.10.1 engines accept, syntactically, apart from these:
 
