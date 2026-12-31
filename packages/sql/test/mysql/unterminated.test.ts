@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mysql } from "../../src/mysql/index";
-import { bounded, checkReturns } from "../harness/bounded";
+import { bounded, checkEachReturns } from "../harness/bounded";
 
 // Input that ends inside a versioned comment (`/*!50100 …`, as a truncated
 // mysqldump leaves one). `parse` threw "Unterminated versioned comment", but
@@ -129,7 +129,8 @@ describe("diagnose and diagnoseScript, at the end of input inside a versioned co
     ];
     for (const modes of MODES) {
       for (const prefix of ["", "SELECT 1 ", "CREATE TABLE t (a int ", "SELECT 1;\n", "DELIMITER $$\n"]) {
-        for (const text of texts) checkReturns(`mysql.withMode([${modes}])`, mysql.withMode(modes), prefix + text);
+        const cases = texts.map((text) => ({ text: prefix + text, from: `prefix ${JSON.stringify(prefix)}` }));
+        checkEachReturns(`mysql.withMode([${modes}])`, mysql.withMode(modes), cases);
       }
     }
   });
