@@ -46,7 +46,7 @@ Checks the engine makes that `resolve()` leaves out on purpose:
   relations, the referential actions a connector allows, `map` without named foreign keys (SQLite, MongoDB), the
   field order of a compound reference (SQL Server), cascade cycles (SQL Server, `relationMode = "prisma"`) and
   multiple cascade paths (SQL Server), which many-to-many relations a connector has (an implicit one on MongoDB keeps
-  its `joinTable`, which means nothing there), and MongoDB's native types for relation fields;
+  its `joinTable`, which means nothing there, and a MongoDB-style one elsewhere stays a many-to-many), and MongoDB's native types for relation fields;
 - datasource and generator configuration (`url`, `env()`, providers, preview feature names);
 - database name lengths and constraint-name clashes per provider, and `lint`'s deprecations;
 - the engine's warnings: `SetNull` on a required relation on PostgreSQL with foreign keys (an error elsewhere, which

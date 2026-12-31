@@ -666,6 +666,26 @@ export const SEMANTIC: readonly SemanticEntry[] = [
       MONGO_M2M.replace("references: [id])\n}\n\nmodel Tag", "references: [id], onDelete: Cascade)\n}\n\nmodel Tag"),
     ),
   },
+  {
+    id: "relations/self-three-unnamed",
+    category: "relations",
+    line: 7,
+    text: pg("model User {\n  id Int   @id\n  a  User?\n  b  User?\n  c  User?\n}\n"),
+  },
+  {
+    id: "relations/one-to-one-mixup-references-forward",
+    category: "relations",
+    line: 13,
+    text: pg(
+      "model User {\n  id      Int      @id\n  pid     Int?     @unique\n  profile Profile? @relation(fields: [pid])\n}\n\nmodel Profile {\n  id   Int  @id\n  user User @relation(references: [id])\n}\n",
+    ),
+  },
+  {
+    id: "relations/mongodb-one-field",
+    category: "relations",
+    line: 8,
+    text: mongo(MONGO_M2M.replace("@relation(fields: [tagIds], references: [id])", "@relation(references: [id])")),
+  },
   // Mapping
   {
     id: "mapping/models",

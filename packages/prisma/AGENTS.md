@@ -174,7 +174,7 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
 - **`resolve()`** ports the engine's passes in its order: names, types, attributes (an attribute set is visited by
   name; what no visit takes is unknown, and an argument no visit takes is not an argument; `@relation`'s arguments
   among them), the relation inference (`relations.ts`, always run: each relation field paired with its opposite by
-  explicit name and model, and the kind from the two arities), then the validations, which run only when nothing
+  explicit name and model, and the kind from the two arities and whether `fields` are written), then the validations, which run only when nothing
   earlier failed, as the engine returns early. They follow `validations.rs`'s order: composite cycles and composite
   types outside MongoDB, unknown default functions, database-name clashes, then per model and view (models first)
   its unique criterion and keys, its scalar fields (client names, native-type prefixes), its relation fields
