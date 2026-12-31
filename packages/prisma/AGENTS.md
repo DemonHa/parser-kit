@@ -15,8 +15,8 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   - `index.ts` — the parse-only entry: `prismaSchema` (`parse`, `diagnose`), `prismaLexer`, `PrismaTokenType` and
     the AST's types. `prismaSchema` and the lexer are built on first use, so a bare import builds nothing
     (`test/lazy-entry.test.ts`).
-  - `text.ts` — the lexical rules the lexer and the printer share: word characters, whitespace, escapes,
-    `isBareName`.
+  - `text.ts` — the lexical rules: word characters, whitespace, escapes and `isBareName`. The printer shares the
+    name rules (`isBareName`, `isDigit`); it writes strings with its own escape table.
   - `lexer.ts` — the lexer (`prismaLexerDef()` builds its definition). Comments are tokens, not trivia: the grammar
     reads them, as they stay in the AST.
   - `grammar/` — `common.ts` (names, expressions, arguments, comments and documentation, `readBody`, the one
