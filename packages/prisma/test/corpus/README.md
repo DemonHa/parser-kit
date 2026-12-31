@@ -11,6 +11,21 @@ They are kept byte for byte (`.gitattributes` keeps them LF): the mutants' hashe
 **Licences.** Only permissive licences (MIT, Apache-2.0, BSD): no GPL or AGPL file, even though fixtures aren't
 published. Each source's licence text is in `licenses/`, and the Apache-2.0 files are attributed in `NOTICE`.
 
+## hand
+
+Documents written for this repository (MIT, like the rest of it), a few per construct, each added by the grammar
+slice that covers it. Each is valid on both engines, realistic, and spread over several lines; datasource headers
+start their line, so the oracle's normalisation finds them (`../oracle/normalise.ts`).
+
+| File | What it covers |
+|---|---|
+| `hand/config-postgresql.prisma` | A Prisma 7 datasource with `schemas`, and three generators |
+| `hand/config-prisma6.prisma` | A Prisma 6 datasource with every URL property and `relationMode`; `binaryTargets` |
+| `hand/config-comments.prisma` | Comments in every place PSL allows: docs, trailing, after `{` and `}`, block comments |
+| `hand/config-values.prisma` | Every kind of value: numbers, negatives, paths, calls, nested arrays, Unicode and keyword keys |
+| `hand/config-providers.prisma` | A MongoDB datasource and community generators |
+| `hand/config-keywords.prisma` | Block keywords as block names |
+
 ## database-io
 
 | File | Source | Licence |

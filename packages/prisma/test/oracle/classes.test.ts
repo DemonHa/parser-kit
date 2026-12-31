@@ -11,6 +11,7 @@ describe("classify", () => {
       "config",
     ],
     ['Argument "url" is missing in data source block "db".', "config"],
+    ["Exactly one string parameter must be passed to the env function.", "config"],
     ["Error validating: Composite types are not supported on Postgres.", "semantic"],
     ["Error validating: View definitions are only available with the `views` preview feature.", "preview"],
     ["Native type Timestamptz is not supported for mysql connector.", "not-checked"],

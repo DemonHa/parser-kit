@@ -1,0 +1,2470 @@
+[
+  {
+    "name": "engine-tests/datasource/url_named_arg.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/datasource/url_same_as_shadow.prisma",
+    "errors": []
+  },
+  {
+    "name": "engine-tests/generator/missing_property_value.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/config-comments.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/config-keywords.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/config-postgresql.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/config-prisma6.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/config-providers.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/config-values.prisma",
+    "errors": []
+  },
+  {
+    "name": "text after {",
+    "source": "generator g { provider = \"x\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected a new line after \"{\" but found \"provider\" (1:14)",
+        "end": {
+          "row": 1,
+          "col": 22
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 2,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "{} on one line",
+    "source": "generator g {}\n",
+    "errors": [
+      {
+        "message": "Expected \"}\" to close this block but found the end of input (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      },
+      {
+        "message": "Expected a new line after \"{\" but found \"}\" (1:13)",
+        "end": {
+          "row": 1,
+          "col": 14
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    }
+  },
+  {
+    "name": "two comments after {",
+    "source": "generator g { /* a */ // b\n}\n",
+    "errors": [
+      {
+        "message": "Expected a new line after \"{\" but found a comment (1:22)",
+        "end": {
+          "row": 1,
+          "col": 26
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 2,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "multi-line comment after {",
+    "source": "generator g { /* a\n b */\n  p = \"x\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected the comment after \"{\" to end on its line (2:0)",
+        "end": {
+          "row": 2,
+          "col": 5
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "p",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 3
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "x",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 9
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 2
+                },
+                "end": {
+                  "row": 3,
+                  "col": 9
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "} after a property",
+    "source": "generator g {\n  p = \"x\" }\n",
+    "errors": [
+      {
+        "message": "Expected \"}\" to close this block but found the end of input (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      },
+      {
+        "message": "Expected a new line but found \"}\" (2:10)",
+        "end": {
+          "row": 2,
+          "col": 11
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    }
+  },
+  {
+    "name": "} then text",
+    "source": "generator a {\n} x\n",
+    "errors": [
+      {
+        "message": "Expected \"datasource\" or \"generator\" but found \"x\" (2:2)",
+        "end": {
+          "row": 2,
+          "col": 3
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 2,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "} }",
+    "source": "generator a {\n} }\n",
+    "errors": [
+      {
+        "message": "Expected \"datasource\" or \"generator\" but found \"}\" (2:2)",
+        "end": {
+          "row": 2,
+          "col": 3
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "a",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 2,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "two properties on a line",
+    "source": "generator g {\n  o = \"a\" p = \"b\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected a new line but found \"p\" (2:10)",
+        "end": {
+          "row": 2,
+          "col": 11
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "two trailing comments",
+    "source": "generator g {\n  o = \"a\" /* x */ // y\n}\n",
+    "errors": [
+      {
+        "message": "Expected a new line but found a comment (2:18)",
+        "end": {
+          "row": 2,
+          "col": 22
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "array across lines",
+    "source": "generator g {\n  o = [\"a\",\n  \"b\"]\n}\n",
+    "errors": [
+      {
+        "message": "Expected a value but found a new line (2:11)",
+        "end": {
+          "row": 3,
+          "col": 0
+        }
+      },
+      {
+        "message": "Expected a property or \"}\" but found a string (3:2)",
+        "end": {
+          "row": 3,
+          "col": 5
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "call across lines",
+    "source": "generator g {\n  o = env(\n  \"A\")\n}\n",
+    "errors": [
+      {
+        "message": "Expected an argument or \")\" but found a new line (2:10)",
+        "end": {
+          "row": 3,
+          "col": 0
+        }
+      },
+      {
+        "message": "Expected a property or \"}\" but found a string (3:2)",
+        "end": {
+          "row": 3,
+          "col": 5
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "trailing comma in an array",
+    "source": "generator g {\n  o = [\"a\",]\n}\n",
+    "errors": [
+      {
+        "message": "Expected a value but found \"]\" (2:11)",
+        "end": {
+          "row": 2,
+          "col": 12
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "missing =",
+    "source": "generator g {\n  o \"a\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"=\" but found a string (2:4)",
+        "end": {
+          "row": 2,
+          "col": 7
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "colon instead of =",
+    "source": "generator g {\n  o: \"a\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"=\" but found \":\" (2:3)",
+        "end": {
+          "row": 2,
+          "col": 4
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "string key",
+    "source": "generator g {\n  \"o\" = \"a\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected a property or \"}\" but found a string (2:2)",
+        "end": {
+          "row": 2,
+          "col": 5
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "attribute in a config block",
+    "source": "generator g {\n  @@map(\"a\")\n}\n",
+    "errors": [
+      {
+        "message": "Expected a property or \"}\" but found \"@@\" (2:2)",
+        "end": {
+          "row": 2,
+          "col": 4
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "digit-led value",
+    "source": "generator g {\n  o = 1abc\n}\n",
+    "errors": [
+      {
+        "message": "Expected a value but found \"1abc\" (2:6)",
+        "end": {
+          "row": 2,
+          "col": 10
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "spaced path",
+    "source": "generator g {\n  o = a . b\n}\n",
+    "errors": [
+      {
+        "message": "Expected a new line but found \".\" (2:8)",
+        "end": {
+          "row": 2,
+          "col": 9
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "spaced sign",
+    "source": "generator g {\n  o = - 1\n}\n",
+    "errors": [
+      {
+        "message": "Unexpected character \"-\" (2:6)",
+        "end": {
+          "row": 2,
+          "col": 7
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "exponent",
+    "source": "generator g {\n  o = 1e3\n}\n",
+    "errors": [
+      {
+        "message": "Expected a value but found \"1e3\" (2:6)",
+        "end": {
+          "row": 2,
+          "col": 9
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "unknown escape",
+    "source": "generator g {\n  o = \"a\\qb\"\n}\n",
+    "errors": [
+      {
+        "message": "Unknown escape sequence \"\\q\": write a backslash as \"\\\\\" (2:8)",
+        "end": {
+          "row": 2,
+          "col": 10
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "bad unicode escape",
+    "source": "generator g {\n  o = \"\\u00e\"\n}\n",
+    "errors": [
+      {
+        "message": "Invalid unicode escape sequence \"\\u00e\": expected four hexadecimal digits (2:7)",
+        "end": {
+          "row": 2,
+          "col": 12
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "lone surrogate",
+    "source": "generator g {\n  o = \"\\ud83d\"\n}\n",
+    "errors": [
+      {
+        "message": "Invalid unicode escape sequence: a UTF-16 surrogate escape must be followed by its pair (2:7)",
+        "end": {
+          "row": 2,
+          "col": 13
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "raw tab in a string",
+    "source": "generator g {\n  o = \"a\tb\"\n}\n",
+    "errors": [
+      {
+        "message": "Unescaped control character U+0009 in a string (2:8)",
+        "end": {
+          "row": 2,
+          "col": 9
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "unterminated string",
+    "source": "generator g {\n  o = \"abc\n  p = 1\n}\n",
+    "errors": [
+      {
+        "message": "Unterminated string (2:6)",
+        "end": {
+          "row": 2,
+          "col": 10
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "p",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 3
+                  }
+                }
+              },
+              "value": {
+                "kind": "number",
+                "value": 1,
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 7
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 2
+                },
+                "end": {
+                  "row": 3,
+                  "col": 7
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "unterminated block comment",
+    "source": "generator g {\n  o = \"a\" /* x\n}\n",
+    "errors": [
+      {
+        "message": "Unterminated comment (2:10)",
+        "end": {
+          "row": 2,
+          "col": 14
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "unclosed block",
+    "source": "generator g {\n  p = \"x\"\n",
+    "errors": [
+      {
+        "message": "Expected \"}\" to close this block but found the end of input (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "p",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 3
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "x",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 9
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 9
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 9
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 2,
+          "col": 9
+        }
+      }
+    }
+  },
+  {
+    "name": "unclosed block with a bad line",
+    "source": "generator g {\n  p \"x\"\n  q = 1\n",
+    "errors": [
+      {
+        "message": "Expected \"}\" to close this block but found the end of input (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      },
+      {
+        "message": "Expected \"=\" but found a string (2:4)",
+        "end": {
+          "row": 2,
+          "col": 7
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "q",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 3
+                  }
+                }
+              },
+              "value": {
+                "kind": "number",
+                "value": 1,
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 7
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 2
+                },
+                "end": {
+                  "row": 3,
+                  "col": 7
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 7
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 7
+        }
+      }
+    }
+  },
+  {
+    "name": "block swallowed by an unclosed one",
+    "source": "datasource db {\n  provider = \"x\"\ngenerator client {\n  provider = \"y\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"=\" but found \"client\" (3:10)",
+        "end": {
+          "row": 3,
+          "col": 16
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "datasource",
+          "name": {
+            "value": "db",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "x",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 16
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 16
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "y",
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 16
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 2
+                },
+                "end": {
+                  "row": 4,
+                  "col": 16
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 5,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "no name",
+    "source": "generator {\n  provider = \"x\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected a name but found \"{\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [],
+      "span": {
+        "start": {
+          "row": 4,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "two names",
+    "source": "generator a b {\n  provider = \"x\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"{\" but found \"b\" (1:12)",
+        "end": {
+          "row": 1,
+          "col": 13
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [],
+      "span": {
+        "start": {
+          "row": 4,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "brace on the next line",
+    "source": "generator client\n{\n  provider = \"x\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"{\" but found a new line (1:16)",
+        "end": {
+          "row": 2,
+          "col": 0
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [],
+      "span": {
+        "start": {
+          "row": 5,
+          "col": 0
+        },
+        "end": {
+          "row": 5,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "keyword case",
+    "source": "Generator client {\n  provider = \"x\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"datasource\" or \"generator\" but found \"Generator\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [],
+      "span": {
+        "start": {
+          "row": 4,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "unknown block",
+    "source": "foo {\n  a = 1\n}\ngenerator g {\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"datasource\" or \"generator\" but found \"foo\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 10
+              },
+              "end": {
+                "row": 4,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 4,
+          "col": 0
+        },
+        "end": {
+          "row": 5,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "model, for now",
+    "source": "model A {\n  id Int @id\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"datasource\" or \"generator\" but found \"model\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 5
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [],
+      "span": {
+        "start": {
+          "row": 4,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "stray }",
+    "source": "}\n",
+    "errors": [
+      {
+        "message": "Expected \"datasource\" or \"generator\" but found \"}\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 1
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [],
+      "span": {
+        "start": {
+          "row": 2,
+          "col": 0
+        },
+        "end": {
+          "row": 2,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "junk line",
+    "source": "foo bar\ngenerator g {\n  p = \"x\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"datasource\" or \"generator\" but found \"foo\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 3
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 10
+              },
+              "end": {
+                "row": 2,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "p",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 3
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "x",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 9
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 2
+                },
+                "end": {
+                  "row": 3,
+                  "col": 9
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 2,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "byte order mark",
+    "source": "﻿generator g {\n  p = \"x\"\n}\n",
+    "errors": [
+      {
+        "message": "Unexpected character \"﻿\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 1
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [],
+      "span": {
+        "start": {
+          "row": 4,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "form feed",
+    "source": "generator g {\n\f p = \"x\"\n}\n",
+    "errors": [
+      {
+        "message": "Unexpected character \"\f\" (2:0)",
+        "end": {
+          "row": 2,
+          "col": 1
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "underscore-led name",
+    "source": "generator _g {\n  p = \"x\"\n}\n",
+    "errors": [
+      {
+        "message": "Unexpected character \"_\" (1:10)",
+        "end": {
+          "row": 1,
+          "col": 11
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [],
+      "span": {
+        "start": {
+          "row": 4,
+          "col": 0
+        },
+        "end": {
+          "row": 4,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "comment inside a property",
+    "source": "generator g {\n  o /* x */ = \"a\"\n}\n",
+    "errors": [
+      {
+        "message": "Expected \"=\" but found a comment (2:4)",
+        "end": {
+          "row": 2,
+          "col": 11
+        }
+      }
+    ],
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "g",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 11
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  }
+]

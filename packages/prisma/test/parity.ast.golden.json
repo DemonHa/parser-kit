@@ -1,0 +1,4927 @@
+[
+  {
+    "name": "engine-tests/datasource/url_named_arg.prisma",
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "datasource",
+          "name": {
+            "value": "testds",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 17
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 4
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 12
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "mysql",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 22
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 4
+                },
+                "end": {
+                  "row": 2,
+                  "col": 22
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "engine-tests/datasource/url_same_as_shadow.prisma",
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "datasource",
+          "name": {
+            "value": "testds",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 17
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 4
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 12
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "mysql",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 15
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 22
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 4
+                },
+                "end": {
+                  "row": 2,
+                  "col": 22
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "shadowDatabaseUrl",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 4
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 21
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "mysql://testurl",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 24
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 41
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 4
+                },
+                "end": {
+                  "row": 3,
+                  "col": 41
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;91merror\u001b[0m: \u001b[1mThe datasource property `shadowDatabaseUrl` is no longer supported in schema files. Move connection URLs to `prisma.config.ts`. See https://pris.ly/d/config-datasource\u001b[0m",
+          "span": {
+            "start": {
+              "row": 6,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 196
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": "   \u001b[1;94m-->\u001b[0m  \u001b[4mschema.prisma:3\u001b[0m",
+          "span": {
+            "start": {
+              "row": 7,
+              "col": 0
+            },
+            "end": {
+              "row": 7,
+              "col": 44
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;94m   | \u001b[0m",
+          "span": {
+            "start": {
+              "row": 8,
+              "col": 0
+            },
+            "end": {
+              "row": 8,
+              "col": 19
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;94m 2 | \u001b[0m    provider = \"mysql\"",
+          "span": {
+            "start": {
+              "row": 9,
+              "col": 0
+            },
+            "end": {
+              "row": 9,
+              "col": 41
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;94m 3 | \u001b[0m    \u001b[1;91mshadowDatabaseUrl = \"mysql://testurl\"\u001b[0m",
+          "span": {
+            "start": {
+              "row": 10,
+              "col": 0
+            },
+            "end": {
+              "row": 10,
+              "col": 71
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;94m   | \u001b[0m",
+          "span": {
+            "start": {
+              "row": 11,
+              "col": 0
+            },
+            "end": {
+              "row": 11,
+              "col": 19
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 11,
+          "col": 19
+        }
+      }
+    }
+  },
+  {
+    "name": "engine-tests/generator/missing_property_value.prisma",
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "generator",
+          "name": {
+            "value": "gen",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 10
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "fancy-generator",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 30
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 30
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "configValue",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 13
+                  }
+                }
+              },
+              "value": null,
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 2
+                },
+                "end": {
+                  "row": 3,
+                  "col": 15
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;91merror\u001b[0m: \u001b[1mProperty configValue in generator gen needs to be assigned a value\u001b[0m",
+          "span": {
+            "start": {
+              "row": 5,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 95
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": "   \u001b[1;94m-->\u001b[0m  \u001b[4mschema.prisma:1\u001b[0m",
+          "span": {
+            "start": {
+              "row": 6,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 44
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;94m   | \u001b[0m",
+          "span": {
+            "start": {
+              "row": 7,
+              "col": 0
+            },
+            "end": {
+              "row": 7,
+              "col": 19
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;94m   | \u001b[0m",
+          "span": {
+            "start": {
+              "row": 8,
+              "col": 0
+            },
+            "end": {
+              "row": 8,
+              "col": 19
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;94m 1 | \u001b[0m\u001b[1;91mgenerator gen {\u001b[0m",
+          "span": {
+            "start": {
+              "row": 9,
+              "col": 0
+            },
+            "end": {
+              "row": 9,
+              "col": 45
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;94m 2 | \u001b[0m  provider = \"fancy-generator\"",
+          "span": {
+            "start": {
+              "row": 10,
+              "col": 0
+            },
+            "end": {
+              "row": 10,
+              "col": 49
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;94m 3 | \u001b[0m  configValue =",
+          "span": {
+            "start": {
+              "row": 11,
+              "col": 0
+            },
+            "end": {
+              "row": 11,
+              "col": 34
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;94m 4 | \u001b[0m}",
+          "span": {
+            "start": {
+              "row": 12,
+              "col": 0
+            },
+            "end": {
+              "row": 12,
+              "col": 20
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " \u001b[1;94m   | \u001b[0m",
+          "span": {
+            "start": {
+              "row": 13,
+              "col": 0
+            },
+            "end": {
+              "row": 13,
+              "col": 19
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 13,
+          "col": 19
+        }
+      }
+    }
+  },
+  {
+    "name": "hand/config-comments.prisma",
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "comment",
+          "text": "\n * Comments in every place PSL allows them.\n * This block comment spans several lines.\n ",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 3
+            }
+          },
+          "block": true
+        },
+        {
+          "type": "comment",
+          "text": " A plain comment before the datasource.",
+          "span": {
+            "start": {
+              "row": 6,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 41
+            }
+          }
+        },
+        {
+          "type": "datasource",
+          "name": {
+            "value": "db",
+            "span": {
+              "start": {
+                "row": 9,
+                "col": 11
+              },
+              "end": {
+                "row": 9,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [
+            {
+              "type": "comment",
+              "text": " The main database.",
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 0
+                },
+                "end": {
+                  "row": 7,
+                  "col": 22
+                }
+              },
+              "doc": true
+            },
+            {
+              "type": "comment",
+              "text": " Documentation runs over two lines.",
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 0
+                },
+                "end": {
+                  "row": 8,
+                  "col": 38
+                }
+              },
+              "doc": true
+            }
+          ],
+          "comment": {
+            "type": "comment",
+            "text": " a comment after the opening brace",
+            "span": {
+              "start": {
+                "row": 9,
+                "col": 16
+              },
+              "end": {
+                "row": 9,
+                "col": 52
+              }
+            }
+          },
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "sqlite",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 21
+                  }
+                }
+              },
+              "documentation": [
+                {
+                  "type": "comment",
+                  "text": " The database vendor.",
+                  "span": {
+                    "start": {
+                      "row": 10,
+                      "col": 2
+                    },
+                    "end": {
+                      "row": 10,
+                      "col": 26
+                    }
+                  },
+                  "doc": true
+                }
+              ],
+              "comment": {
+                "type": "comment",
+                "text": " a trailing comment",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 43
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 11,
+                  "col": 2
+                },
+                "end": {
+                  "row": 11,
+                  "col": 21
+                }
+              }
+            },
+            {
+              "type": "comment",
+              "text": " A comment line inside the body.",
+              "span": {
+                "start": {
+                  "row": 13,
+                  "col": 2
+                },
+                "end": {
+                  "row": 13,
+                  "col": 36
+                }
+              }
+            },
+            {
+              "type": "comment",
+              "text": " a block comment on its own line ",
+              "span": {
+                "start": {
+                  "row": 14,
+                  "col": 2
+                },
+                "end": {
+                  "row": 14,
+                  "col": 39
+                }
+              },
+              "block": true
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 9,
+              "col": 0
+            },
+            "end": {
+              "row": 15,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " a comment after the closing brace",
+          "span": {
+            "start": {
+              "row": 15,
+              "col": 2
+            },
+            "end": {
+              "row": 15,
+              "col": 38
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " a block comment before a block ",
+          "span": {
+            "start": {
+              "row": 17,
+              "col": 0
+            },
+            "end": {
+              "row": 17,
+              "col": 36
+            }
+          },
+          "block": true
+        },
+        {
+          "type": "generator",
+          "name": {
+            "value": "client",
+            "span": {
+              "start": {
+                "row": 17,
+                "col": 47
+              },
+              "end": {
+                "row": 17,
+                "col": 53
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 18,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 18,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "prisma-client-js",
+                "span": {
+                  "start": {
+                    "row": 18,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 18,
+                    "col": 31
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": {
+                "type": "comment",
+                "text": " a trailing doc comment",
+                "span": {
+                  "start": {
+                    "row": 18,
+                    "col": 32
+                  },
+                  "end": {
+                    "row": 18,
+                    "col": 58
+                  }
+                },
+                "doc": true
+              },
+              "span": {
+                "start": {
+                  "row": 18,
+                  "col": 2
+                },
+                "end": {
+                  "row": 18,
+                  "col": 31
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "output",
+                "span": {
+                  "start": {
+                    "row": 19,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 19,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "./generated",
+                "span": {
+                  "start": {
+                    "row": 19,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 19,
+                    "col": 26
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": {
+                "type": "comment",
+                "text": " a trailing block comment ",
+                "span": {
+                  "start": {
+                    "row": 19,
+                    "col": 27
+                  },
+                  "end": {
+                    "row": 19,
+                    "col": 57
+                  }
+                },
+                "block": true
+              },
+              "span": {
+                "start": {
+                  "row": 19,
+                  "col": 2
+                },
+                "end": {
+                  "row": 19,
+                  "col": 26
+                }
+              }
+            },
+            {
+              "type": "comment",
+              "text": "/ four slashes make a doc comment",
+              "span": {
+                "start": {
+                  "row": 20,
+                  "col": 2
+                },
+                "end": {
+                  "row": 20,
+                  "col": 38
+                }
+              },
+              "doc": true
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 17,
+              "col": 37
+            },
+            "end": {
+              "row": 21,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " A doc comment followed by a blank line.",
+          "span": {
+            "start": {
+              "row": 23,
+              "col": 0
+            },
+            "end": {
+              "row": 23,
+              "col": 43
+            }
+          },
+          "doc": true
+        },
+        {
+          "type": "generator",
+          "name": {
+            "value": "docs",
+            "span": {
+              "start": {
+                "row": 25,
+                "col": 10
+              },
+              "end": {
+                "row": 25,
+                "col": 14
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 26,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 26,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "node node_modules/prisma-docs-generator",
+                "span": {
+                  "start": {
+                    "row": 26,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 26,
+                    "col": 54
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 26,
+                  "col": 2
+                },
+                "end": {
+                  "row": 26,
+                  "col": 54
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 25,
+              "col": 0
+            },
+            "end": {
+              "row": 27,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 27,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "hand/config-keywords.prisma",
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "comment",
+          "text": " Block keywords are contextual: they name blocks, too.",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 56
+            }
+          }
+        },
+        {
+          "type": "generator",
+          "name": {
+            "value": "generator",
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 10
+              },
+              "end": {
+                "row": 2,
+                "col": 19
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "prisma-client-js",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 31
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 2
+                },
+                "end": {
+                  "row": 3,
+                  "col": 31
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "generator",
+          "name": {
+            "value": "model",
+            "span": {
+              "start": {
+                "row": 6,
+                "col": 10
+              },
+              "end": {
+                "row": 6,
+                "col": 15
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "prisma-client-js",
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 31
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 2
+                },
+                "end": {
+                  "row": 7,
+                  "col": 31
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "output",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "./model",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 22
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 2
+                },
+                "end": {
+                  "row": 8,
+                  "col": 22
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 6,
+              "col": 0
+            },
+            "end": {
+              "row": 9,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "datasource",
+          "name": {
+            "value": "datasource",
+            "span": {
+              "start": {
+                "row": 11,
+                "col": 11
+              },
+              "end": {
+                "row": 11,
+                "col": 21
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "sqlite",
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 21
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 12,
+                  "col": 2
+                },
+                "end": {
+                  "row": 12,
+                  "col": 21
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 11,
+              "col": 0
+            },
+            "end": {
+              "row": 13,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 13,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "hand/config-postgresql.prisma",
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "comment",
+          "text": " A Prisma 7 schema's configuration: the connection URL lives in prisma.config.ts, so the",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 90
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " datasource names only its provider and the schemas it spans.",
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 63
+            }
+          }
+        },
+        {
+          "type": "datasource",
+          "name": {
+            "value": "db",
+            "span": {
+              "start": {
+                "row": 4,
+                "col": 11
+              },
+              "end": {
+                "row": 4,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "postgresql",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 25
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 2
+                },
+                "end": {
+                  "row": 5,
+                  "col": 25
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "schemas",
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 9
+                  }
+                }
+              },
+              "value": {
+                "kind": "array",
+                "items": [
+                  {
+                    "kind": "string",
+                    "value": "public",
+                    "span": {
+                      "start": {
+                        "row": 6,
+                        "col": 14
+                      },
+                      "end": {
+                        "row": 6,
+                        "col": 22
+                      }
+                    }
+                  },
+                  {
+                    "kind": "string",
+                    "value": "auth",
+                    "span": {
+                      "start": {
+                        "row": 6,
+                        "col": 24
+                      },
+                      "end": {
+                        "row": 6,
+                        "col": 30
+                      }
+                    }
+                  },
+                  {
+                    "kind": "string",
+                    "value": "billing",
+                    "span": {
+                      "start": {
+                        "row": 6,
+                        "col": 32
+                      },
+                      "end": {
+                        "row": 6,
+                        "col": 41
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 42
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 2
+                },
+                "end": {
+                  "row": 6,
+                  "col": 42
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 4,
+              "col": 0
+            },
+            "end": {
+              "row": 7,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "generator",
+          "name": {
+            "value": "client",
+            "span": {
+              "start": {
+                "row": 9,
+                "col": 10
+              },
+              "end": {
+                "row": 9,
+                "col": 16
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "prisma-client",
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 35
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 10,
+                  "col": 2
+                },
+                "end": {
+                  "row": 10,
+                  "col": 35
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "output",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "../src/generated/prisma",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 45
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 11,
+                  "col": 2
+                },
+                "end": {
+                  "row": 11,
+                  "col": 45
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "moduleFormat",
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 14
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "esm",
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 25
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 12,
+                  "col": 2
+                },
+                "end": {
+                  "row": 12,
+                  "col": 25
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "runtime",
+                "span": {
+                  "start": {
+                    "row": 13,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 13,
+                    "col": 9
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "nodejs",
+                "span": {
+                  "start": {
+                    "row": 13,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 13,
+                    "col": 28
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 13,
+                  "col": 2
+                },
+                "end": {
+                  "row": 13,
+                  "col": 28
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "previewFeatures",
+                "span": {
+                  "start": {
+                    "row": 14,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 14,
+                    "col": 17
+                  }
+                }
+              },
+              "value": {
+                "kind": "array",
+                "items": [
+                  {
+                    "kind": "string",
+                    "value": "relationJoins",
+                    "span": {
+                      "start": {
+                        "row": 14,
+                        "col": 21
+                      },
+                      "end": {
+                        "row": 14,
+                        "col": 36
+                      }
+                    }
+                  },
+                  {
+                    "kind": "string",
+                    "value": "nativeDistinct",
+                    "span": {
+                      "start": {
+                        "row": 14,
+                        "col": 38
+                      },
+                      "end": {
+                        "row": 14,
+                        "col": 54
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 14,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 14,
+                    "col": 55
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 14,
+                  "col": 2
+                },
+                "end": {
+                  "row": 14,
+                  "col": 55
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 9,
+              "col": 0
+            },
+            "end": {
+              "row": 15,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "generator",
+          "name": {
+            "value": "erd",
+            "span": {
+              "start": {
+                "row": 17,
+                "col": 10
+              },
+              "end": {
+                "row": 17,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 18,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 18,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "prisma-erd-generator",
+                "span": {
+                  "start": {
+                    "row": 18,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 18,
+                    "col": 35
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 18,
+                  "col": 2
+                },
+                "end": {
+                  "row": 18,
+                  "col": 35
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "output",
+                "span": {
+                  "start": {
+                    "row": 19,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 19,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "../docs/erd.svg",
+                "span": {
+                  "start": {
+                    "row": 19,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 19,
+                    "col": 30
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 19,
+                  "col": 2
+                },
+                "end": {
+                  "row": 19,
+                  "col": 30
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "theme",
+                "span": {
+                  "start": {
+                    "row": 20,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 20,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "forest",
+                "span": {
+                  "start": {
+                    "row": 20,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 20,
+                    "col": 21
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 20,
+                  "col": 2
+                },
+                "end": {
+                  "row": 20,
+                  "col": 21
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 17,
+              "col": 0
+            },
+            "end": {
+              "row": 21,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 21,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "hand/config-prisma6.prisma",
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "comment",
+          "text": " A Prisma 6 schema's configuration, with every URL the datasource takes.",
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 74
+            }
+          }
+        },
+        {
+          "type": "datasource",
+          "name": {
+            "value": "db",
+            "span": {
+              "start": {
+                "row": 2,
+                "col": 11
+              },
+              "end": {
+                "row": 2,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "postgresql",
+                "span": {
+                  "start": {
+                    "row": 3,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 3,
+                    "col": 34
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 3,
+                  "col": 2
+                },
+                "end": {
+                  "row": 3,
+                  "col": 34
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "url",
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 5
+                  }
+                }
+              },
+              "value": {
+                "kind": "function",
+                "name": "env",
+                "args": [
+                  {
+                    "name": null,
+                    "value": {
+                      "kind": "string",
+                      "value": "DATABASE_URL",
+                      "span": {
+                        "start": {
+                          "row": 4,
+                          "col": 26
+                        },
+                        "end": {
+                          "row": 4,
+                          "col": 40
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 4,
+                        "col": 26
+                      },
+                      "end": {
+                        "row": 4,
+                        "col": 40
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 4,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 4,
+                    "col": 41
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 4,
+                  "col": 2
+                },
+                "end": {
+                  "row": 4,
+                  "col": 41
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "directUrl",
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 11
+                  }
+                }
+              },
+              "value": {
+                "kind": "function",
+                "name": "env",
+                "args": [
+                  {
+                    "name": null,
+                    "value": {
+                      "kind": "string",
+                      "value": "DIRECT_URL",
+                      "span": {
+                        "start": {
+                          "row": 5,
+                          "col": 26
+                        },
+                        "end": {
+                          "row": 5,
+                          "col": 38
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 5,
+                        "col": 26
+                      },
+                      "end": {
+                        "row": 5,
+                        "col": 38
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 5,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 5,
+                    "col": 39
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 5,
+                  "col": 2
+                },
+                "end": {
+                  "row": 5,
+                  "col": 39
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "shadowDatabaseUrl",
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 19
+                  }
+                }
+              },
+              "value": {
+                "kind": "function",
+                "name": "env",
+                "args": [
+                  {
+                    "name": null,
+                    "value": {
+                      "kind": "string",
+                      "value": "SHADOW_DATABASE_URL",
+                      "span": {
+                        "start": {
+                          "row": 6,
+                          "col": 26
+                        },
+                        "end": {
+                          "row": 6,
+                          "col": 47
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 6,
+                        "col": 26
+                      },
+                      "end": {
+                        "row": 6,
+                        "col": 47
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 48
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 2
+                },
+                "end": {
+                  "row": 6,
+                  "col": 48
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "relationMode",
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 14
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "prisma",
+                "span": {
+                  "start": {
+                    "row": 7,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 7,
+                    "col": 30
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 7,
+                  "col": 2
+                },
+                "end": {
+                  "row": 7,
+                  "col": 30
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 8,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "generator",
+          "name": {
+            "value": "client",
+            "span": {
+              "start": {
+                "row": 10,
+                "col": 10
+              },
+              "end": {
+                "row": 10,
+                "col": 16
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "prisma-client-js",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 18
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 36
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 11,
+                  "col": 2
+                },
+                "end": {
+                  "row": 11,
+                  "col": 36
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "binaryTargets",
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 15
+                  }
+                }
+              },
+              "value": {
+                "kind": "array",
+                "items": [
+                  {
+                    "kind": "string",
+                    "value": "native",
+                    "span": {
+                      "start": {
+                        "row": 12,
+                        "col": 19
+                      },
+                      "end": {
+                        "row": 12,
+                        "col": 27
+                      }
+                    }
+                  },
+                  {
+                    "kind": "string",
+                    "value": "debian-openssl-3.0.x",
+                    "span": {
+                      "start": {
+                        "row": 12,
+                        "col": 29
+                      },
+                      "end": {
+                        "row": 12,
+                        "col": 51
+                      }
+                    }
+                  },
+                  {
+                    "kind": "string",
+                    "value": "linux-musl-openssl-3.0.x",
+                    "span": {
+                      "start": {
+                        "row": 12,
+                        "col": 53
+                      },
+                      "end": {
+                        "row": 12,
+                        "col": 79
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 18
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 80
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 12,
+                  "col": 2
+                },
+                "end": {
+                  "row": 12,
+                  "col": 80
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "engineType",
+                "span": {
+                  "start": {
+                    "row": 13,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 13,
+                    "col": 12
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "library",
+                "span": {
+                  "start": {
+                    "row": 13,
+                    "col": 18
+                  },
+                  "end": {
+                    "row": 13,
+                    "col": 27
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 13,
+                  "col": 2
+                },
+                "end": {
+                  "row": 13,
+                  "col": 27
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 10,
+              "col": 0
+            },
+            "end": {
+              "row": 14,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 14,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "hand/config-providers.prisma",
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "datasource",
+          "name": {
+            "value": "mongo",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "mongodb",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 22
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 22
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "generator",
+          "name": {
+            "value": "client",
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 10
+              },
+              "end": {
+                "row": 5,
+                "col": 16
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "prisma-client-js",
+                "span": {
+                  "start": {
+                    "row": 6,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 6,
+                    "col": 31
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 6,
+                  "col": 2
+                },
+                "end": {
+                  "row": 6,
+                  "col": 31
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 5,
+              "col": 0
+            },
+            "end": {
+              "row": 7,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "generator",
+          "name": {
+            "value": "json",
+            "span": {
+              "start": {
+                "row": 9,
+                "col": 10
+              },
+              "end": {
+                "row": 9,
+                "col": 14
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "prisma-json-types-generator",
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 43
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 10,
+                  "col": 2
+                },
+                "end": {
+                  "row": 10,
+                  "col": 43
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "namespace",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 11
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "PrismaJson",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 26
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 11,
+                  "col": 2
+                },
+                "end": {
+                  "row": 11,
+                  "col": 26
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 9,
+              "col": 0
+            },
+            "end": {
+              "row": 12,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "generator",
+          "name": {
+            "value": "zod",
+            "span": {
+              "start": {
+                "row": 14,
+                "col": 10
+              },
+              "end": {
+                "row": 14,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 15,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 15,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "zod-prisma-types",
+                "span": {
+                  "start": {
+                    "row": 15,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 15,
+                    "col": 48
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 15,
+                  "col": 2
+                },
+                "end": {
+                  "row": 15,
+                  "col": 48
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "output",
+                "span": {
+                  "start": {
+                    "row": 16,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 16,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "../src/schemas",
+                "span": {
+                  "start": {
+                    "row": 16,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 16,
+                    "col": 46
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 16,
+                  "col": 2
+                },
+                "end": {
+                  "row": 16,
+                  "col": 46
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "useMultipleFiles",
+                "span": {
+                  "start": {
+                    "row": 17,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 17,
+                    "col": 18
+                  }
+                }
+              },
+              "value": {
+                "kind": "constant",
+                "value": "true",
+                "span": {
+                  "start": {
+                    "row": 17,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 17,
+                    "col": 34
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 17,
+                  "col": 2
+                },
+                "end": {
+                  "row": 17,
+                  "col": 34
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "createInputTypes",
+                "span": {
+                  "start": {
+                    "row": 18,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 18,
+                    "col": 18
+                  }
+                }
+              },
+              "value": {
+                "kind": "constant",
+                "value": "false",
+                "span": {
+                  "start": {
+                    "row": 18,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 18,
+                    "col": 35
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 18,
+                  "col": 2
+                },
+                "end": {
+                  "row": 18,
+                  "col": 35
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "addInputTypeValidation",
+                "span": {
+                  "start": {
+                    "row": 19,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 19,
+                    "col": 24
+                  }
+                }
+              },
+              "value": {
+                "kind": "constant",
+                "value": "false",
+                "span": {
+                  "start": {
+                    "row": 19,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 19,
+                    "col": 35
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 19,
+                  "col": 2
+                },
+                "end": {
+                  "row": 19,
+                  "col": 35
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "createRelationValuesTypes",
+                "span": {
+                  "start": {
+                    "row": 20,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 20,
+                    "col": 27
+                  }
+                }
+              },
+              "value": {
+                "kind": "constant",
+                "value": "true",
+                "span": {
+                  "start": {
+                    "row": 20,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 20,
+                    "col": 34
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 20,
+                  "col": 2
+                },
+                "end": {
+                  "row": 20,
+                  "col": 34
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 14,
+              "col": 0
+            },
+            "end": {
+              "row": 21,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 21,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "hand/config-values.prisma",
+    "ast": {
+      "type": "document",
+      "members": [
+        {
+          "type": "datasource",
+          "name": {
+            "value": "db",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 11
+              },
+              "end": {
+                "row": 1,
+                "col": 13
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "mysql",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 13
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 20
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 2
+                },
+                "end": {
+                  "row": 2,
+                  "col": 20
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " Every kind of value a configuration property can hold. The engine checks only the",
+          "span": {
+            "start": {
+              "row": 5,
+              "col": 0
+            },
+            "end": {
+              "row": 5,
+              "col": 84
+            }
+          }
+        },
+        {
+          "type": "comment",
+          "text": " properties it knows; the rest are handed to the generator as they are.",
+          "span": {
+            "start": {
+              "row": 6,
+              "col": 0
+            },
+            "end": {
+              "row": 6,
+              "col": 73
+            }
+          }
+        },
+        {
+          "type": "generator",
+          "name": {
+            "value": "custom",
+            "span": {
+              "start": {
+                "row": 7,
+                "col": 10
+              },
+              "end": {
+                "row": 7,
+                "col": 16
+              }
+            }
+          },
+          "documentation": [],
+          "comment": null,
+          "members": [
+            {
+              "type": "property",
+              "name": {
+                "value": "provider",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "./generators/custom.js",
+                "span": {
+                  "start": {
+                    "row": 8,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 8,
+                    "col": 40
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 8,
+                  "col": 2
+                },
+                "end": {
+                  "row": 8,
+                  "col": 40
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "output",
+                "span": {
+                  "start": {
+                    "row": 9,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 9,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "../out/custom",
+                "span": {
+                  "start": {
+                    "row": 9,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 9,
+                    "col": 31
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 9,
+                  "col": 2
+                },
+                "end": {
+                  "row": 9,
+                  "col": 31
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "retries",
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 9
+                  }
+                }
+              },
+              "value": {
+                "kind": "number",
+                "value": 3,
+                "span": {
+                  "start": {
+                    "row": 10,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 10,
+                    "col": 17
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 10,
+                  "col": 2
+                },
+                "end": {
+                  "row": 10,
+                  "col": 17
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "ratio",
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "number",
+                "value": 1.25,
+                "span": {
+                  "start": {
+                    "row": 11,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 11,
+                    "col": 20
+                  }
+                },
+                "raw": "1.25"
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 11,
+                  "col": 2
+                },
+                "end": {
+                  "row": 11,
+                  "col": 20
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "offset",
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "number",
+                "value": -12,
+                "span": {
+                  "start": {
+                    "row": 12,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 12,
+                    "col": 19
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 12,
+                  "col": 2
+                },
+                "end": {
+                  "row": 12,
+                  "col": 19
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "margin",
+                "span": {
+                  "start": {
+                    "row": 13,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 13,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "number",
+                "value": -0.5,
+                "span": {
+                  "start": {
+                    "row": 13,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 13,
+                    "col": 20
+                  }
+                },
+                "raw": "-0.5"
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 13,
+                  "col": 2
+                },
+                "end": {
+                  "row": 13,
+                  "col": 20
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "padded",
+                "span": {
+                  "start": {
+                    "row": 14,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 14,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "number",
+                "value": 7,
+                "span": {
+                  "start": {
+                    "row": 14,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 14,
+                    "col": 19
+                  }
+                },
+                "raw": "007"
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 14,
+                  "col": 2
+                },
+                "end": {
+                  "row": 14,
+                  "col": 19
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "enabled",
+                "span": {
+                  "start": {
+                    "row": 15,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 15,
+                    "col": 9
+                  }
+                }
+              },
+              "value": {
+                "kind": "constant",
+                "value": "true",
+                "span": {
+                  "start": {
+                    "row": 15,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 15,
+                    "col": 20
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 15,
+                  "col": 2
+                },
+                "end": {
+                  "row": 15,
+                  "col": 20
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "disabled",
+                "span": {
+                  "start": {
+                    "row": 16,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 16,
+                    "col": 10
+                  }
+                }
+              },
+              "value": {
+                "kind": "constant",
+                "value": "false",
+                "span": {
+                  "start": {
+                    "row": 16,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 16,
+                    "col": 21
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 16,
+                  "col": 2
+                },
+                "end": {
+                  "row": 16,
+                  "col": 21
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "mode",
+                "span": {
+                  "start": {
+                    "row": 17,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 17,
+                    "col": 6
+                  }
+                }
+              },
+              "value": {
+                "kind": "constant",
+                "value": "strict",
+                "span": {
+                  "start": {
+                    "row": 17,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 17,
+                    "col": 22
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 17,
+                  "col": 2
+                },
+                "end": {
+                  "row": 17,
+                  "col": 22
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "target",
+                "span": {
+                  "start": {
+                    "row": 18,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 18,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "constant",
+                "value": "es.next",
+                "span": {
+                  "start": {
+                    "row": 18,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 18,
+                    "col": 23
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 18,
+                  "col": 2
+                },
+                "end": {
+                  "row": 18,
+                  "col": 23
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "label",
+                "span": {
+                  "start": {
+                    "row": 19,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 19,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "naïve \"quoted\" \\ path\tend é",
+                "span": {
+                  "start": {
+                    "row": 19,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 19,
+                    "col": 54
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 19,
+                  "col": 2
+                },
+                "end": {
+                  "row": 19,
+                  "col": 54
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "empty",
+                "span": {
+                  "start": {
+                    "row": 20,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 20,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "",
+                "span": {
+                  "start": {
+                    "row": 20,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 20,
+                    "col": 18
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 20,
+                  "col": 2
+                },
+                "end": {
+                  "row": 20,
+                  "col": 18
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "list",
+                "span": {
+                  "start": {
+                    "row": 21,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 21,
+                    "col": 6
+                  }
+                }
+              },
+              "value": {
+                "kind": "array",
+                "items": [
+                  {
+                    "kind": "string",
+                    "value": "a",
+                    "span": {
+                      "start": {
+                        "row": 21,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 21,
+                        "col": 20
+                      }
+                    }
+                  },
+                  {
+                    "kind": "string",
+                    "value": "b",
+                    "span": {
+                      "start": {
+                        "row": 21,
+                        "col": 22
+                      },
+                      "end": {
+                        "row": 21,
+                        "col": 25
+                      }
+                    }
+                  },
+                  {
+                    "kind": "string",
+                    "value": "c",
+                    "span": {
+                      "start": {
+                        "row": 21,
+                        "col": 27
+                      },
+                      "end": {
+                        "row": 21,
+                        "col": 30
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 21,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 21,
+                    "col": 31
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 21,
+                  "col": 2
+                },
+                "end": {
+                  "row": 21,
+                  "col": 31
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "none",
+                "span": {
+                  "start": {
+                    "row": 22,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 22,
+                    "col": 6
+                  }
+                }
+              },
+              "value": {
+                "kind": "array",
+                "items": [],
+                "span": {
+                  "start": {
+                    "row": 22,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 22,
+                    "col": 18
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 22,
+                  "col": 2
+                },
+                "end": {
+                  "row": 22,
+                  "col": 18
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "nested",
+                "span": {
+                  "start": {
+                    "row": 23,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 23,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "array",
+                "items": [
+                  {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "string",
+                        "value": "a",
+                        "span": {
+                          "start": {
+                            "row": 23,
+                            "col": 18
+                          },
+                          "end": {
+                            "row": 23,
+                            "col": 21
+                          }
+                        }
+                      },
+                      {
+                        "kind": "string",
+                        "value": "b",
+                        "span": {
+                          "start": {
+                            "row": 23,
+                            "col": 23
+                          },
+                          "end": {
+                            "row": 23,
+                            "col": 26
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 23,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 23,
+                        "col": 27
+                      }
+                    }
+                  },
+                  {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "number",
+                        "value": 1,
+                        "span": {
+                          "start": {
+                            "row": 23,
+                            "col": 30
+                          },
+                          "end": {
+                            "row": 23,
+                            "col": 31
+                          }
+                        }
+                      },
+                      {
+                        "kind": "number",
+                        "value": 2,
+                        "span": {
+                          "start": {
+                            "row": 23,
+                            "col": 33
+                          },
+                          "end": {
+                            "row": 23,
+                            "col": 34
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 23,
+                        "col": 29
+                      },
+                      "end": {
+                        "row": 23,
+                        "col": 35
+                      }
+                    }
+                  },
+                  {
+                    "kind": "array",
+                    "items": [],
+                    "span": {
+                      "start": {
+                        "row": 23,
+                        "col": 37
+                      },
+                      "end": {
+                        "row": 23,
+                        "col": 39
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 23,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 23,
+                    "col": 40
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 23,
+                  "col": 2
+                },
+                "end": {
+                  "row": 23,
+                  "col": 40
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "mixed",
+                "span": {
+                  "start": {
+                    "row": 24,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 24,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "array",
+                "items": [
+                  {
+                    "kind": "number",
+                    "value": 1,
+                    "span": {
+                      "start": {
+                        "row": 24,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 24,
+                        "col": 18
+                      }
+                    }
+                  },
+                  {
+                    "kind": "string",
+                    "value": "two",
+                    "span": {
+                      "start": {
+                        "row": 24,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 24,
+                        "col": 25
+                      }
+                    }
+                  },
+                  {
+                    "kind": "constant",
+                    "value": "three",
+                    "span": {
+                      "start": {
+                        "row": 24,
+                        "col": 27
+                      },
+                      "end": {
+                        "row": 24,
+                        "col": 32
+                      }
+                    }
+                  },
+                  {
+                    "kind": "function",
+                    "name": "env",
+                    "args": [
+                      {
+                        "name": null,
+                        "value": {
+                          "kind": "string",
+                          "value": "FOUR",
+                          "span": {
+                            "start": {
+                              "row": 24,
+                              "col": 38
+                            },
+                            "end": {
+                              "row": 24,
+                              "col": 44
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 24,
+                            "col": 38
+                          },
+                          "end": {
+                            "row": 24,
+                            "col": 44
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 24,
+                        "col": 34
+                      },
+                      "end": {
+                        "row": 24,
+                        "col": 45
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 24,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 24,
+                    "col": 46
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 24,
+                  "col": 2
+                },
+                "end": {
+                  "row": 24,
+                  "col": 46
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "call",
+                "span": {
+                  "start": {
+                    "row": 25,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 25,
+                    "col": 6
+                  }
+                }
+              },
+              "value": {
+                "kind": "function",
+                "name": "env",
+                "args": [
+                  {
+                    "name": null,
+                    "value": {
+                      "kind": "string",
+                      "value": "CUSTOM_GENERATOR_URL",
+                      "span": {
+                        "start": {
+                          "row": 25,
+                          "col": 20
+                        },
+                        "end": {
+                          "row": 25,
+                          "col": 42
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 25,
+                        "col": 20
+                      },
+                      "end": {
+                        "row": 25,
+                        "col": 42
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 25,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 25,
+                    "col": 43
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 25,
+                  "col": 2
+                },
+                "end": {
+                  "row": 25,
+                  "col": 43
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "named",
+                "span": {
+                  "start": {
+                    "row": 26,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 26,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "function",
+                "name": "config",
+                "args": [
+                  {
+                    "name": {
+                      "value": "path",
+                      "span": {
+                        "start": {
+                          "row": 26,
+                          "col": 23
+                        },
+                        "end": {
+                          "row": 26,
+                          "col": 27
+                        }
+                      }
+                    },
+                    "value": {
+                      "kind": "string",
+                      "value": "./custom.json",
+                      "span": {
+                        "start": {
+                          "row": 26,
+                          "col": 29
+                        },
+                        "end": {
+                          "row": 26,
+                          "col": 44
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 26,
+                        "col": 23
+                      },
+                      "end": {
+                        "row": 26,
+                        "col": 44
+                      }
+                    }
+                  },
+                  {
+                    "name": {
+                      "value": "strict",
+                      "span": {
+                        "start": {
+                          "row": 26,
+                          "col": 46
+                        },
+                        "end": {
+                          "row": 26,
+                          "col": 52
+                        }
+                      }
+                    },
+                    "value": {
+                      "kind": "constant",
+                      "value": "true",
+                      "span": {
+                        "start": {
+                          "row": 26,
+                          "col": 54
+                        },
+                        "end": {
+                          "row": 26,
+                          "col": 58
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 26,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 26,
+                        "col": 58
+                      }
+                    }
+                  },
+                  {
+                    "name": {
+                      "value": "depth",
+                      "span": {
+                        "start": {
+                          "row": 26,
+                          "col": 60
+                        },
+                        "end": {
+                          "row": 26,
+                          "col": 65
+                        }
+                      }
+                    },
+                    "value": {
+                      "kind": "number",
+                      "value": 2,
+                      "span": {
+                        "start": {
+                          "row": 26,
+                          "col": 67
+                        },
+                        "end": {
+                          "row": 26,
+                          "col": 68
+                        }
+                      }
+                    },
+                    "span": {
+                      "start": {
+                        "row": 26,
+                        "col": 60
+                      },
+                      "end": {
+                        "row": 26,
+                        "col": 68
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 26,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 26,
+                    "col": 69
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 26,
+                  "col": 2
+                },
+                "end": {
+                  "row": 26,
+                  "col": 69
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "calls",
+                "span": {
+                  "start": {
+                    "row": 27,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 27,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "array",
+                "items": [
+                  {
+                    "kind": "function",
+                    "name": "first",
+                    "args": [],
+                    "span": {
+                      "start": {
+                        "row": 27,
+                        "col": 17
+                      },
+                      "end": {
+                        "row": 27,
+                        "col": 24
+                      }
+                    }
+                  },
+                  {
+                    "kind": "function",
+                    "name": "second",
+                    "args": [
+                      {
+                        "name": null,
+                        "value": {
+                          "kind": "number",
+                          "value": 1,
+                          "span": {
+                            "start": {
+                              "row": 27,
+                              "col": 33
+                            },
+                            "end": {
+                              "row": 27,
+                              "col": 34
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 27,
+                            "col": 33
+                          },
+                          "end": {
+                            "row": 27,
+                            "col": 34
+                          }
+                        }
+                      },
+                      {
+                        "name": null,
+                        "value": {
+                          "kind": "number",
+                          "value": 2,
+                          "span": {
+                            "start": {
+                              "row": 27,
+                              "col": 36
+                            },
+                            "end": {
+                              "row": 27,
+                              "col": 37
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 27,
+                            "col": 36
+                          },
+                          "end": {
+                            "row": 27,
+                            "col": 37
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 27,
+                        "col": 26
+                      },
+                      "end": {
+                        "row": 27,
+                        "col": 38
+                      }
+                    }
+                  },
+                  {
+                    "kind": "function",
+                    "name": "third",
+                    "args": [
+                      {
+                        "name": {
+                          "value": "name",
+                          "span": {
+                            "start": {
+                              "row": 27,
+                              "col": 46
+                            },
+                            "end": {
+                              "row": 27,
+                              "col": 50
+                            }
+                          }
+                        },
+                        "value": {
+                          "kind": "string",
+                          "value": "x",
+                          "span": {
+                            "start": {
+                              "row": 27,
+                              "col": 52
+                            },
+                            "end": {
+                              "row": 27,
+                              "col": 55
+                            }
+                          }
+                        },
+                        "span": {
+                          "start": {
+                            "row": 27,
+                            "col": 46
+                          },
+                          "end": {
+                            "row": 27,
+                            "col": 55
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "start": {
+                        "row": 27,
+                        "col": 40
+                      },
+                      "end": {
+                        "row": 27,
+                        "col": 56
+                      }
+                    }
+                  }
+                ],
+                "span": {
+                  "start": {
+                    "row": 27,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 27,
+                    "col": 57
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 27,
+                  "col": 2
+                },
+                "end": {
+                  "row": 27,
+                  "col": 57
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "my-key",
+                "span": {
+                  "start": {
+                    "row": 28,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 28,
+                    "col": 8
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "dashes are allowed in names",
+                "span": {
+                  "start": {
+                    "row": 28,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 28,
+                    "col": 45
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 28,
+                  "col": 2
+                },
+                "end": {
+                  "row": 28,
+                  "col": 45
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "datasource",
+                "span": {
+                  "start": {
+                    "row": 29,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 29,
+                    "col": 12
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "keywords are usable as keys",
+                "span": {
+                  "start": {
+                    "row": 29,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 29,
+                    "col": 45
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 29,
+                  "col": 2
+                },
+                "end": {
+                  "row": 29,
+                  "col": 45
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "generator",
+                "span": {
+                  "start": {
+                    "row": 30,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 30,
+                    "col": 11
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "so is generator",
+                "span": {
+                  "start": {
+                    "row": 30,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 30,
+                    "col": 33
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 30,
+                  "col": 2
+                },
+                "end": {
+                  "row": 30,
+                  "col": 33
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "model",
+                "span": {
+                  "start": {
+                    "row": 31,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 31,
+                    "col": 7
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "and model",
+                "span": {
+                  "start": {
+                    "row": 31,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 31,
+                    "col": 27
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 31,
+                  "col": 2
+                },
+                "end": {
+                  "row": 31,
+                  "col": 27
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "enum",
+                "span": {
+                  "start": {
+                    "row": 32,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 32,
+                    "col": 6
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "and enum",
+                "span": {
+                  "start": {
+                    "row": 32,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 32,
+                    "col": 26
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 32,
+                  "col": 2
+                },
+                "end": {
+                  "row": 32,
+                  "col": 26
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "type",
+                "span": {
+                  "start": {
+                    "row": 33,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 33,
+                    "col": 6
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "and type",
+                "span": {
+                  "start": {
+                    "row": 33,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 33,
+                    "col": 26
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 33,
+                  "col": 2
+                },
+                "end": {
+                  "row": 33,
+                  "col": 26
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "view",
+                "span": {
+                  "start": {
+                    "row": 34,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 34,
+                    "col": 6
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "and view",
+                "span": {
+                  "start": {
+                    "row": 34,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 34,
+                    "col": 26
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 34,
+                  "col": 2
+                },
+                "end": {
+                  "row": 34,
+                  "col": 26
+                }
+              }
+            },
+            {
+              "type": "property",
+              "name": {
+                "value": "ключ",
+                "span": {
+                  "start": {
+                    "row": 35,
+                    "col": 2
+                  },
+                  "end": {
+                    "row": 35,
+                    "col": 6
+                  }
+                }
+              },
+              "value": {
+                "kind": "string",
+                "value": "unicode keys",
+                "span": {
+                  "start": {
+                    "row": 35,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 35,
+                    "col": 30
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "span": {
+                "start": {
+                  "row": 35,
+                  "col": 2
+                },
+                "end": {
+                  "row": 35,
+                  "col": 30
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 7,
+              "col": 0
+            },
+            "end": {
+              "row": 36,
+              "col": 1
+            }
+          }
+        }
+      ],
+      "span": {
+        "start": {
+          "row": 1,
+          "col": 0
+        },
+        "end": {
+          "row": 36,
+          "col": 1
+        }
+      }
+    }
+  }
+]

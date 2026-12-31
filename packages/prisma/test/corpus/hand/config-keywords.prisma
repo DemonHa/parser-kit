@@ -1,0 +1,13 @@
+// Block keywords are contextual: they name blocks, too.
+generator generator {
+  provider = "prisma-client-js"
+}
+
+generator model {
+  provider = "prisma-client-js"
+  output   = "./model"
+}
+
+datasource datasource {
+  provider = "sqlite"
+}

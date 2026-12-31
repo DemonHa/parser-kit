@@ -1,0 +1,21 @@
+datasource mongo {
+  provider = "mongodb"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+generator json {
+  provider  = "prisma-json-types-generator"
+  namespace = "PrismaJson"
+}
+
+generator zod {
+  provider                  = "zod-prisma-types"
+  output                    = "../src/schemas"
+  useMultipleFiles          = true
+  createInputTypes          = false
+  addInputTypeValidation    = false
+  createRelationValuesTypes = true
+}

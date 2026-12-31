@@ -1,0 +1,36 @@
+datasource db {
+  provider = "mysql"
+}
+
+// Every kind of value a configuration property can hold. The engine checks only the
+// properties it knows; the rest are handed to the generator as they are.
+generator custom {
+  provider    = "./generators/custom.js"
+  output      = "../out/custom"
+  retries     = 3
+  ratio       = 1.25
+  offset      = -12
+  margin      = -0.5
+  padded      = 007
+  enabled     = true
+  disabled    = false
+  mode        = strict
+  target      = es.next
+  label       = "naïve \"quoted\" \\ path\tend \u00e9"
+  empty       = ""
+  list        = ["a", "b", "c"]
+  none        = []
+  nested      = [["a", "b"], [1, 2], []]
+  mixed       = [1, "two", three, env("FOUR")]
+  call        = env("CUSTOM_GENERATOR_URL")
+  named       = config(path: "./custom.json", strict: true, depth: 2)
+  calls       = [first(), second(1, 2), third(name: "x")]
+  my-key      = "dashes are allowed in names"
+  datasource  = "keywords are usable as keys"
+  generator   = "so is generator"
+  model       = "and model"
+  enum        = "and enum"
+  type        = "and type"
+  view        = "and view"
+  ключ        = "unicode keys"
+}

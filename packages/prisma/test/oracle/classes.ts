@@ -49,6 +49,7 @@ export const RULES: readonly Rule[] = [
   [/^Datasource provider not known: "[^"]*"\.$/, config],
   [/^Expected a String value, but received functional value `[^`]*`\.$/, config],
   [/^This schema is not defined in the datasource\./, config],
+  [/^Exactly one string parameter must be passed to the env function\.$/, config],
 
   // A construct behind a preview feature: resolve() warns rather than errs.
   [/ are only available with the `\w+` preview feature\.$/, preview],
