@@ -20,5 +20,7 @@ The parser accepts what the Prisma 6.19.3 and 7.10.1 engines accept, syntactical
 - **D-2. A block comment that starts on a `{` line and runs onto the next** is a syntax error. The engine drops the
   `{` line only up to its first line break, inside the comment, and reads the comment's later lines as schema lines:
   `generator g { /* a` then `  provider = "x" // */` is a valid generator to it, whose comment holds a property.
+  Where it rejects such a comment, its first error is the first of those lines that isn't valid PSL, which can be
+  later than ours, at the comment's first line break.
 - **Where the engines differ, the union.** An object value (`{ a: 1 }`) is read by the 7.10.1 engine and rejected by
   6.19.3's; the parser accepts it.

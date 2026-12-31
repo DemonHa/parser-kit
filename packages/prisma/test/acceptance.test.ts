@@ -25,11 +25,15 @@ import { allMutants } from "./oracle/mutants";
 import { normalise } from "./oracle/normalise";
 import { type GoldenError, readGolden } from "./oracle/verdicts";
 
-/** An intended difference: the engines accept and we report `ours` (see the README's list). */
+/**
+ * An intended difference: we report `ours` first where the engines accept or, with `orLater`, where
+ * they report their first syntax error on a later line (see the README's list).
+ */
 interface Difference {
   id: string;
   reason: string;
   ours: (error: ParseError) => boolean;
+  orLater?: true;
 }
 
 export const DIFFERENCES: readonly Difference[] = [
@@ -42,8 +46,9 @@ export const DIFFERENCES: readonly Difference[] = [
   {
     id: "D-2",
     reason:
-      "A block comment that starts on a `{` line and runs onto the next: the engine drops the `{` line only up to its first line break, inside the comment, and reads the comment's later lines as schema lines, so it accepts one whose rest happens to read as valid; we report the comment.",
+      "A block comment that starts on a `{` line and runs onto the next: the engine drops the `{` line only up to its first line break, inside the comment, and reads the comment's later lines as schema lines, so it accepts one whose rest happens to read as valid, and rejects one at the first line of its rest that isn't; we report the comment, at its first line break.",
     ours: (error) => error.msg === `Expected the comment after "{" to end on its line`,
+    orLater: true,
   },
 ];
 
@@ -108,6 +113,10 @@ const compare = (text: string, answer: EngineAnswer, normalised = true): Outcome
   }
   const both = Math.min(...lines.filter((line): line is number => line !== null));
   if (first === undefined) return { kind: "mismatch", detail: `the engines reject at line ${both}; we accept` };
+  if (first.start.row < both) {
+    const difference = DIFFERENCES.find((d) => d.orLater === true && d.ours(first));
+    if (difference !== undefined) return { kind: "difference", id: difference.id };
+  }
   if (first.start.row !== both)
     return { kind: "mismatch", detail: `the engines' first syntax error is on line ${both}; ours: ${first.message}` };
   return { kind: "agreed" };
@@ -135,6 +144,15 @@ describe("the allowlist", () => {
     ['generator g { /* c\n// */\n  provider = "x"\n}\n', "D-2"],
   ])("matches %j, which both engines accept, as %s", (text, id) => {
     expect(compare(text, { "6": [], "7": [] })).toEqual({ kind: "difference", id });
+  });
+
+  it.each([
+    ['generator g { /* a\n  provider = "x"\n  */\n}\n', 3],
+    ["generator g { /* a\n// x\n  bad bad\n*/\n}\n", 3],
+    ['generator g { /* a\n\n\n  provider = "x" // */\n  bad bad\n}\n', 5],
+  ])("matches %j as D-2 when the engines reject it later, on line %i", (text, line) => {
+    const bad: GoldenError = [line, "Error validating: This line is not a valid definition within a generator."];
+    expect(compare(text, { "6": [bad], "7": [bad] })).toEqual({ kind: "difference", id: "D-2" });
   });
 });
 

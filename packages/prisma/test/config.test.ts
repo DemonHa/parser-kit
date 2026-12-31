@@ -199,7 +199,7 @@ describe("the line rules", () => {
     expect(only("generator g { /* a */\n}", "generator").comment).toEqual(comment(" a ", { block: true }));
   });
 
-  it("1. reports a block comment after `{` that runs onto the next line, on that line", () => {
+  it("1. reports a block comment after `{` that runs onto the next line, at its first line break (D-2)", () => {
     expect(parseError("generator g { /* a\n b */\n}")).toEqual({
       msg: 'Expected the comment after "{" to end on its line',
       start: at(2, 0),

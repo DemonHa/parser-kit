@@ -70,10 +70,9 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
 - **Line-oriented.** Line breaks are tokens: `\n`, `\r\n` and a lone `\r` (the engine's `NEWLINE`), so `\r` is never
   whitespace. Rows count `\n` only, as the engines' line numbers do, so a lone `\r` ends a line without starting a
   row: anything that depends on lines (documentation, rule 1's multi-line comment) reads line-break tokens or the
-  text, not rows.
-  Unlike dbml, line breaks inside `( … )`, `[ … ]` and `{ … }` values are not whitespace, since the engine rejects
-  values that span lines. The line rules: after a block's `{` only one comment may follow on its line (D-1), and it must end there (D-2); `}`
-  closes a body only as the first item of a line; one member per line.
+  text, not rows. Unlike dbml, line breaks inside `( … )`, `[ … ]` and `{ … }` values are not whitespace, since the
+  engine rejects values that span lines. The line rules: after a block's `{` only one comment may follow on its line
+  (D-1), and it must end there (D-2); `}` closes a body only as the first item of a line; one member per line.
 - **Keywords are case-sensitive and contextual, never reserved.** `model`, `enum`, `type`, `view`, `datasource` and
   `generator` start a block only where a top-level item starts: at the start of a line, or after a block's `}` or a
   comment on the same line (`} generator b {`, as in the engine); every keyword gets a "keeps *word* usable as a

@@ -396,8 +396,8 @@ const spansLines = (comment: Comment): boolean => /[\n\r]/.test(comment.text);
  *
  * - a block comment on it that runs onto the next line is reported at its first line break (README
  *   difference D-2). The engine's next line starts inside the comment there, and it reads the rest of
- *   the comment as schema lines: usually that is a bad line, on the line reported here, but a rest that
- *   happens to read as valid lines is accepted;
+ *   the comment as schema lines: it rejects the first of them that isn't valid PSL, on this line or a
+ *   later one, and accepts a rest that happens to read as valid lines;
  * - otherwise anything but one comment is `Expected a new line after "{" but found …` (D-1), a token
  *   the lexer can't read included.
  */
