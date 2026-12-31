@@ -7,8 +7,8 @@ import { engine, engineDmmf, engineValidate, prismaAst } from "./incumbent";
 // Large-file throughput: one big schema file, handed to each contender in one call, the way a real
 // project's schema.prisma is. The schemas come from the deterministic generator in `generate.ts`, at
 // about 1k, 5k and 17k lines (the last about 1,150 models and 429 KB, near the 1,000 models and
-// 460 KB the plan's spike timed the engine on), so the cost per KB is visible and a cliff would show as a ratio that grows with
-// size. See `incumbent.ts` for what each incumbent measures.
+// 460 KB the plan's spike timed the engine on), so the cost per KB is visible and a cliff would show
+// as a ratio that grows with size. See `incumbent.ts` for what each incumbent measures.
 //
 // The plan's targets (§6), on the largest schema: `prismaSchema.parse` at least twice as fast as the
 // engine's `validate`; `parse` + `resolve` faster than `validate`, and far faster than `get_dmmf`; and
