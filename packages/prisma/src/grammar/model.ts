@@ -32,7 +32,7 @@ export interface NamedType {
   name: string;
   optional?: true;
   list?: true;
-  /** From the name to the `?` or `]`. */
+  /** From the name to the `?` or `]`, if any. */
   span: Span;
 }
 
@@ -42,7 +42,7 @@ export interface UnsupportedType {
   value: string;
   optional?: true;
   list?: true;
-  /** From `Unsupported` to the `?`, `]` or `)`. */
+  /** From `Unsupported` to the `)`, or to the `?` or `]` after it, if any. */
   span: Span;
 }
 
