@@ -77,28 +77,29 @@ export const checkEachReturns = (
   slice = 250,
 ): void => {
   const labelOf = (entry: string, { text, from }: Case) => `${name}.${entry}(${JSON.stringify(text)}) (${from})`;
+  // The calls in order, each case's entries in turn; `next` is the first one not yet run.
+  const calls = cases.length * entries.length;
   let next = 0;
   let running = "";
-  while (next < cases.length) {
+  while (next < calls) {
     context.call = () => {
       const began = performance.now();
       do {
-        const input = cases[next]!;
-        for (const entry of entries) {
-          running = labelOf(entry, input);
-          const started = performance.now();
-          let outcome: Outcome;
-          try {
-            outcome = { result: dialect[entry](input.text) };
-          } catch (threw) {
-            outcome = { threw };
-          }
-          const took = performance.now() - started;
-          if (took > ms) throw new Error(`${running} returned after ${Math.round(took)} ms, past its ${ms} ms bound`);
-          verify(running, entry, input.text, outcome);
+        const input = cases[Math.floor(next / entries.length)]!;
+        const entry = entries[next % entries.length]!;
+        running = labelOf(entry, input);
+        const started = performance.now();
+        let outcome: Outcome;
+        try {
+          outcome = { result: dialect[entry](input.text) };
+        } catch (threw) {
+          outcome = { threw };
         }
+        const took = performance.now() - started;
+        if (took > ms) throw new Error(`${running} returned after ${Math.round(took)} ms, past its ${ms} ms bound`);
+        verify(running, entry, input.text, outcome);
         next++;
-      } while (next < cases.length && performance.now() - began < slice);
+      } while (next < calls && performance.now() - began < slice);
     };
     try {
       script.runInContext(context, { timeout: ms + slice });

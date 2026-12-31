@@ -8,7 +8,7 @@ import { type Case, checkEachReturns, type Recovering } from "./bounded";
 // runs.
 
 const MS = 300;
-const SLICE = 50;
+const SLICE = 150;
 
 /** Spins for `ms`: a synchronous loop no vitest timeout can stop. */
 const spin = (ms: number): void => {
@@ -31,10 +31,14 @@ const cases = (count: number): Case[] =>
   Array.from({ length: count }, (_, i) => ({ text: `select ${i}`, from: `source ${i + 1}, cut at byte ${i + 7}` }));
 
 /** Runs `checkEachReturns` on `diagnose`, giving back how long it took and what it threw. */
-const run = (dialect: Recovering, inputs: readonly Case[]): { ms: number; error?: Error } => {
+const run = (
+  dialect: Recovering,
+  inputs: readonly Case[],
+  entries: readonly ("diagnose" | "diagnoseScript")[] = ["diagnose"],
+): { ms: number; error?: Error } => {
   const started = performance.now();
   try {
-    checkEachReturns("stub", dialect, inputs, ["diagnose"], MS, SLICE);
+    checkEachReturns("stub", dialect, inputs, entries, MS, SLICE);
     return { ms: performance.now() - started };
   } catch (error) {
     return { ms: performance.now() - started, error: error as Error };
@@ -56,7 +60,7 @@ describe("checkEachReturns", () => {
 
   it("fails a call that returns past the bound", () => {
     const { error } = run(
-      stub((text) => (text === "select 3" ? MS + 20 : 0)),
+      stub((text) => (text === "select 3" ? MS + SLICE / 2 : 0)),
       cases(5),
     );
     expect(error?.message).toMatch(
@@ -65,10 +69,21 @@ describe("checkEachReturns", () => {
   });
 
   it("passes a call that takes almost the whole bound, wherever it falls in a batch", () => {
-    // Each batch starts calls for SLICE ms, so the slow call can start late in one: it still gets its MS.
+    // Each batch starts calls for SLICE ms, so the slow call can start late in one (here at about
+    // 140 ms): it still gets its MS.
     const { error } = run(
-      stub((text) => (text === "select 4" ? MS - 30 : 12)),
+      stub((text) => (text === "select 4" ? MS - 60 : 35)),
       cases(8),
+    );
+    expect(error).toBeUndefined();
+  });
+
+  it("gives each entry point its own bound, not one per input", () => {
+    // Both calls on one input take most of MS each: together past MS + SLICE, each within MS.
+    const { error } = run(
+      stub(() => MS - 60),
+      cases(1),
+      ["diagnose", "diagnoseScript"],
     );
     expect(error).toBeUndefined();
   });
@@ -76,7 +91,7 @@ describe("checkEachReturns", () => {
   it("passes quick calls that together run far past the bound", () => {
     const { ms, error } = run(
       stub(() => 5),
-      cases(160),
+      cases(220),
     );
     expect(error).toBeUndefined();
     expect(ms).toBeGreaterThan(2 * (MS + SLICE));
