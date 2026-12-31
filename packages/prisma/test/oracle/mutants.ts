@@ -1,7 +1,9 @@
 // The corpus's mutants, for the acceptance differential (from the lexer slice on): each valid
-// single-file document of a mutated group (corpus.ts) gets a fixed quota of mutants, drawn from a seed
-// derived from its path alone, so adding a file only adds rows and parallel slices don't churn each
-// other's. Both engines' answers on every mutant are cached in verdicts.golden.json (verdicts.ts).
+// single-file document of a mutated group (corpus.ts), and each file of a valid schema folder (from the
+// schema-folder slice on), gets a fixed quota of mutants, drawn from a seed derived from its path alone,
+// so adding a file only adds rows and parallel slices don't churn each other's. A folder file's mutant
+// is asked with its whole folder (`files`: the others as they are). Both engines' answers on every
+// mutant are cached in verdicts.golden.json (verdicts.ts).
 //
 // The operators: drop a line, duplicate a line, delete a token, and splice in a block keyword. The
 // tokens are this harness's rough reading (words, strings, comments, numbers, `@@` and single
@@ -10,6 +12,7 @@
 import { createHash } from "node:crypto";
 import config from "../../../../scripts/prisma-oracle.json";
 import { mutatedEntries, schemaFiles } from "../corpus/corpus";
+import type { SchemaFile } from "./engines";
 import { datasourceBlocks } from "./normalise";
 
 export type MutationOp = "drop-line" | "duplicate-line" | "delete-token" | "splice-keyword";
@@ -23,8 +26,13 @@ export interface Mutant {
   /** The 1-based line a line operator dropped or duplicated. */
   line?: number;
   text: string;
-  /** The first 16 hex digits of the text's SHA-256: a golden row with another hash is stale. */
+  /**
+   * The first 16 hex digits of the text's SHA-256 (of the whole set, `setHash`, for a folder file's
+   * mutant): a golden row with another hash is stale.
+   */
   hash: string;
+  /** A schema folder file's mutant: the whole folder, in its order, with this file's text mutated. */
+  files?: readonly SchemaFile[];
   /** A dropped or duplicated `datasource` line: the engines get the text as it is, not normalised. */
   exempt: boolean;
 }
@@ -34,6 +42,9 @@ const KEYWORDS = ["model", "enum", "type", "view", "datasource", "generator"] as
 const TOKEN = /"(?:[^"\\\n]|\\.)*"|\/\/[^\n]*|[\p{L}\p{N}_-]+|@@|\S/gu;
 
 export const textHash = (text: string): string => createHash("sha256").update(text).digest("hex").slice(0, 16);
+
+/** A folder's hash: its files' paths and texts, in order, so a row goes stale when any file, or the list, changes. */
+export const setHash = (files: readonly SchemaFile[]): string => textHash(JSON.stringify(files));
 
 /** FNV-1a over the path: the seed. */
 const seedOf = (path: string): number => {
@@ -100,6 +111,15 @@ export const mutantsOf = (source: string, text: string, quota: number = config.m
   return mutants;
 };
 
-/** Every mutant of the corpus, in corpus order. */
+/** Every mutant of the corpus, in corpus order; a folder's file by file, each with the whole folder. */
 export const allMutants = (): Mutant[] =>
-  mutatedEntries().flatMap((entry) => schemaFiles(entry).flatMap(([path, text]) => mutantsOf(path, text)));
+  mutatedEntries().flatMap((entry) => {
+    const files = schemaFiles(entry);
+    if (entry.files === undefined) return files.flatMap(([path, text]) => mutantsOf(path, text));
+    return files.flatMap(([path, text], k) =>
+      mutantsOf(path, text).map((mutant) => {
+        const set = files.map((file, j) => (j === k ? ([path, mutant.text] as const) : file));
+        return { ...mutant, hash: setHash(set), files: set };
+      }),
+    );
+  });

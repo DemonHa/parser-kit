@@ -8,9 +8,12 @@ the oracle its parser will be held to: Prisma's engine as WASM (the versions Pri
 real-world and Prisma-authored schemas, and the harness around them. See [`AGENTS.md`](AGENTS.md) for the layout and
 the rules, and `CONTRIBUTING.md`'s "Prisma oracle" at the repository root for the oracle.
 
-So far it parses a single schema file (`prismaSchema.parse` and `diagnose`): `datasource` and `generator` blocks,
-models, enums, composite types (`type`), views and every attribute, which it reads generically. It exports the lexer
-(`prismaLexer`) and the AST's types.
+So far it parses a schema file (`prismaSchema.parse` and `diagnose`): `datasource` and `generator` blocks, models,
+enums, composite types (`type`), views and every attribute, which it reads generically. It reads a schema folder
+(`prismaSchemaFolder`) with `prismaSchema.parseFiles` and `diagnoseFiles`, which take the files themselves
+(`{ path, text }[]`; the package never reads a file system): each file parses on its own, as in Prisma, and errors
+carry their file's path, in the order the files were given. It exports the lexer (`prismaLexer`) and the AST's
+types.
 
 `resolve()` (`@parser-kit/prisma/resolve`) reads a parsed document into a model: the datasource and generators,
 models, views, composite types and enums, with their fields, ids, uniques, indexes, defaults, native types, database
@@ -19,7 +22,9 @@ engine reports for names, types, attributes, keys, defaults and database names, 
 behind preview features (views, partial indexes, shard keys, database extensions). Relations come next: until then
 a relation field carries only its type, `@relation` is checked only for its argument names, and a schema with a
 broken relation may get a validation error (such as a missing unique criterion) that the engine, stopping at the
-relation, never reaches. Schema folders and the printer come next too.
+relation, never reaches. It reads a document, or a schema folder's files
+(`resolve(prismaSchema.parseFiles(files))`) as one namespace, as Prisma merges them, each error carrying its file's
+path. The printer comes next too.
 
 ### What `resolve()` doesn't check
 

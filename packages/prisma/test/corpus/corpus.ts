@@ -10,8 +10,8 @@
 // - engine-tests: prisma-engines' psl validation tests, each ending with the errors the engine
 //   reported at that commit (the 7.10.1 engine's). They seed the SEMANTIC entries of later slices
 //   and are checked whole, never mutated.
-// - multi: schema folders (prismaSchemaFolder), each checked as one schema; mutated from the
-//   multi-file slice on.
+// - multi: schema folders (prismaSchemaFolder), each checked as one schema, and mutated a file at a
+//   time (each mutant asked with its whole folder).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -318,8 +318,8 @@ export const CORPUS: readonly CorpusEntry[] = [
   { group: "real", path: "real/umami-postgresql.prisma", verdict: { "6": "valid", "7": "valid" } },
 ];
 
-/** The groups whose valid documents are mutated (mutants.ts). `multi` joins with the multi-file slice. */
-export const MUTATED_GROUPS: readonly Group[] = ["hand", "database-io", "real", "examples"];
+/** The groups whose valid documents are mutated (mutants.ts); a `multi` set file by file. */
+export const MUTATED_GROUPS: readonly Group[] = ["hand", "database-io", "real", "examples", "multi"];
 
 /** An entry's schema files, as the engines take them: `[path relative to this folder, text]`. */
 export const schemaFiles = (entry: CorpusEntry): SchemaFile[] =>
@@ -328,7 +328,7 @@ export const schemaFiles = (entry: CorpusEntry): SchemaFile[] =>
     return [path, readFileSync(join(CORPUS_DIR, path), "utf8")] as const;
   });
 
-/** The single-file documents that are mutated: valid on both engines, in a mutated group. */
+/** The documents (single files and schema folders) that are mutated: valid on both engines, in a mutated group. */
 export const mutatedEntries = (): CorpusEntry[] =>
   CORPUS.filter(
     (entry) => MUTATED_GROUPS.includes(entry.group) && entry.verdict["6"] === "valid" && entry.verdict["7"] === "valid",
