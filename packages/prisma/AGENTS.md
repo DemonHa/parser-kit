@@ -100,8 +100,9 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
     `members` of `EnumMember` (`EnumValue | BlockAttribute | Comment`).
   - A `field` has `name`, `fieldType`, `attributes` (`FieldAttribute[]`), `documentation`, `comment` and a `span`
     from its name to its last attribute (or type). An `enumValue` is the same without `fieldType`.
-  - `fieldType` is `{ kind: "named", name, optional?, list? }` or `{ kind: "unsupported", value, optional?, list? }`
-    for `Unsupported("…")` (`value` decoded). `Type[]?` parses (`list` and `optional`): `resolve()` rejects it, as
+  - `fieldType` is `{ kind: "named", name, optional?, list?, span }` or
+    `{ kind: "unsupported", value, optional?, list?, span }` for `Unsupported("…")` (`value` decoded); its `span`
+    runs from the name (or `Unsupported`) to the `?`, `]` or `)`. `Type[]?` parses (`list` and `optional`): `resolve()` rejects it, as
     the engine's validator does. A type is a name, never a path, and may be digit-led (`resolve()` reports an
     unknown type). The engine's legacy forms (`a: Int`, `Int!`, `[Int]`), a missing type, a space inside `[]` and a
     type alias (`type A = String`) are syntax errors on their line, as in the engine.

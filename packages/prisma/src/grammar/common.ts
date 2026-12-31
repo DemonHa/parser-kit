@@ -457,8 +457,8 @@ export interface Body<M> {
 }
 
 /**
- * A `{ … }` body, its `{` (`open`) just consumed. This is the one body reader: every block (the
- * config blocks here; models, enums and types later) passes its member reader.
+ * A `{ … }` body, its `{` (`open`) just consumed. This is the one body reader: every block (config
+ * blocks, models, views, composite types and enums, through `readBlock`) passes its member reader.
  *
  * - After `{`, only one comment may follow on its line (README difference D-1: the engine drops any
  *   text there silently). A block comment there must end on that line (D-2).

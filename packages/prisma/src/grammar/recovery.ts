@@ -7,7 +7,10 @@ import type { Ctx, TT } from "./common";
 //   - a `{ … }` body skips a bad line to its line break, and goes on (`readBody` in `common.ts`);
 //   - the top level skips to the next line whose first token starts a block (`root.ts`), so the lines
 //     after a bad one that start with something else (a failed header's body, stray `}` lines) are
-//     part of that one error.
+//     part of that one error. After a bad line that leaves a `{` open (`model A B {`, `foo {`), its
+//     body is part of the error too: up to the line that starts with `}`, a block keyword resumes only
+//     at the very start of its line, so an indented field named `type` or `model` starts nothing
+//     (`skipToBlock`).
 //
 // Each layer records the error with `report`, which returns false under `parse`, so the error is
 // rethrown there and `parse` still stops at the first one. A line has at most one error: lexer
