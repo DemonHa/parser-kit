@@ -318,7 +318,9 @@ describe("errors", () => {
     expect(errorsOf(pg("model A {\n  id Int @id\n  b Int @id\n}\n"))).toEqual([
       "5: The model A marks more than one field with @id",
     ]);
-    expect(errorsOf(pg("model A {\n  id Int? @id\n}\n"))).toEqual(["6: id is optional, so it can't be the id"]);
+    expect(errorsOf(pg("model A {\n  id Int? @id\n}\n"))).toEqual([
+      "6: id isn't required (it is optional or a list), so it can't be the id",
+    ]);
     expect(errorsOf(pg("model A {\n  id Int @id\n  @@index([nope])\n}\n"))).toEqual([
       "7: @@index names unknown fields: nope",
     ]);
@@ -327,14 +329,16 @@ describe("errors", () => {
     ]);
   });
 
-  it("takes a list as not required, for an id", () => {
-    expect(errorsOf(pg("model A {\n  id Int[] @id\n}\n"))).toEqual(["6: id is optional, so it can't be the id"]);
+  it("takes a list as not required for an id, but as not optional for a unique criterion", () => {
+    expect(errorsOf(pg("model A {\n  id Int[] @id\n}\n"))).toEqual([
+      "6: id isn't required (it is optional or a list), so it can't be the id",
+    ]);
     expect(errorsOf(pg("model A {\n  a Int[]\n  b Int\n  @@id([a, b])\n}\n"))).toEqual([
-      "8: @@id can only name required fields: a is optional",
+      "8: @@id can only name required fields: a is optional or a list",
     ]);
-    expect(errorsOf(pg("model A {\n  a Int[] @unique\n}\n"))).toEqual([
-      "5: The model A needs a unique criterion on required fields: @id, @unique, @@id or @@unique",
-    ]);
+    // A list isn't optional, though: it counts in a unique criterion, as in the engine.
+    expect(errorsOf(pg("model A {\n  a Int[] @unique\n}\n"))).toEqual([]);
+    expect(errorsOf(pg("model A {\n  a Int[]\n  b Int\n  @@unique([a, b])\n}\n"))).toEqual([]);
   });
 
   it("reports a custom id or unique name that a field, or another name, already has", () => {

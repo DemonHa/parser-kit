@@ -748,7 +748,7 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
           const optional = read.states.filter((f) => !isRequired(f));
           if (optional.length > 0 && !state.resolved.ignored)
             report.error(
-              `@@id can only name required fields: ${optional.map((f) => f.ast.name.value).join(", ")} is optional`,
+              `@@id can only name required fields: ${optional.map((f) => f.ast.name.value).join(", ")} is optional or a list`,
               attribute.span,
             );
           if (state.primaryKey !== null)
@@ -871,7 +871,10 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
       // An optional @id field, unless the model is ignored.
       const pk = state.primaryKey;
       if (pk?.field != null && !isRequired(pk.field) && !state.resolved.ignored)
-        report.error(`${pk.field.ast.name.value} is optional, so it can't be the id`, pk.attribute.span);
+        report.error(
+          `${pk.field.ast.name.value} isn't required (it is optional or a list), so it can't be the id`,
+          pk.attribute.span,
+        );
       visitor.finish();
     } else if (block.type === "enum") {
       const values = valuesOf(block);
@@ -1045,7 +1048,7 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
           ...state.indexes.filter((i) => i.resolved.kind === "unique").map((i) => i.fields),
         ];
         const strict = criteria.some(
-          (fields) => fields.every(isRequired) && fields.every((f) => f.type?.kind !== "unsupported"),
+          (fields) => fields.every((f) => !f.resolved.optional) && fields.every((f) => f.type?.kind !== "unsupported"),
         );
         if (!strict)
           report.error(
