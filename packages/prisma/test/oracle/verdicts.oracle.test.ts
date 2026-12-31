@@ -28,7 +28,7 @@ it("PRISMA_ORACLE_UPDATE is only set with PRISMA_ORACLE", () => {
 });
 
 describe.skipIf(!ORACLE)("the Prisma oracle (PRISMA_ORACLE=1: run it with pnpm oracle:prisma)", () => {
-  it(ORACLE_TEST, { timeout: 30 * 60_000 }, async () => {
+  it(ORACLE_TEST, { timeout: 10 * 60_000 }, async () => {
     const loaded = loadEngines();
     if (!loaded.ok) throw new Error(loaded.reason);
     for (const version of ENGINE_VERSIONS)

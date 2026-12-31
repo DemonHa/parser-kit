@@ -75,7 +75,8 @@ const runOracle = (update) => {
       {
         cwd: ROOT,
         stdio: "inherit",
-        env: { ...process.env, PRISMA_ORACLE: "1", ...(update ? { PRISMA_ORACLE_UPDATE: "1" } : {}) },
+        // PRISMA_ORACLE_UPDATE only when asked: an exported one must not turn a check into a rewrite.
+        env: { ...process.env, PRISMA_ORACLE: "1", PRISMA_ORACLE_UPDATE: update ? "1" : "" },
       },
     ).status;
     ran = testsRan(report);

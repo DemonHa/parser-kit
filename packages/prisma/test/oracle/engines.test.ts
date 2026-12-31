@@ -97,7 +97,7 @@ describe.skipIf(!loaded.ok)(`the engines${skipped}`, () => {
     }
   });
 
-  it("format a schema folder file by file", () => {
+  it("format each file they are given", () => {
     for (const version of ENGINE_VERSIONS)
       expect(engines()[version].format([["a.prisma", "model   A {\n id Int @id\n}\n"]])).toEqual([
         ["a.prisma", "model A {\n  id Int @id\n}\n"],

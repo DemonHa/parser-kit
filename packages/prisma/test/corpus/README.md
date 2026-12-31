@@ -75,5 +75,5 @@ Schema folders (`prismaSchemaFolder`). None of the real projects above uses one,
 | Folder | Source | Licence |
 |---|---|---|
 | `multi/database-io/` | `database-io/schema.prisma` split by hand into `db.prisma` (generator, datasource), `users.prisma`, `boards.prisma` and `teams.prisma`, relations crossing files | MIT (`licenses/database.io.LICENSE`) |
-| `multi/shop/` | written for this corpus: an enum in one file used by models in two others, `@@map`, `@@index`, a view and doc comments | MIT (this repository) |
+| `multi/shop/` | written for this corpus: an enum in one file used by a model in another, relations across files, `@@map`, `@@index`, a view and doc comments | MIT (this repository) |
 | `multi/align_blocks/` | prisma-engines at `d1b3f377ca835d73fd50954a5e22128b9ebdd6b8`, `psl/psl/tests/reformatter_multi_file/align_blocks/` (odd layout, no final newline) | Apache-2.0 (`NOTICE`) |
