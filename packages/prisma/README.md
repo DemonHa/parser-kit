@@ -35,6 +35,9 @@ As the engine does, and on purpose:
 - datasource and generator configuration (`url`, `env()`, providers, preview feature names);
 - database name lengths and constraint-name clashes per provider, and `lint`'s deprecations.
 
+Where the engine stops early on one of these (a configuration error, say), it never reaches its model-level
+validations; `resolve()` doesn't see that error, so it may report a validation error the engine doesn't.
+
 ## Differences from Prisma
 
 The parser accepts what the Prisma 6.19.3 and 7.10.1 engines accept, syntactically, apart from these:

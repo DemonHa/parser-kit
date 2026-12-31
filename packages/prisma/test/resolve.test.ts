@@ -251,6 +251,15 @@ describe("errors", () => {
     expect(errorsOf(pg("model A {\n  id Int @id\n  id Int\n}\n"))).toEqual(["7: The model A has the field id twice"]);
   });
 
+  it("reports a datasource or generator named like a scalar", () => {
+    expect(
+      errorsOf('generator String {\n  provider = "x"\n}\ndatasource Int {\n  provider = "postgresql"\n}\n'),
+    ).toEqual([
+      "1: String is a built-in type and can't name a generator",
+      "4: Int is a built-in type and can't name a datasource",
+    ]);
+  });
+
   it("keeps block keywords usable as model and enum names: they aren't reserved", () => {
     expect(errorsOf(pg("model model {\n  id Int @id\n}\nenum view {\n  A\n}\n"))).toEqual([]);
   });
@@ -472,12 +481,15 @@ describe("schema folders", () => {
     ]);
   });
 
-  it("allows one datasource across the files", () => {
-    const { errors } = folder(["a.prisma", pg("")], ["b.prisma", pg("")]);
-    expect(errors.map((e) => [e.path, e.error.start.row, e.error.msg])).toEqual([
-      ["a.prisma", 1, "A schema has one datasource; this is one of 2"],
-      ["b.prisma", 1, "A schema has one datasource; this is one of 2"],
-      ["b.prisma", 1, "The datasource db is declared twice"],
+  it("counts datasources per file, as the engine does, and shares their names", () => {
+    const ds = (name: string) => `datasource ${name} {\n  provider = "postgresql"\n}\n`;
+    expect(folder(["a.prisma", ds("a")], ["b.prisma", ds("b")]).errors).toEqual([]);
+    expect(
+      folder(["a.prisma", ds("a")], ["b.prisma", ds("a")]).errors.map((e) => [e.path, e.error.start.row, e.error.msg]),
+    ).toEqual([["b.prisma", 1, "The datasource a is declared twice"]]);
+    expect(folder(["a.prisma", ds("a") + ds("b")]).errors.map((e) => e.error.msg)).toEqual([
+      "A schema has one datasource; this is one of 2",
+      "A schema has one datasource; this is one of 2",
     ]);
   });
 });

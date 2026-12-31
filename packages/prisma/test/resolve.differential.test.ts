@@ -154,15 +154,16 @@ type Outcome =
   | { mismatch: string };
 
 /**
- * An engine's answer, with each error's place as `path:line` (a path-less golden error is in `home`). A
- * message the classifier can't place by its text alone (a value of the wrong kind, `classes.ts`'s
- * `attributes`) counts as `config` on a datasource or generator line (`configLines`), which resolve() doesn't check.
+ * An engine's answer, with each error's place as `path:line` (a path-less golden error is in `home`). An
+ * `attributes` error on a datasource or generator line (`configLines`) counts as `config`: a value of the
+ * wrong kind there (`schemas = [1]`) reads like an attribute's, but it is configuration, which resolve()
+ * doesn't check. Other semantic errors there (duplicate or scalar names) are compared.
  */
 const answerOf = (errors: GoldenError[], home: string, configLines: ReadonlySet<string> = new Set()) => {
   const classes = errors.map(([line, message, path]) => {
     const at = `${path ?? home}:${line}`;
     const classified = classify(message);
-    return configLines.has(at) && classified.class === "semantic"
+    return configLines.has(at) && classified.category === "attributes"
       ? { at, class: "config" as const }
       : { at, ...classified };
   });
@@ -222,6 +223,12 @@ describe("compareResolve", () => {
     const text = 'datasource db {\n  provider = "postgresql"\n  schemas = [1]\n}\n';
     const error: GoldenError = [3, "Expected a string value, but received numeric value `1`."];
     expect(compareResolve([["a.prisma", text]], { "6": [error], "7": [error] })).toBe("excluded-config");
+  });
+
+  it("still compares a names error on a datasource or generator line", () => {
+    const text = 'generator String {\n  provider = "x"\n}\n';
+    const error: GoldenError = [1, '"String" is a reserved scalar type name and cannot be used.'];
+    expect(compareResolve([["a.prisma", text]], { "6": [error], "7": [error] })).toBe("agreed-invalid");
   });
 });
 

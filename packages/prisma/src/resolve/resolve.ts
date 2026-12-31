@@ -173,9 +173,12 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
 
   const datasources = blocks.filter((b): b is ConfigBlock<"datasource"> => b.type === "datasource");
   const generators = blocks.filter((b): b is ConfigBlock<"generator"> => b.type === "generator");
-  if (datasources.length > 1)
-    for (const block of datasources)
-      report.error(`A schema has one datasource; this is one of ${datasources.length}`, block.span);
+  // One datasource per file, as the engine counts them (it loads each file's configuration on its own).
+  for (const { document } of files) {
+    const own = document.members.filter((b) => b.type === "datasource");
+    if (own.length > 1)
+      for (const block of own) report.error(`A schema has one datasource; this is one of ${own.length}`, block.span);
+  }
   const first = datasources[0];
   let datasource: ResolvedDatasource | null = null;
   if (first !== undefined) {
@@ -213,6 +216,11 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
     for (const attribute of attributes) validateIdentifier(report, fullName(attribute), attribute.span, "an attribute");
   };
   for (const block of blocks) {
+    if (isScalar(block.name.value))
+      report.error(
+        `${block.name.value} is a built-in type and can't name a ${block.type === "datasource" || block.type === "generator" ? block.type : KIND_NAMES[block.type]}`,
+        block.name.span,
+      );
     if (block.type === "datasource" || block.type === "generator") {
       const names = block.type === "datasource" ? datasourceNames : generatorNames;
       if (names.has(block.name.value))
@@ -221,8 +229,6 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
       continue;
     }
     const name = block.name.value;
-    if (isScalar(name))
-      report.error(`${name} is a built-in type and can't name a ${KIND_NAMES[block.type]}`, block.name.span);
     if (block.type === "enum") {
       validateIdentifier(report, name, block.name.span, "an enum");
       if (RESERVED_NAMES.has(name)) report.error(`The enum name ${name} is reserved`, block.name.span);

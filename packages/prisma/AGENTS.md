@@ -155,7 +155,8 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   `isReadOnly` aside, until relations); every `SEMANTIC` entry, and every engine test both reject with this slice's
   categories only, gets a `resolve` error on an engine's line; every `PREVIEW` entry a warning; on every mutant that
   parses, `resolve` errs exactly when an engine has a semantic error of these categories (`config`, `connector`,
-  `not-checked` and relations-only answers are excluded and counted). Its counts are pinned; there is no allowlisted
+  `not-checked` and relations-only answers are excluded and counted; an `attributes` error on a datasource or
+  generator line, a value of the wrong kind in configuration, counts as `config`). Its counts are pinned; there is no allowlisted
   difference yet (one would be an R-n entry, with its reason, there and in the README).
 - **Every intended difference from the engine** goes in the differential's allowlist (`DIFFERENCES` in
   `test/acceptance.test.ts`) with a reason and in the README's "Differences from Prisma" list. The differential's
