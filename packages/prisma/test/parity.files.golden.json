@@ -1,0 +1,599 @@
+[
+  {
+    "name": "multi/align_blocks",
+    "files": [
+      "multi/align_blocks/User.prisma",
+      "multi/align_blocks/db.prisma"
+    ],
+    "errors": []
+  },
+  {
+    "name": "multi/database-io",
+    "files": [
+      "multi/database-io/boards.prisma",
+      "multi/database-io/db.prisma",
+      "multi/database-io/teams.prisma",
+      "multi/database-io/users.prisma"
+    ],
+    "errors": []
+  },
+  {
+    "name": "multi/shop",
+    "files": [
+      "multi/shop/catalog.prisma",
+      "multi/shop/enums.prisma",
+      "multi/shop/orders.prisma",
+      "multi/shop/schema.prisma"
+    ],
+    "errors": []
+  },
+  {
+    "name": "folder: errors in two files",
+    "sources": [
+      {
+        "path": "b.prisma",
+        "text": "model B {\n  id Int @id\n  bad bad bad\n}\n"
+      },
+      {
+        "path": "a.prisma",
+        "text": "datasource db {\n  provider = \"sqlite\"\n}\nfoo\n"
+      }
+    ],
+    "errors": [
+      {
+        "path": "b.prisma",
+        "message": "Expected an attribute or a new line but found \"bad\" (3:10)",
+        "end": {
+          "row": 3,
+          "col": 13
+        }
+      },
+      {
+        "path": "a.prisma",
+        "message": "Expected \"datasource\", \"generator\", \"model\", \"enum\", \"type\" or \"view\" but found \"foo\" (4:0)",
+        "end": {
+          "row": 4,
+          "col": 3
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "b.prisma",
+        "ast": {
+          "type": "document",
+          "members": [
+            {
+              "type": "model",
+              "name": {
+                "value": "B",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 7
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "members": [
+                {
+                  "type": "field",
+                  "name": {
+                    "value": "id",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 2
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 4
+                      }
+                    }
+                  },
+                  "fieldType": {
+                    "kind": "named",
+                    "name": "Int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "attributes": [
+                    {
+                      "type": "fieldAttribute",
+                      "namespace": null,
+                      "name": "id",
+                      "args": null,
+                      "span": {
+                        "start": {
+                          "row": 2,
+                          "col": 9
+                        },
+                        "end": {
+                          "row": 2,
+                          "col": 12
+                        }
+                      }
+                    }
+                  ],
+                  "documentation": [],
+                  "comment": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 2
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 0
+                },
+                "end": {
+                  "row": 4,
+                  "col": 1
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      },
+      {
+        "path": "a.prisma",
+        "ast": {
+          "type": "document",
+          "members": [
+            {
+              "type": "datasource",
+              "name": {
+                "value": "db",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 11
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 13
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "members": [
+                {
+                  "type": "property",
+                  "name": {
+                    "value": "provider",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 2
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 10
+                      }
+                    }
+                  },
+                  "value": {
+                    "kind": "string",
+                    "value": "sqlite",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 13
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 21
+                      }
+                    }
+                  },
+                  "documentation": [],
+                  "comment": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 2
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 21
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 0
+                },
+                "end": {
+                  "row": 3,
+                  "col": 1
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "folder: a block left open at a file's end",
+    "sources": [
+      {
+        "path": "a.prisma",
+        "text": "model A {\n  id Int @id\n"
+      },
+      {
+        "path": "b.prisma",
+        "text": "}\nmodel B {\n  id Int @id\n}\n"
+      }
+    ],
+    "errors": [
+      {
+        "path": "a.prisma",
+        "message": "Expected \"}\" to close this block but found the end of input (1:8)",
+        "end": {
+          "row": 1,
+          "col": 9
+        }
+      },
+      {
+        "path": "b.prisma",
+        "message": "Expected \"datasource\", \"generator\", \"model\", \"enum\", \"type\" or \"view\" but found \"}\" (1:0)",
+        "end": {
+          "row": 1,
+          "col": 1
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "a.prisma",
+        "ast": {
+          "type": "document",
+          "members": [
+            {
+              "type": "model",
+              "name": {
+                "value": "A",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 7
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "members": [
+                {
+                  "type": "field",
+                  "name": {
+                    "value": "id",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 2
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 4
+                      }
+                    }
+                  },
+                  "fieldType": {
+                    "kind": "named",
+                    "name": "Int",
+                    "span": {
+                      "start": {
+                        "row": 2,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 2,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "attributes": [
+                    {
+                      "type": "fieldAttribute",
+                      "namespace": null,
+                      "name": "id",
+                      "args": null,
+                      "span": {
+                        "start": {
+                          "row": 2,
+                          "col": 9
+                        },
+                        "end": {
+                          "row": 2,
+                          "col": 12
+                        }
+                      }
+                    }
+                  ],
+                  "documentation": [],
+                  "comment": null,
+                  "span": {
+                    "start": {
+                      "row": 2,
+                      "col": 2
+                    },
+                    "end": {
+                      "row": 2,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 0
+                },
+                "end": {
+                  "row": 2,
+                  "col": 12
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 2,
+              "col": 12
+            }
+          }
+        }
+      },
+      {
+        "path": "b.prisma",
+        "ast": {
+          "type": "document",
+          "members": [
+            {
+              "type": "model",
+              "name": {
+                "value": "B",
+                "span": {
+                  "start": {
+                    "row": 2,
+                    "col": 6
+                  },
+                  "end": {
+                    "row": 2,
+                    "col": 7
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "members": [
+                {
+                  "type": "field",
+                  "name": {
+                    "value": "id",
+                    "span": {
+                      "start": {
+                        "row": 3,
+                        "col": 2
+                      },
+                      "end": {
+                        "row": 3,
+                        "col": 4
+                      }
+                    }
+                  },
+                  "fieldType": {
+                    "kind": "named",
+                    "name": "Int",
+                    "span": {
+                      "start": {
+                        "row": 3,
+                        "col": 5
+                      },
+                      "end": {
+                        "row": 3,
+                        "col": 8
+                      }
+                    }
+                  },
+                  "attributes": [
+                    {
+                      "type": "fieldAttribute",
+                      "namespace": null,
+                      "name": "id",
+                      "args": null,
+                      "span": {
+                        "start": {
+                          "row": 3,
+                          "col": 9
+                        },
+                        "end": {
+                          "row": 3,
+                          "col": 12
+                        }
+                      }
+                    }
+                  ],
+                  "documentation": [],
+                  "comment": null,
+                  "span": {
+                    "start": {
+                      "row": 3,
+                      "col": 2
+                    },
+                    "end": {
+                      "row": 3,
+                      "col": 12
+                    }
+                  }
+                }
+              ],
+              "span": {
+                "start": {
+                  "row": 2,
+                  "col": 0
+                },
+                "end": {
+                  "row": 4,
+                  "col": 1
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 2,
+              "col": 0
+            },
+            "end": {
+              "row": 4,
+              "col": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "folder: an empty file and an error after it",
+    "sources": [
+      {
+        "path": "empty.prisma",
+        "text": ""
+      },
+      {
+        "path": "a.prisma",
+        "text": "enum E {\n  A B\n}\n"
+      }
+    ],
+    "errors": [
+      {
+        "path": "a.prisma",
+        "message": "Expected an attribute or a new line but found \"B\" (2:4)",
+        "end": {
+          "row": 2,
+          "col": 5
+        }
+      }
+    ],
+    "files": [
+      {
+        "path": "empty.prisma",
+        "ast": {
+          "type": "document",
+          "members": [],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 1,
+              "col": 0
+            }
+          }
+        }
+      },
+      {
+        "path": "a.prisma",
+        "ast": {
+          "type": "document",
+          "members": [
+            {
+              "type": "enum",
+              "name": {
+                "value": "E",
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 5
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 6
+                  }
+                }
+              },
+              "documentation": [],
+              "comment": null,
+              "members": [],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 0
+                },
+                "end": {
+                  "row": 3,
+                  "col": 1
+                }
+              }
+            }
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 0
+            },
+            "end": {
+              "row": 3,
+              "col": 1
+            }
+          }
+        }
+      }
+    ]
+  }
+]

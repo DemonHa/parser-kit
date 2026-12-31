@@ -1,8 +1,8 @@
 import { ParseError } from "@parser-kit/core";
 import { expect, it } from "vitest";
 import { prismaSchema } from "../src/index";
-import { COVERED, SYNTAX_INVALID } from "./covered";
-import { MALFORMED } from "./malformed";
+import { COVERED, COVERED_SETS, SYNTAX_INVALID } from "./covered";
+import { MALFORMED, MALFORMED_SETS } from "./malformed";
 
 // --- byte-exact parity harness ---
 //
@@ -32,7 +32,7 @@ const describeError = (error: ParseError) => ({ message: error.message, end: err
 const documents = COVERED.map(({ name, text, syntaxValid }) => ({ name, text, syntaxValid }));
 
 it("names every document and malformed entry uniquely", () => {
-  const names = [...documents, ...MALFORMED].map((sample) => sample.name);
+  const names = [...documents, ...MALFORMED, ...COVERED_SETS, ...MALFORMED_SETS].map((sample) => sample.name);
   expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
 });
 
@@ -93,4 +93,45 @@ it("reports byte-identical diagnostics for the corpus and for malformed input", 
   ).toEqual([]);
 
   await expect(serialise([...valid, ...malformed])).toMatchFileSnapshot("./parity.diagnostics.golden.json");
+});
+
+// Schema folders: what `diagnoseFiles` reports for each corpus folder (no error; each file's tree is
+// already in parity.ast.golden.json, since a file parses on its own) and, for each malformed folder,
+// every file's recovered tree and the errors with their paths. `parseFiles` throws the first of them,
+// with the message `parse` throws for that file alone.
+it("reads schema folders to byte-identical trees and diagnostics", async () => {
+  const sets = COVERED_SETS.map(({ name, files }) => {
+    const { schema, errors } = prismaSchema.diagnoseFiles(files.map(([path, text]) => ({ path, text })));
+    return {
+      name,
+      files: schema.files.map((file) => file.path),
+      errors: errors.map(({ path, error }) => ({ path, ...describeError(error) })),
+    };
+  });
+  expect(sets.filter((set) => set.errors.length > 0).map((set) => set.name)).toEqual([]);
+
+  const malformed = MALFORMED_SETS.map(({ name, files }) => {
+    const { schema, errors } = prismaSchema.diagnoseFiles(files);
+    return {
+      name,
+      sources: files,
+      errors: errors.map(({ path, error }) => ({ path, ...describeError(error) })),
+      files: schema.files,
+    };
+  });
+  expect(malformed.filter((set) => set.errors.length === 0).map((set) => set.name)).toEqual([]);
+  for (const { name, files } of MALFORMED_SETS) {
+    const [first] = prismaSchema.diagnoseFiles(files).errors;
+    const alone = files.find((file) => file.path === first!.path)!;
+    let fromParse: unknown;
+    try {
+      prismaSchema.parse(alone.text);
+    } catch (error) {
+      fromParse = error;
+    }
+    expect(() => prismaSchema.parseFiles(files), name).toThrow(first!.error.message);
+    expect((fromParse as ParseError).message, name).toBe(first!.error.message);
+  }
+
+  await expect(serialise([...sets, ...malformed])).toMatchFileSnapshot("./parity.files.golden.json");
 });
