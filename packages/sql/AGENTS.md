@@ -2101,8 +2101,16 @@ internals and grammar-authoring gotchas.
   `unterminated.test.ts` (every dialect's four entry points on input that ends
   inside each lexical construct), `truncation.ts` with one
   `truncation.<dialect>[.<n>].test.ts` per part (every parity source cut at
-  every few bytes through `diagnose` and `diagnoseScript`, a test per 250
-  sources) and `mysql/unterminated.test.ts` (open versioned comments);
+  every few bytes through `diagnose` and `diagnoseScript`; the cuts are
+  grouped into tests by estimated cost, a cut's length plus a fixed cost per
+  call, so a few long sources can't push one test past vitest's 5 s timeout
+  on a loaded machine, and `truncation-chunks.test.ts` holds the grouping to
+  the same cuts) and `mysql/unterminated.test.ts` (open versioned comments).
+  All three call `checkEachReturns`, which holds each call to its bound under
+  one watchdog per batch of calls (a watchdog thread per call cost more than
+  the calls, and ten times as much on a loaded machine);
+  `harness/bounded.test.ts` holds it to that bound with stubs that hang, run
+  slow, or run long in total;
   `lexer-progress.test.ts` reads every public lexer as recovery does (record
   the croak, read on) over the same cases (`unterminated-cases.ts`).
   `script-scaling.test.ts` holds every dialect's `parseScript` and
