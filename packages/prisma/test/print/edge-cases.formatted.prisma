@@ -1,0 +1,73 @@
+// The printer's edge cases, pinned against `prisma format` (see print-format.test.ts). Written so that
+// format only re-lays it out: attributes in its order, block attributes last, no comment after a `{`,
+// no block comment.
+generator client {
+  provider        = "prisma-client-js"
+  // a comment between properties
+  previewFeatures = ["views", "fullTextIndex"] // trailing
+  output          = "./generated"
+}
+
+datasource db {
+  provider     = "postgresql"
+  /// a documented property
+  relationMode = "prisma"
+}
+
+/// The user.
+/// Two lines of documentation.
+model User {
+  id                Int      @id @default(autoincrement()) // the key
+  email             String   @unique @db.VarChar(200)
+  /// The display name.
+  name              String?
+  // a comment does not reset the columns
+  veryLongFieldName DateTime @default(now()) @updatedAt
+
+  posts Post[]
+  role  Role                   @default(USER)
+  café String                 @map("cafe")
+  ü    Int
+  tags  String[]               @default(["a", "b"])
+  price Decimal                @default(1.50) @db.Decimal(10, 2)
+  raw   Unsupported("circle")?
+  json  Json                   @default("{\"a\": 1}")
+
+  @@index([email(sort: Desc), name], map: "user_email_name", type: BTree)
+  // the table's name
+  @@map("users") // trailing on an attribute
+  @@schema("public")
+}
+
+model Post {
+  id       Int    @id
+  authorId Int
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "post_author")
+  title    String @default("a \"quoted\" \\ title\twith a tab")
+  // a comment that stays above the gap
+
+  // a comment that follows a gap
+  body String
+}
+
+// between blocks
+enum Role {
+  USER          @map("user")
+  ADMINISTRATOR
+  /// a documented value
+  GUEST // trailing
+
+  @@map("roles")
+}
+
+view UserView {
+  id Int    @unique
+  n  String
+}
+
+type Address {
+  street String
+  zip    Int?
+}
+
+/// a trailing doc comment at the end of the file

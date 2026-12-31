@@ -62,8 +62,8 @@ export default defineConfig({
         replacement: resolve(import.meta.dirname, "packages/dbml/src/resolve/index.ts"),
       },
       { find: "@parser-kit/dbml", replacement: resolve(import.meta.dirname, "packages/dbml/src/index.ts") },
-      // prisma by name, subpaths first. ./print and ./resolve are written by later slices (the
-      // printer and resolve()); until then nothing imports them.
+      // prisma by name, subpaths first. ./resolve is written by a later slice (resolve()); until
+      // then nothing imports it.
       {
         find: "@parser-kit/prisma/print",
         replacement: resolve(import.meta.dirname, "packages/prisma/src/print/index.ts"),

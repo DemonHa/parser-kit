@@ -1,10 +1,12 @@
 // The public surface of `@parser-kit/prisma` so far: `prismaSchema` (parse, diagnose), the lexer and
-// the AST's types (models, enums and attributes included). The package is private, so there is no `exports` map to pin yet.
+// the AST's types (models, enums and attributes included), and of `@parser-kit/prisma/print`. The package is private, so there is no `exports` map to pin yet.
 
 import type { Lexer, ParseError } from "@parser-kit/core";
+import type { Printable } from "@parser-kit/core/print";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import * as entry from "../src/index";
 import { type PrismaDocument, type PrismaTokenType, prismaLexer, prismaSchema } from "../src/index";
+import * as printEntry from "../src/print/index";
 
 describe("@parser-kit/prisma", () => {
   it("exports prismaSchema and prismaLexer, and no other value", () => {
@@ -47,5 +49,20 @@ describe("@parser-kit/prisma", () => {
       "string" | "number" | "constant" | "array" | "function" | "object"
     >();
     expectTypeOf<entry.Property["value"]>().toEqualTypeOf<entry.Expression | null>();
+  });
+});
+
+describe("@parser-kit/prisma/print", () => {
+  it("exports stringify and NotPrintableError, and no other value", () => {
+    expect(Object.keys(printEntry).sort()).toEqual(["NotPrintableError", "stringify"]);
+    expect(printEntry.stringify(prismaSchema.parse("model A {\n id Int\n}"))).toBe("model A {\n  id Int\n}\n");
+  });
+
+  it("types stringify and its options", () => {
+    expectTypeOf(printEntry.stringify).toEqualTypeOf<
+      (doc: Printable<PrismaDocument>, options?: printEntry.StringifyOptions) => string
+    >();
+    expectTypeOf<printEntry.StringifyOptions>().toEqualTypeOf<{ indent?: number | string; align?: boolean }>();
+    expectTypeOf<printEntry.NotPrintableError["reason"]>().toEqualTypeOf<string>();
   });
 });

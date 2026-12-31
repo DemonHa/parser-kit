@@ -10,7 +10,8 @@ the rules, and `CONTRIBUTING.md`'s "Prisma oracle" at the repository root for th
 
 So far it parses a single schema file (`prismaSchema.parse` and `diagnose`): `datasource` and `generator` blocks,
 models, enums, composite types (`type`), views and every attribute, which it reads generically. It exports the lexer
-(`prismaLexer`) and the AST's types. Schema folders, the printer and `resolve()` come next.
+(`prismaLexer`) and the AST's types. `@parser-kit/prisma/print` prints a tree back (`stringify`), laid out as
+`prisma format` lays it out. Schema folders and `resolve()` come next.
 
 ## Differences from Prisma
 
@@ -25,3 +26,28 @@ The parser accepts what the Prisma 6.19.3 and 7.10.1 engines accept, syntactical
   later than ours, at the comment's first line break.
 - **Where the engines differ, the union.** An object value (`{ a: 1 }`) is read by the 7.10.1 engine and rejected by
   6.19.3's; the parser accepts it.
+
+## The printer
+
+`stringify(tree, { indent, align })` from `@parser-kit/prisma/print` prints a syntax tree as PSL text. With the
+default options (`indent: 2`, `align: true`) it writes what `prisma format` writes for the same tree; `indent` takes a
+number of spaces or a string of spaces and tabs, and `align: false` writes one space between a body's columns. A
+parsed tree prints to text that parses back to the same tree and prints the same text again. A hand-built tree
+(spans are optional) prints without blank lines but the ones the layout needs; a value no PSL text could give throws
+`NotPrintableError`, whose `reason` is `bad-name`, `bad-path`, `bad-number`, `bad-string`, `bad-comment`,
+`bad-documentation` or `bad-argument`.
+
+### Differences from `prisma format`
+
+`format` edits a schema as well as laying it out; the printer only lays out the tree it is given. So it doesn't sort
+field or block attributes, move block attributes to the end of a body, drop a comment after a `{`, rewrite a
+`/* … */` comment as `/** … */` lines, drop the `=` of a property with no value, or add missing relation fields. Where
+`format` only re-lays a schema out, the printer's output is the same byte for byte, apart from these:
+
+- **F-1. String escapes** (in values and in `Unsupported("…")`). The tree keeps a string's decoded value, so the printer writes `"`, `\`, `\b`, `\f`, `\n`,
+  `\r`, `\t` and other control characters as escapes and everything else as is; `format` keeps the string as it was
+  written (`\u00e9`, `\/`).
+- **F-2. An item on a block's `}` line** (`} // c`, `} generator g {`) stays there. `format` moves it to the next line,
+  which a second `format` then separates with a blank line.
+- **F-3. Lone `\r` line ends.** Blank lines are read from the tree's spans, which count `\n` only, so such a
+  document prints without its blank lines, and with each top-level item after a block on the `}` line.
