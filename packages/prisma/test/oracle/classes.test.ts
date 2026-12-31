@@ -82,6 +82,31 @@ describe("classify", () => {
       "attributes",
     ],
     ['Error parsing attribute "@id": Fields that are marked as id must be required.', "semantic", "keys"],
+    [
+      'Error validating model "A": The id definition refers to the optional field `a`. ID definitions must reference only required fields.',
+      "semantic",
+      "keys",
+    ],
+    [
+      'Error validating model "A": The custom name `b` specified for the `@@unique` attribute is already used as a name for a field. Please choose a different name.',
+      "semantic",
+      "names",
+    ],
+    [
+      'Error parsing attribute "@@unique": The given custom name `x` has to be unique on the model. Please provide a different name for the `name` argument.',
+      "semantic",
+      "names",
+    ],
+    [
+      'Error validating model "A": The `name` property within the `@@unique` attribute only allows for the following characters: `_a-zA-Z0-9`.',
+      "semantic",
+      "names",
+    ],
+    [
+      "Error validating field `t` in composite type `T`: The type is the same as the parent and causes an endless cycle. Please change the field to be either optional or a list.",
+      "semantic",
+      "types",
+    ],
     ['Error parsing attribute "@index": Unknown index type: BTreemodel.', "semantic", "attributes"],
     [
       'Error parsing attribute "@updatedAt": Fields that are marked with @updatedAt must be of type DateTime.',

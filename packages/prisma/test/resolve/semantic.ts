@@ -189,6 +189,43 @@ export const SEMANTIC: readonly SemanticEntry[] = [
   },
   { id: "keys/ct-block-id", category: "keys", line: 7, text: mongo("type T {\n  a Int\n  @@id([a])\n}\n") },
   { id: "keys/ct-block-index", category: "keys", line: 7, text: mongo("type T {\n  a Int\n  @@index([a])\n}\n") },
+  { id: "keys/list-id", category: "keys", line: 6, text: pg("model A {\n  id Int[] @id\n}\n") },
+  {
+    id: "keys/list-in-block-id",
+    category: "keys",
+    line: 8,
+    text: pg("model A {\n  a Int[]\n  b Int\n  @@id([a, b])\n}\n"),
+  },
+  {
+    id: "names/unique-name-is-a-field",
+    category: "names",
+    line: 5,
+    text: pg('model A {\n  id Int @id\n  b Int\n  @@unique([b, id], name: "b")\n}\n'),
+  },
+  {
+    id: "names/id-name-is-a-field",
+    category: "names",
+    line: 5,
+    text: pg('model A {\n  a Int\n  b Int\n  @@id([a, b], name: "a")\n}\n'),
+  },
+  {
+    id: "names/unique-names-twice",
+    category: "names",
+    line: 9,
+    text: pg('model A {\n  id Int @id\n  a Int\n  b Int\n  @@unique([a], name: "x")\n  @@unique([b], name: "x")\n}\n'),
+  },
+  {
+    id: "names/unique-name-characters",
+    category: "names",
+    line: 9,
+    text: pg('model A {\n  id Int @id\n  a Int\n  b Int\n  @@unique([a, b], name: "a-b")\n}\n'),
+  },
+  {
+    id: "types/composite-cycle",
+    category: "types",
+    line: 6,
+    text: mongo('type T {\n  t T\n}\nmodel A {\n  id String @id @map("_id")\n  t T\n}\n'),
+  },
   // Defaults
   {
     id: "defaults/string-on-int",

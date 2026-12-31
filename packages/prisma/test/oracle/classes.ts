@@ -102,6 +102,18 @@ export const RULES: readonly Rule[] = [
   [/^"[^"]*" is a reserved scalar type name and cannot be used\.$/, semantic("names")],
   [/^Error validating datasource `[^`]*`: You defined more than one datasource\./, semantic("names")],
   [
+    /^Error validating (model|view) "[^"]*": The custom name `[^`]*` specified for the `@@\w+` attribute is already used as a name for a field\./,
+    semantic("names"),
+  ],
+  [
+    /^Error parsing attribute "@@\w+": The given custom name `[^`]*` has to be unique on the model\./,
+    semantic("names"),
+  ],
+  [
+    /^Error validating model "[^"]*": The `name` property within the `@@\w+` attribute only allows for the following characters: /,
+    semantic("names"),
+  ],
+  [
     /^The (source|generator) "[^"]*" cannot be defined because a \1 with that name already exists\.$/,
     semantic("names"),
   ],
@@ -119,6 +131,11 @@ export const RULES: readonly Rule[] = [
     semantic("types"),
   ],
 
+  [
+    /^Error validating field `[^`]*` in composite type `[^`]*`: The types? (is the same as the parent and causes|cause) an endless cycle/,
+    semantic("types"),
+  ],
+
   // Mapping.
   [
     /^The model with database name "[^"]*" could not be defined because another model or view with this name exists: "[^"]*"$/,
@@ -127,6 +144,7 @@ export const RULES: readonly Rule[] = [
 
   // Keys and indexes.
   [/^Error parsing attribute "@id": Fields that are marked as id must be required\.$/, semantic("keys")],
+  [/^Error validating model "[^"]*": The id definition refers to the optional fields? /, semantic("keys")],
   [
     /^Error validating model "[^"]*": At most one field must be marked as the id field with the `@id` attribute\.$/,
     semantic("keys"),

@@ -131,6 +131,18 @@ const validateIdentifier = (report: Reporter, value: string, span: Span, what: s
   else if (value.includes("-")) report.error(`The name of ${what} can't hold "-": ${value}`, span);
 };
 
+/** Required, as the engine's arity has it: neither optional nor a list. */
+const isRequired = (field: FieldState): boolean => !field.resolved.optional && !field.resolved.list;
+
+/** A key's client name (`@@id(…, name:)`, `@@unique(…, name:)`) becomes part of Prisma Client's API. */
+const checkClientName = (report: Reporter, name: string | null, attribute: Attribute): void => {
+  if (name !== null && !/^[_a-zA-Z0-9]*$/.test(name))
+    report.error(
+      `The name of a ${display(attribute)} can only hold the characters _, a-z, A-Z and 0-9`,
+      attribute.span,
+    );
+};
+
 const KIND_NAMES: Record<Top["type"], string> = { model: "model", view: "view", type: "composite type", enum: "enum" };
 
 /** One file of a schema: a single document has the path null. */
@@ -733,7 +745,7 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
         const attribute = visitor.attribute;
         const read = indexFields(visitor, state, "id");
         if (read !== null) {
-          const optional = read.states.filter((f) => f.resolved.optional);
+          const optional = read.states.filter((f) => !isRequired(f));
           if (optional.length > 0 && !state.resolved.ignored)
             report.error(
               `@@id can only name required fields: ${optional.map((f) => f.ast.name.value).join(", ")} is optional`,
@@ -743,6 +755,7 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
             report.error(`The model ${block.name.value} has both @id and @@id`, block.span);
           const map = nonEmptyString(report, visitor, "map");
           const name = nonEmptyString(report, visitor, "name");
+          checkClientName(report, name, attribute);
           const clustered = clusteredArgument(report, visitor);
           state.primaryKey = {
             attribute,
@@ -809,6 +822,7 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
         const attribute = visitor.attribute;
         const read = indexFields(visitor, state, "unique");
         const name = nonEmptyString(report, visitor, "name");
+        checkClientName(report, name, attribute);
         const map = nonEmptyString(report, visitor, "map");
         const clustered = clusteredArgument(report, visitor);
         whereArgument(visitor);
@@ -856,7 +870,7 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
       }
       // An optional @id field, unless the model is ignored.
       const pk = state.primaryKey;
-      if (pk?.field?.resolved.optional && !state.resolved.ignored)
+      if (pk?.field != null && !isRequired(pk.field) && !state.resolved.ignored)
         report.error(`${pk.field.ast.name.value} is optional, so it can't be the id`, pk.attribute.span);
       visitor.finish();
     } else if (block.type === "enum") {
@@ -958,6 +972,7 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
 
   if (!report.hasErrors) {
     const compositeTypes = blocks.filter((b): b is CompositeType => b.type === "type");
+    checkCompositeCycles(report, compositeTypes, states);
     if (provider !== "mongodb")
       for (const type of compositeTypes)
         report.error(
@@ -972,6 +987,38 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
           if (!(name === "sequence" && provider === "cockroachdb"))
             report.error(`Unknown default function ${name}()`, field.unknownFunction.span);
         }
+
+    // Client names: a key's custom name is unique on its model (tables), and no field's (models and views).
+    for (const state of models) {
+      const keys = [
+        ...(state.primaryKey?.resolved.name != null
+          ? [{ name: state.primaryKey.resolved.name, attribute: state.primaryKey.attribute, what: "@@id" }]
+          : []),
+        ...state.indexes.flatMap((i) =>
+          i.resolved.kind === "unique" && i.resolved.name !== null
+            ? [{ name: i.resolved.name, attribute: i.attribute, what: "@@unique" }]
+            : [],
+        ),
+      ];
+      if (state.ast.type === "model")
+        for (const key of keys)
+          if (keys.filter((k) => k.name === key.name).length > 1) {
+            const argument = key.attribute.args?.find((a) => a.name?.value === "name");
+            report.error(
+              `The name ${key.name} is given to more than one key of ${state.resolved.name}`,
+              (argument ?? key.attribute).span,
+            );
+          }
+      for (const field of state.fields) {
+        if (field.type === null) continue;
+        for (const what of ["@@unique", "@@id"])
+          if (keys.some((k) => k.what === what && k.name === field.ast.name.value))
+            report.error(
+              `The name ${field.ast.name.value} of a ${what} is already a field's name in ${state.resolved.name}`,
+              state.ast.span,
+            );
+      }
+    }
 
     // Database names: models first, then views, per schema.
     const byDbName = new Map<string, ModelState>();
@@ -998,7 +1045,7 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
           ...state.indexes.filter((i) => i.resolved.kind === "unique").map((i) => i.fields),
         ];
         const strict = criteria.some(
-          (fields) => fields.every((f) => !f.resolved.optional) && fields.every((f) => f.type?.kind !== "unsupported"),
+          (fields) => fields.every(isRequired) && fields.every((f) => f.type?.kind !== "unsupported"),
         );
         if (!strict)
           report.error(
@@ -1061,3 +1108,41 @@ export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaM
 /** A native type argument as written: `200`, `"x"`. */
 const nativeArg = (expression: Expression): string =>
   expression.kind === "number" ? (expression.raw ?? String(expression.value)) : show(expression);
+
+/**
+ * A composite type that holds itself through required fields, as the engine walks them: each type's
+ * required fields, depth first, from the last; an error on the field that closes the cycle.
+ */
+const checkCompositeCycles = (
+  report: Reporter,
+  types: readonly CompositeType[],
+  states: ReadonlyMap<Field, FieldState>,
+): void => {
+  const required = (type: CompositeType) =>
+    fieldsOf(type).filter((f) => {
+      const state = states.get(f);
+      return state !== undefined && isRequired(state);
+    });
+  const errors: { type: CompositeType; field: Field }[] = [];
+  let visited: CompositeType[] = [];
+  const stack: { field: Field; owner: CompositeType; root: boolean }[] = types.flatMap((type) =>
+    required(type).map((field) => ({ field, owner: type, root: true })),
+  );
+  while (stack.length > 0) {
+    const { field, owner, root } = stack.pop()!;
+    if (root) visited = [];
+    const type = states.get(field)?.type;
+    if (type?.kind !== "composite") continue;
+    if (type.target === owner || visited[0] === type.target) errors.push({ type: type.target, field });
+    else {
+      visited.push(type.target);
+      for (const next of required(type.target)) stack.push({ field: next, owner: type.target, root: false });
+    }
+  }
+  errors.sort((a, b) => types.indexOf(a.type) - types.indexOf(b.type));
+  for (const { type, field } of errors)
+    report.error(
+      `The composite type ${type.name.value} holds itself through a required field: make one optional or a list`,
+      field.span,
+    );
+};

@@ -327,6 +327,43 @@ describe("errors", () => {
     ]);
   });
 
+  it("takes a list as not required, for an id", () => {
+    expect(errorsOf(pg("model A {\n  id Int[] @id\n}\n"))).toEqual(["6: id is optional, so it can't be the id"]);
+    expect(errorsOf(pg("model A {\n  a Int[]\n  b Int\n  @@id([a, b])\n}\n"))).toEqual([
+      "8: @@id can only name required fields: a is optional",
+    ]);
+    expect(errorsOf(pg("model A {\n  a Int[] @unique\n}\n"))).toEqual([
+      "5: The model A needs a unique criterion on required fields: @id, @unique, @@id or @@unique",
+    ]);
+  });
+
+  it("reports a custom id or unique name that a field, or another name, already has", () => {
+    expect(errorsOf(pg('model A {\n  id Int @id\n  b Int\n  @@unique([b, id], name: "b")\n}\n'))).toEqual([
+      "5: The name b of a @@unique is already a field's name in A",
+    ]);
+    expect(errorsOf(pg('model A {\n  a Int\n  b Int\n  @@id([a, b], name: "a")\n}\n'))).toEqual([
+      "5: The name a of a @@id is already a field's name in A",
+    ]);
+    expect(
+      errorsOf(
+        pg('model A {\n  id Int @id\n  a Int\n  b Int\n  @@unique([a], name: "x")\n  @@unique([b], name: "x")\n}\n'),
+      ),
+    ).toEqual([
+      "9: The name x is given to more than one key of A",
+      "10: The name x is given to more than one key of A",
+    ]);
+    expect(errorsOf(pg('model A {\n  id Int @id\n  a Int\n  b Int\n  @@unique([a, b], name: "a-b")\n}\n'))).toEqual([
+      "9: The name of a @@unique can only hold the characters _, a-z, A-Z and 0-9",
+    ]);
+  });
+
+  it("reports a composite type that holds itself, by a required path", () => {
+    expect(errorsOf(mongo('type T {\n  t T\n}\nmodel A {\n  id String @id @map("_id")\n  t T\n}\n'))).toEqual([
+      "6: The composite type T holds itself through a required field: make one optional or a list",
+    ]);
+    expect(errorsOf(mongo('type T {\n  t T?\n}\nmodel A {\n  id String @id @map("_id")\n  t T\n}\n'))).toEqual([]);
+  });
+
   it("reports defaults that don't fit", () => {
     expect(errorsOf(pg('model A {\n  id Int @id\n  a Int @default("x")\n}\n'))).toEqual([
       '7: Expected a Int default but found a string ("x")',
