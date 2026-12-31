@@ -8,13 +8,23 @@ import type { Expression } from "../ast";
 export class Reporter {
   readonly errors: ParseError[] = [];
   readonly warnings: ParseError[] = [];
+  /** The file each error and warning is in (null for a single document). */
+  readonly paths = new Map<ParseError, string | null>();
+
+  constructor(private readonly pathOf: (span: Span) => string | null = () => null) {}
 
   error(message: string, span: Span): void {
-    this.errors.push(new ParseError(message, span.start, span.end));
+    this.push(this.errors, message, span);
   }
 
   warn(message: string, span: Span): void {
-    this.warnings.push(new ParseError(message, span.start, span.end));
+    this.push(this.warnings, message, span);
+  }
+
+  private push(list: ParseError[], message: string, span: Span): void {
+    const error = new ParseError(message, span.start, span.end);
+    list.push(error);
+    this.paths.set(error, this.pathOf(span));
   }
 
   get hasErrors(): boolean {

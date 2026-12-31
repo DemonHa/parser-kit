@@ -54,6 +54,13 @@ describe("classify", () => {
     ],
     ['"String" is a reserved scalar type name and cannot be used.', "semantic", "names"],
     [
+      "Error validating datasource `db`: You defined more than one datasource. This is not allowed yet because support for multiple databases has not been implemented yet.",
+      "semantic",
+      "names",
+    ],
+    ['The source "db" cannot be defined because a source with that name already exists.', "semantic", "names"],
+    ['The generator "a" cannot be defined because a generator with that name already exists.', "semantic", "names"],
+    [
       'Type "string" is neither a built-in type, nor refers to another model, composite type, or enum. Did you mean "String"?',
       "semantic",
       "types",

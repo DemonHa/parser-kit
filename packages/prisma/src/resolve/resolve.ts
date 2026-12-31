@@ -133,14 +133,41 @@ const validateIdentifier = (report: Reporter, value: string, span: Span, what: s
 
 const KIND_NAMES: Record<Top["type"], string> = { model: "model", view: "view", type: "composite type", enum: "enum" };
 
-export const resolveDocument = (
-  document: PrismaDocument,
-  path: string | null = null,
-): { model: PrismaModel; errors: Reporter["errors"]; warnings: Reporter["warnings"] } => {
-  const report = new Reporter();
-  const source = (span: Span): ResolvedSource => ({ path, span });
-  const blocks = document.members.filter((m) => m.type !== "comment");
-  const docs = topDocumentation(document);
+/** One file of a schema: a single document has the path null. */
+export interface SchemaDocument {
+  path: string | null;
+  document: PrismaDocument;
+}
+
+/** Every span in a tree, mapped to its file: what reports and sources take their path from. */
+const indexSpans = (files: readonly SchemaDocument[]): ((span: Span) => string | null) => {
+  const paths = new WeakMap<object, string | null>();
+  const walk = (node: unknown, path: string | null): void => {
+    if (node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item, path);
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "span" && value !== null && typeof value === "object") paths.set(value, path);
+      else walk(value, path);
+    }
+  };
+  for (const { path, document } of files) walk(document, path);
+  return (span) => paths.get(span) ?? null;
+};
+
+/**
+ * Resolves a schema: one document, or a folder's files, which share one namespace (as the engine
+ * merges them). Errors and warnings come in no particular order; `report.paths` gives each one's file.
+ */
+export const resolveFiles = (files: readonly SchemaDocument[]): { model: PrismaModel; report: Reporter } => {
+  const pathOf = indexSpans(files);
+  const report = new Reporter(pathOf);
+  const source = (span: Span): ResolvedSource => ({ path: pathOf(span), span });
+  const blocks = files.flatMap(({ document }) => document.members.filter((m) => m.type !== "comment"));
+  const docs = new Map<object, string | null>();
+  for (const { document } of files) for (const [block, text] of topDocumentation(document)) docs.set(block, text);
 
   // --- The datasource and the generators ---
 
@@ -1022,7 +1049,7 @@ export const resolveDocument = (
     types: typeStates,
     enums: enumStates,
   };
-  return { model, errors: report.errors, warnings: report.warnings };
+  return { model, report };
 };
 
 /** A native type argument as written: `200`, `"x"`. */

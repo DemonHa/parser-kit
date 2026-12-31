@@ -7,9 +7,9 @@
 import { describe, expect, it } from "vitest";
 import { prismaSchema } from "../src/index";
 import { resolve } from "../src/resolve/index";
-import { COVERED } from "./covered";
+import { COVERED, COVERED_SETS, SINGLE_DOCUMENTS } from "./covered";
 import { classify } from "./oracle/classes";
-import { ask, ENGINE_VERSIONS, type EngineVersion, loadEngines } from "./oracle/engines";
+import { ask, ENGINE_VERSIONS, type EngineVersion, loadEngines, type SchemaFile } from "./oracle/engines";
 import { allMutants } from "./oracle/mutants";
 import { normalise } from "./oracle/normalise";
 import { type GoldenError, readGolden } from "./oracle/verdicts";
@@ -19,9 +19,8 @@ import { PREVIEW, SEMANTIC } from "./resolve/semantic";
 const loaded = loadEngines();
 const skipped = loaded.ok ? "" : ` (skipped: ${loaded.reason})`;
 
-const accepted = COVERED.filter(
-  (d) =>
-    d.entry.group !== "multi" && d.syntaxValid && d.entry.verdict["6"] === "valid" && d.entry.verdict["7"] === "valid",
+const accepted = SINGLE_DOCUMENTS.filter(
+  (d) => d.syntaxValid && d.entry.verdict["6"] === "valid" && d.entry.verdict["7"] === "valid",
 );
 
 describe.skipIf(!loaded.ok)(`the DMMF differential${skipped}`, () => {
@@ -43,6 +42,18 @@ describe.skipIf(!loaded.ok)(`the DMMF differential${skipped}`, () => {
     expect(errors.map((e) => `${e.start.row}: ${e.msg}`)).toEqual([]);
     for (const version of ENGINE_VERSIONS) {
       const dmmf = loaded.engines[version].dmmf([[document.name, normalise(document.text, version).text]]);
+      expect(project(model), `engine ${version}`).toEqual(dmmfOf(dmmf.datamodel));
+    }
+  });
+});
+
+describe.skipIf(!loaded.ok)(`the DMMF differential: schema folders${skipped}`, () => {
+  it.each(COVERED_SETS.map((set) => [set.name, set] as const))("%s", (_, set) => {
+    if (!loaded.ok) throw new Error(loaded.reason);
+    const { model, errors } = resolve(prismaSchema.parseFiles(set.files.map(([path, text]) => ({ path, text }))));
+    expect(errors.map((e) => `${e.path}:${e.error.start.row}: ${e.error.msg}`)).toEqual([]);
+    for (const version of ENGINE_VERSIONS) {
+      const dmmf = loaded.engines[version].dmmf(set.files.map(([path, text]) => [path, normalise(text, version).text]));
       expect(project(model), `engine ${version}`).toEqual(dmmfOf(dmmf.datamodel));
     }
   });
@@ -130,7 +141,8 @@ describe.skipIf(!loaded.ok)(`the semantic differential: engine tests${skipped}`,
 //    this slice's categories, on one of those errors' lines; a preview error needs our warning on its
 //    line. Excluded and counted: a `config`, `connector` or `not-checked` error (the engine may stop
 //    early, and those checks are left out), and semantic errors that are all `relations` (the relations
-//    slice). Engines that disagree are a version difference: either verdict passes.
+//    slice). Engines that disagree are a version difference: either verdict passes. A schema folder's
+//    mutants are resolved with their whole folder, and compared by file and line.
 
 type Outcome =
   | "agreed-valid"
@@ -141,47 +153,64 @@ type Outcome =
   | "excluded-relations"
   | { mismatch: string };
 
-const answerOf = (errors: GoldenError[]) => {
-  const classes = errors.map(([line, message]) => ({ line, ...classify(message) }));
+/** An engine's answer, with each error's place as `path:line` (a path-less golden error is in `home`). */
+const answerOf = (errors: GoldenError[], home: string) => {
+  const classes = errors.map(([line, message, path]) => ({ at: `${path ?? home}:${line}`, ...classify(message) }));
   return {
     syntax: classes.some((c) => c.class === "syntax"),
     excluded: classes.some((c) => c.class === "config" || c.class === "connector" || c.class === "not-checked"),
-    semantic: classes.filter((c) => c.class === "semantic" && c.category !== "relations").map((c) => c.line),
+    semantic: classes.filter((c) => c.class === "semantic" && c.category !== "relations").map((c) => c.at),
     relations: classes.some((c) => c.class === "semantic" && c.category === "relations"),
-    preview: classes.filter((c) => c.class === "preview").map((c) => c.line),
+    preview: classes.filter((c) => c.class === "preview").map((c) => c.at),
   };
 };
 
-export const compareResolve = (text: string, answer: Record<EngineVersion, GoldenError[]>): Outcome => {
-  const { ast, errors: syntax } = prismaSchema.diagnose(text);
-  const answers = ENGINE_VERSIONS.map((v) => answerOf(answer[v]));
-  if (syntax.length > 0 || answers.some((a) => a.syntax)) return "excluded-syntax";
+/**
+ * Compares `resolve` with the engines on a schema: one file, or a folder's files (`home` is the file a
+ * path-less golden error is in).
+ */
+export const compareResolve = (
+  files: readonly SchemaFile[],
+  answer: Record<EngineVersion, GoldenError[]>,
+  home: string = files[0]![0],
+): Outcome => {
+  const diagnosed = prismaSchema.diagnoseFiles(files.map(([path, text]) => ({ path, text })));
+  const answers = ENGINE_VERSIONS.map((v) => answerOf(answer[v], home));
+  if (diagnosed.errors.length > 0 || answers.some((a) => a.syntax)) return "excluded-syntax";
   if (answers.some((a) => a.excluded)) return "excluded-config";
   if (answers.every((a) => a.semantic.length === 0 && a.relations)) return "excluded-relations";
-  const { errors, warnings } = resolve(ast);
-  for (const line of answers.flatMap((a) => a.preview))
-    if (!warnings.some((w) => w.start.row === line)) return { mismatch: `no preview warning on line ${line}` };
+  const resolved = resolve(diagnosed.schema);
+  const at = ({ path, error }: { path: string; error: { start: { row: number } } }) => `${path}:${error.start.row}`;
+  const warnings = resolved.warnings.map(at);
+  for (const place of answers.flatMap((a) => a.preview))
+    if (!warnings.includes(place)) return { mismatch: `no preview warning at ${place}` };
   const verdicts = answers.map((a) => (a.semantic.length > 0 ? true : a.relations ? null : false));
-  const lines = answers.flatMap((a) => a.semantic);
-  const ours = errors.length > 0;
-  const first = errors[0];
+  const places = answers.flatMap((a) => a.semantic);
+  const first = resolved.errors[0];
   if (verdicts.includes(true) && verdicts.includes(false)) return "version-difference";
   if (verdicts.includes(true)) {
-    if (!ours) return { mismatch: `the engines report a semantic error on line ${lines.join(", ")}; we report none` };
-    if (!lines.includes(first!.start.row))
+    if (first === undefined)
+      return { mismatch: `the engines report a semantic error at ${places.join(", ")}; we report none` };
+    if (!places.includes(at(first)))
       return {
-        mismatch: `the engines' semantic errors are on lines ${lines.join(", ")}; ours: ${first!.start.row}: ${first!.msg}`,
+        mismatch: `the engines' semantic errors are at ${places.join(", ")}; ours: ${at(first)}: ${first.error.msg}`,
       };
     return "agreed-invalid";
   }
   if (verdicts.includes(null)) return "excluded-relations";
-  if (ours) return { mismatch: `the engines accept; we report ${first!.start.row}: ${first!.msg}` };
+  if (first !== undefined) return { mismatch: `the engines accept; we report ${at(first)}: ${first.error.msg}` };
   return "agreed-valid";
 };
 
 describe("the semantic differential: mutants (engine answers from verdicts.golden.json)", () => {
   const golden = readGolden();
-  const outcomes = allMutants().map((mutant) => [mutant, compareResolve(mutant.text, golden[mutant.id]!)] as const);
+  const outcomes = allMutants().map(
+    (mutant) =>
+      [
+        mutant,
+        compareResolve(mutant.files ?? [[mutant.source, mutant.text]], golden[mutant.id]!, mutant.source),
+      ] as const,
+  );
 
   it("agrees with the engines on every mutant", () => {
     const mismatches = outcomes
@@ -191,17 +220,28 @@ describe("the semantic differential: mutants (engine answers from verdicts.golde
   });
 
   it("pins the counts", () => {
-    const counts: Record<string, number> = {};
-    for (const [, o] of outcomes) {
-      const key = typeof o === "object" ? "mismatch" : o;
-      counts[key] = (counts[key] ?? 0) + 1;
-    }
-    expect(counts).toEqual({
+    const tally = (single: boolean) => {
+      const counts: Record<string, number> = {};
+      for (const [mutant, o] of outcomes) {
+        if ((mutant.files === undefined) !== single) continue;
+        const key = typeof o === "object" ? "mismatch" : o;
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+      return counts;
+    };
+    expect(tally(true)).toEqual({
       "agreed-invalid": 283,
       "agreed-valid": 373,
       "excluded-config": 158,
       "excluded-relations": 55,
       "excluded-syntax": 1181,
+    });
+    expect(tally(false)).toEqual({
+      "agreed-invalid": 85,
+      "agreed-valid": 59,
+      "excluded-config": 22,
+      "excluded-relations": 22,
+      "excluded-syntax": 312,
     });
   });
 });

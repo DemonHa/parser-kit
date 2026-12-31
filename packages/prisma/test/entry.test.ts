@@ -80,13 +80,18 @@ describe("@parser-kit/prisma/resolve", () => {
   it("types resolve and its model", async () => {
     const { resolve } = await import("../src/resolve/index");
     type R = typeof import("../src/resolve/index");
-    expectTypeOf(resolve).toEqualTypeOf<
-      (document: PrismaDocument) => {
-        model: import("../src/resolve/index").PrismaModel;
-        errors: ParseError[];
-        warnings: ParseError[];
-      }
-    >();
+    type Model = import("../src/resolve/index").PrismaModel;
+    expectTypeOf(resolve).parameter(0).toEqualTypeOf<PrismaDocument | import("../src/index").PrismaSchemaFiles>();
+    expectTypeOf(() => resolve({} as PrismaDocument)).returns.toEqualTypeOf<{
+      model: Model;
+      errors: ParseError[];
+      warnings: ParseError[];
+    }>();
+    expectTypeOf(() => resolve({} as import("../src/index").PrismaSchemaFiles)).returns.toEqualTypeOf<{
+      model: Model;
+      errors: import("../src/index").FileError[];
+      warnings: import("../src/index").FileError[];
+    }>();
     type M = import("../src/resolve/index").PrismaModel;
     expectTypeOf<keyof M>().toEqualTypeOf<"datasource" | "generators" | "models" | "views" | "types" | "enums">();
     expectTypeOf<M["models"][number]>().toEqualTypeOf<import("../src/resolve/index").ResolvedModel>();

@@ -54,6 +54,18 @@ export const SEMANTIC: readonly SemanticEntry[] = [
   { id: "names/reserved-model", category: "names", line: 5, text: pg("model PrismaClient {\n  id Int @id\n}\n") },
   { id: "names/reserved-enum", category: "names", line: 5, text: pg("enum async {\n  A\n}\n") },
   { id: "names/scalar-model", category: "names", line: 5, text: pg("model String {\n  id Int @id\n}\n") },
+  {
+    id: "names/two-datasources",
+    category: "names",
+    line: 5,
+    text: pg('datasource other {\n  provider = "postgresql"\n}\n'),
+  },
+  {
+    id: "names/duplicate-generator",
+    category: "names",
+    line: 8,
+    text: pg('generator g {\n  provider = "x"\n}\ngenerator g {\n  provider = "y"\n}\n'),
+  },
   { id: "names/duplicate-ct-field", category: "names", line: 7, text: mongo("type T {\n  a Int\n  a String\n}\n") },
   // Types
   { id: "types/unknown", category: "types", line: 7, text: pg("model A {\n  id Int @id\n  b Nope\n}\n") },

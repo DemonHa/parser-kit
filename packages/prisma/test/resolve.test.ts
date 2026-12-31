@@ -426,10 +426,58 @@ describe("the resolve entry", () => {
   });
 });
 
+describe("schema folders", () => {
+  const folder = (...files: [string, string][]) =>
+    resolve(prismaSchema.parseFiles(files.map(([path, text]) => ({ path, text }))));
+
+  it("resolves names across files, as one namespace", () => {
+    const { model, errors } = folder(
+      ["a.prisma", pg("model A {\n  id Int @id\n  e E\n}\n")],
+      ["b.prisma", "enum E {\n  X\n}\n"],
+    );
+    expect(errors).toEqual([]);
+    expect(model.models[0]!.fields[1]).toMatchObject({ kind: "enum", type: "E" });
+    expect(model.models[0]!.source.path).toBe("a.prisma");
+    expect(model.enums[0]!.source.path).toBe("b.prisma");
+  });
+
+  it("reports a duplicate across files in the second file, with its path", () => {
+    const { errors } = folder(
+      ["a.prisma", pg("model A {\n  id Int @id\n}\n")],
+      ["b.prisma", "model A {\n  id Int @id\n}\n"],
+    );
+    expect(errors.map((e) => [e.path, e.error.start.row, e.error.msg])).toEqual([
+      ["b.prisma", 1, "The model A can't be declared: model A already is"],
+    ]);
+  });
+
+  it("gives errors and warnings in file order, then by position", () => {
+    const { errors, warnings } = folder(
+      ["a.prisma", "model A {\n  id Int @id\n  x Nope\n}\n"],
+      ["b.prisma", pg("model B {\n  id Int @id\n  y Nope\n}\nview V {\n  id Int @unique\n}\n")],
+    );
+    expect(errors.map((e) => [e.path, e.error.start.row])).toEqual([
+      ["a.prisma", 3],
+      ["b.prisma", 7],
+    ]);
+    expect(warnings.map((e) => [e.path, e.error.start.row])).toEqual([["b.prisma", 9]]);
+  });
+
+  it("allows one datasource across the files", () => {
+    const { errors } = folder(["a.prisma", pg("")], ["b.prisma", pg("")]);
+    expect(errors.map((e) => [e.path, e.error.start.row, e.error.msg])).toEqual([
+      ["a.prisma", 1, "A schema has one datasource; this is one of 2"],
+      ["b.prisma", 1, "A schema has one datasource; this is one of 2"],
+      ["b.prisma", 1, "The datasource db is declared twice"],
+    ]);
+  });
+});
+
 describe("recovered trees", () => {
   it("never throws on diagnose's tree of any mutant, rejected ones included", async () => {
     const { allMutants } = await import("./oracle/mutants");
     for (const mutant of allMutants())
-      expect(() => resolve(prismaSchema.diagnose(mutant.text).ast), mutant.id).not.toThrow();
+      for (const [, text] of mutant.files ?? [[mutant.source, mutant.text]])
+        expect(() => resolve(prismaSchema.diagnose(text).ast), mutant.id).not.toThrow();
   });
 });

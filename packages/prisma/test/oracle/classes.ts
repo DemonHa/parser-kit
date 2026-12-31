@@ -100,6 +100,11 @@ export const RULES: readonly Rule[] = [
   ],
   [/^Error validating enum `[^`]*`: The enum name `[^`]*` is invalid\. It is a reserved name\./, semantic("names")],
   [/^"[^"]*" is a reserved scalar type name and cannot be used\.$/, semantic("names")],
+  [/^Error validating datasource `[^`]*`: You defined more than one datasource\./, semantic("names")],
+  [
+    /^The (source|generator) "[^"]*" cannot be defined because a \1 with that name already exists\.$/,
+    semantic("names"),
+  ],
 
   // Types. Composite types outside MongoDB look like a connector check, but resolve() mirrors it: the provider is known and the check is cheap.
   [/^Error validating: Composite types are not supported on \w+\.$/, semantic("types")],
