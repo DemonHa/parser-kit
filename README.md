@@ -52,6 +52,7 @@ grammar.parse("answer 42");    // → ParseError: Expected ":" but found "42"
 | [`@parser-kit/core`](packages/core) | The toolkit: lexer, combinators, Pratt engine, grammars |
 | [`@parser-kit/sql`](packages/sql) | A typed SQL parser and printer built on the kit, one subpath per dialect: PostgreSQL 17 (`@parser-kit/sql/postgres`, also the package root), MySQL 8.4 / 8.0 (`@parser-kit/sql/mysql`), SQLite 3.55 / 3.39 (`@parser-kit/sql/sqlite`) and SQL Server 2022 / 2019 (`@parser-kit/sql/sqlserver`): DDL, DML, queries and whole psql, pg_dump, mysql client, mysqldump, sqlite3 CLI and sqlcmd scripts. Benchmarked against [`node-sql-parser`](https://www.npmjs.com/package/node-sql-parser); its [README](packages/sql/README.md) has the PostgreSQL coverage survey and the benchmark results |
 | [`@parser-kit/dbml`](packages/dbml) | A typed [DBML](https://dbml.dbdiagram.io/docs/) parser built on the kit (`dbml.parse(text)`): `Project`, `Table`, `Ref`, `Enum`, indexes and checks, `TableGroup`, sticky notes, `TablePartial`, `records`, `Dep` (lineage), `DiagramView`, `Metadata`, `use` / `reuse` imports and front matter, with error recovery in `dbml.diagnose`, multi-file loading through a host you supply (`dbml.diagnoseWorkspace`), a semantic pass, `resolve` (`@parser-kit/dbml/resolve`), to `@dbml/core`'s model and validation errors, and a printer, `stringify` (`@parser-kit/dbml/print`), back to DBML text. Held to [`@dbml/core`](https://www.npmjs.com/package/@dbml/core) by a differential test and benchmarked against it; its [README](packages/dbml/README.md) lists the differences and the results |
+| [`@parser-kit/prisma`](packages/prisma) | A typed [Prisma Schema Language](https://www.prisma.io/docs/orm/prisma-schema) parser built on the kit (`prismaSchema.parse(text)`): `datasource`, `generator`, `model`, `enum`, composite `type` and `view` blocks and every attribute, comments kept, with error recovery in `prismaSchema.diagnose`, schema folders (`prismaSchema.parseFiles`), a semantic pass, `resolve` (`@parser-kit/prisma/resolve`), to the schema's model, relations included, with Prisma's validation errors, and a printer, `stringify` (`@parser-kit/prisma/print`), laid out as `prisma format` lays it out. Held to Prisma's own schema engine by a differential test, with no WASM or engine binary; its [README](packages/prisma/README.md) lists the differences |
 
 ## Example grammars
 
@@ -62,7 +63,7 @@ Two real grammars double as the kit's genericity and integration tests — and t
 
 ## Using with AI coding agents
 
-The repository is also a Claude Code plugin marketplace. Its `parser-kit` plugin holds three [Agent Skills](https://agentskills.io), `parser-kit-core`, `parser-kit-sql` and `parser-kit-dbml`, that teach a coding agent to use the packages in your project: when to reach for each one, the workflow, the API, the pitfalls and how to test. They point the agent at the package README in `node_modules`, which matches your installed version.
+The repository is also a Claude Code plugin marketplace. Its `parser-kit` plugin holds four [Agent Skills](https://agentskills.io), `parser-kit-core`, `parser-kit-sql`, `parser-kit-dbml` and `parser-kit-prisma`, that teach a coding agent to use the packages in your project: when to reach for each one, the workflow, the API, the pitfalls and how to test. They point the agent at the package README in `node_modules`, which matches your installed version.
 
 In Claude Code:
 
@@ -78,22 +79,22 @@ For an agent without skill support, paste this into your project's `AGENTS.md` (
 ```markdown
 ## parser-kit
 
-This project uses @parser-kit/sql (PostgreSQL, MySQL, SQLite and SQL Server parser, printer and formatter), @parser-kit/dbml (DBML parser and printer)
-and/or @parser-kit/core (parser toolkit). Before writing code against them, read
+This project uses @parser-kit/sql (PostgreSQL, MySQL, SQLite and SQL Server parser, printer and formatter), @parser-kit/dbml (DBML parser and printer),
+@parser-kit/prisma (Prisma schema parser and printer) and/or @parser-kit/core (parser toolkit). Before writing code against them, read
 node_modules/@parser-kit/<package>/README.md, which matches the installed version, and the installed type
 declarations. Don't guess AST shapes: check the README's AST section ("AST conventions" in sql,
-"The AST at a glance" in dbml), and compare trees in tests with stripSpans from @parser-kit/core.
+"The AST at a glance" in dbml and prisma), and compare trees in tests with stripSpans from @parser-kit/core.
 ```
 
 ## Development
 
 ```sh
 pnpm install
-pnpm test          # core unit tests, @parser-kit/sql, @parser-kit/dbml, @parser-kit/prisma (private), js-lite, the .claude hook and the agent skills
+pnpm test          # core unit tests, @parser-kit/sql, @parser-kit/dbml, @parser-kit/prisma, js-lite, the .claude hook, the agent skills and the esbuild bundle check
 pnpm types:check
 pnpm lint
 pnpm build
-pnpm bench         # @parser-kit/sql vs node-sql-parser, @parser-kit/dbml vs @dbml/core
+pnpm bench         # @parser-kit/sql vs node-sql-parser, @parser-kit/dbml vs @dbml/core, @parser-kit/prisma vs the Prisma engine and @mrleebo/prisma-ast
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

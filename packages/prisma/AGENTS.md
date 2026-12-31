@@ -5,15 +5,16 @@ specific to this package. Read `../dbml/AGENTS.md` too: this package is built li
 unless this file says otherwise. `../core/AGENTS.md` has the kit's internals and grammar-authoring gotchas.
 
 A typed parser for the Prisma Schema Language (PSL), built on `@parser-kit/core` and held to Prisma's own schema
-engine. **It is private (`"private": true`, version `0.0.0`) until its ship slice**: no changeset, no skill, no
-`exports` map and no `verify-packages.sh` entry until then (`.changeset/config.json` has `privatePackages: false`, so
-changesets neither versions nor publishes it). Until then `scripts/prisma-sizes.sh` (after `pnpm build`) prints each
-entry's min+gz size, measured as `verify-packages.sh` measures a published package's, from a local pack; nothing
-enforces them. The target is the PSL that the Prisma 6.19 and 7.10 engines accept.
+engine. It is published like dbml: three entries (`.`, `./resolve`, `./print`) in its `exports` map, pinned by
+`test/entry.test.ts`; a changeset for every user-visible change; its agent skill
+(`plugins/parser-kit/skills/parser-kit-prisma/`) updated in the same PR as a public-API or documented-behaviour change;
+and its tarball, imports and size budgets checked by `scripts/verify-packages.sh` (raising a budget is called out in
+the PR). `README.md` is the npm page; `test/readme.test.ts` runs its examples. The target is the PSL that the Prisma
+6.19 and 7.10 engines accept.
 
 ## Layout
 
-- `src/` — the published code, once it ships.
+- `src/` — the published code.
   - `index.ts` — the parse-only entry: `prismaSchema` (`parse`, `diagnose`, `parseFiles`, `diagnoseFiles`),
     `prismaLexer`, `PrismaTokenType`, the AST's types and the schema-folder types. `prismaSchema` and the lexer are
     built on first use, so a bare import builds nothing (`test/lazy-entry.test.ts`).
@@ -203,7 +204,7 @@ enforces them. The target is the PSL that the Prisma 6.19 and 7.10 engines accep
   counted; an `attributes` error on a datasource or
   generator line, a value of the wrong kind in configuration, counts as `config`). Its counts are pinned; there is no allowlisted
   difference yet (one would be an R-n entry, with its reason, there and in the README); the composite-cycle walk's,
-  which no engine answer can show, is in the README.
+  which no engine answer can show, is the README's R-1.
 - **Every intended difference from the engine** goes in the differential's allowlist (`DIFFERENCES` in
   `test/acceptance.test.ts`) with a reason and in the README's "Differences from Prisma" list. The differential's
   summary test pins its counts; a moved number is called out in the PR.

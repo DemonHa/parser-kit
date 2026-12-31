@@ -18,6 +18,9 @@ const SOURCES: Record<string, string> = {
   "@parser-kit/core/print": "packages/core/src/print/index.ts",
   "@parser-kit/sql": "packages/sql/src/index.ts",
   "@parser-kit/dbml": "packages/dbml/src/index.ts",
+  "@parser-kit/prisma": "packages/prisma/src/index.ts",
+  "@parser-kit/prisma/resolve": "packages/prisma/src/resolve/index.ts",
+  "@parser-kit/prisma/print": "packages/prisma/src/print/index.ts",
 };
 for (const dialect of ["postgres", "mysql", "sqlite", "sqlserver"]) {
   SOURCES[`@parser-kit/sql/${dialect}`] = `packages/sql/src/${dialect}/index.ts`;
@@ -87,6 +90,7 @@ describe("esbuild ESM bundles (const rewritten to var)", () => {
     ["@parser-kit/sql/sqlserver", "sqlserver", "select 1;"],
     ["@parser-kit/sql/sqlserver/parser", "sqlserver", "select 1;"],
     ["@parser-kit/dbml", "dbml", "Table users {\n  id int [pk]\n}\n"],
+    ["@parser-kit/prisma", "prismaSchema", "model User {\n  id Int @id\n}\n"],
   ];
   it.each(STATEMENTS)("load %s and parse one statement", async (entry, name, text) => {
     const mod = await bundleAndImport(`
@@ -94,5 +98,19 @@ describe("esbuild ESM bundles (const rewritten to var)", () => {
       export const parsed = ${name}.parse(${JSON.stringify(text)});
     `);
     expect(mod.parsed).toBeTruthy();
+  });
+
+  // The other Prisma entries aren't parsers: each is bundled with the parser and used on its tree.
+  it("load @parser-kit/prisma/resolve and /print and use them on a parsed schema", async () => {
+    const mod = await bundleAndImport(`
+      import { prismaSchema } from "@parser-kit/prisma";
+      import { resolve } from "@parser-kit/prisma/resolve";
+      import { stringify } from "@parser-kit/prisma/print";
+      const doc = prismaSchema.parse("model User {\\n  id Int @id\\n}\\n");
+      export const models = resolve(doc).model.models.map((model) => model.name).join();
+      export const printed = stringify(doc);
+    `);
+    expect(mod.models).toBe("User");
+    expect(mod.printed).toBe("model User {\n  id Int @id\n}\n");
   });
 });

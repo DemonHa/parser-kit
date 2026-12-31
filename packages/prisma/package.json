@@ -1,8 +1,21 @@
 {
   "name": "@parser-kit/prisma",
   "version": "0.0.0",
-  "private": true,
-  "description": "A typed Prisma Schema Language parser built on @parser-kit/core. Work in progress: private until its first release.",
+  "description": "A typed Prisma Schema Language parser and printer built on @parser-kit/core: datasource, generator, model, enum, type and view blocks and every attribute to a span-annotated AST with comments, with error recovery and schema folders, a resolve() pass to the semantic model (relations included) with Prisma's validation errors, and back to text laid out as prisma format lays it out. Held to Prisma's own schema engine.",
+  "keywords": [
+    "prisma",
+    "prisma-schema",
+    "schema.prisma",
+    "psl",
+    "parser",
+    "ast",
+    "schema",
+    "orm",
+    "database",
+    "lexer",
+    "formatter",
+    "typescript"
+  ],
   "license": "MIT",
   "author": "DemonHa",
   "repository": {
@@ -10,10 +23,66 @@
     "url": "git+https://github.com/DemonHa/parser-kit.git",
     "directory": "packages/prisma"
   },
+  "homepage": "https://github.com/DemonHa/parser-kit/tree/main/packages/prisma#readme",
+  "bugs": "https://github.com/DemonHa/parser-kit/issues",
   "type": "module",
   "sideEffects": false,
   "engines": {
     "node": ">=18"
+  },
+  "main": "./build/cjs/index.js",
+  "module": "./build/esm/index.js",
+  "types": "./build/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./build/esm/index.d.ts",
+        "default": "./build/esm/index.js"
+      },
+      "require": {
+        "types": "./build/cjs/index.d.ts",
+        "default": "./build/cjs/index.js"
+      }
+    },
+    "./resolve": {
+      "import": {
+        "types": "./build/esm/resolve/index.d.ts",
+        "default": "./build/esm/resolve/index.js"
+      },
+      "require": {
+        "types": "./build/cjs/resolve/index.d.ts",
+        "default": "./build/cjs/resolve/index.js"
+      }
+    },
+    "./print": {
+      "import": {
+        "types": "./build/esm/print/index.d.ts",
+        "default": "./build/esm/print/index.js"
+      },
+      "require": {
+        "types": "./build/cjs/print/index.d.ts",
+        "default": "./build/cjs/print/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "resolve": [
+        "./build/cjs/resolve/index.d.ts"
+      ],
+      "print": [
+        "./build/cjs/print/index.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "build",
+    "src",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "rm -rf build && pnpm run build:esm && pnpm run build:cjs && node scripts/write-dist-pkgjson.mjs",

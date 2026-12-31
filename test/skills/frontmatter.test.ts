@@ -195,7 +195,7 @@ describe("sync-skill-versions.mjs", () => {
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
 
-  /** A fixture repo: three packages at the given versions and a copy of the real skills. */
+  /** A fixture repo: the packages at the given versions and a copy of the real skills. */
   const fixture = (versions: Record<string, string>) => {
     const root = mkdtempSync(join(tmpdir(), "skills-sync-"));
     dirs.push(root);

@@ -20,11 +20,11 @@ const GENERATED = join(ROOT, "test/skills/.generated");
 const RUNTIME = join(ROOT, "test/skills/runtime.ts");
 const MAX_FRAGMENTS = 4;
 /** Fence languages a skill may use besides `ts`; only `ts` blocks are run. */
-const OTHER_LANGS = new Set(["sh", "json", "sql", "dbml", "markdown", "text"]);
+const OTHER_LANGS = new Set(["sh", "json", "sql", "dbml", "prisma", "markdown", "text"]);
 
 /** The import specifiers consumers can use: every package's `exports`, but `./package.json`. */
 const PUBLIC_ENTRIES = new Set(
-  ["core", "sql", "dbml"].flatMap((dir) => {
+  ["core", "sql", "dbml", "prisma"].flatMap((dir) => {
     const manifest = JSON.parse(readFileSync(join(ROOT, "packages", dir, "package.json"), "utf8"));
     return Object.keys(manifest.exports)
       .filter((key) => key !== "./package.json")
