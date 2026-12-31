@@ -3,7 +3,7 @@ import { mysql } from "../src/mysql/index";
 import { postgres } from "../src/postgres/index";
 import { sqlite } from "../src/sqlite/index";
 import { sqlserver } from "../src/sqlserver/index";
-import { checkReturns, type Recovering } from "./harness/bounded";
+import { checkEachReturns, type Recovering } from "./harness/bounded";
 import { CONSTRUCTS, PREFIXES } from "./unterminated-cases";
 
 // Input that ends inside a lexical construct, in every dialect, through all
@@ -26,8 +26,12 @@ const DIALECTS: [string, Recovering][] = [
 describe("every dialect returns on input that ends inside a construct", () => {
   for (const [name, dialect] of DIALECTS) {
     it(name, () => {
-      for (const prefix of PREFIXES)
-        for (const construct of CONSTRUCTS) checkReturns(name, dialect, prefix + construct);
+      // One watchdog per batch of calls, not per call (see `checkEachReturns`): a thread per call
+      // made this run ten times slower on a loaded machine than alone.
+      const cases = PREFIXES.flatMap((prefix, p) =>
+        CONSTRUCTS.map((construct, c) => ({ text: prefix + construct, from: `prefix ${p + 1}, construct ${c + 1}` })),
+      );
+      checkEachReturns(name, dialect, cases);
     });
   }
 });
