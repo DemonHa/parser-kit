@@ -1,6 +1,6 @@
 {
   "name": "@parser-kit/prisma",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A typed Prisma Schema Language parser and printer built on @parser-kit/core: datasource, generator, model, enum, type and view blocks and every attribute to a span-annotated AST with comments, with error recovery and schema folders, a resolve() pass to the semantic model (relations included) with Prisma's validation errors, and back to text laid out as prisma format lays it out. Held to Prisma's own schema engine.",
   "keywords": [
     "prisma",

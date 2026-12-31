@@ -4,12 +4,12 @@ description: "Parse Prisma schemas (schema.prisma, the Prisma Schema Language) i
 license: MIT
 metadata:
   package: "@parser-kit/prisma"
-  package-version: "0.0.0"
+  package-version: "0.1.0"
 ---
 
 # Using @parser-kit/prisma
 
-`@parser-kit/prisma` (unreleased) is a typed Prisma Schema Language (PSL) parser built on `@parser-kit/core`. It reads the PSL that Prisma 6.19 and 7.10 accept and returns a **syntax tree**, comments included, in which nothing is resolved. A second entry, `@parser-kit/prisma/resolve`, reads a tree into the schema's model and reports Prisma's validation errors, and a third, `@parser-kit/prisma/print`, prints a tree back as `prisma format` lays it out. It is held to Prisma's own engine by a differential test, and needs no WASM, engine binary or file system.
+`@parser-kit/prisma` (since 0.1.0) is a typed Prisma Schema Language (PSL) parser built on `@parser-kit/core`. It reads the PSL that Prisma 6.19 and 7.10 accept and returns a **syntax tree**, comments included, in which nothing is resolved. A second entry, `@parser-kit/prisma/resolve`, reads a tree into the schema's model and reports Prisma's validation errors, and a third, `@parser-kit/prisma/print`, prints a tree back as `prisma format` lays it out. It is held to Prisma's own engine by a differential test, and needs no WASM, engine binary or file system.
 
 ## Read first
 
@@ -21,14 +21,14 @@ metadata:
 
 | Export | What it is |
 |---|---|
-| `prismaSchema.parse(text)` (unreleased) | A `PrismaDocument` (`{ type: "document", members, span }`), or throws the first `ParseError` |
-| `prismaSchema.diagnose(text)` (unreleased) | `{ ast: PrismaDocument, errors: ParseError[] }`; recovers and never throws |
-| `prismaSchema.parseFiles(files)` (unreleased) | A schema folder (`prismaSchemaFolder`) from the files you pass (`PrismaSourceFile[]`, `{ path, text }`; the package reads no files): `PrismaSchemaFiles`, `{ files: PrismaFile[] }` with `{ path, ast }`, or throws the first error of the first file that has one |
-| `prismaSchema.diagnoseFiles(files)` (unreleased) | `{ schema: PrismaSchemaFiles, errors: FileError[] }`, each error `{ path, error }` |
-| `prismaLexer` (unreleased) | The lexer, comments included, for highlighters; tokens are typed `PrismaTokenType` |
-| AST types (unreleased) | `PrismaDocument`, `TopMember`, `Datasource`, `Generator`, `Model`, `View`, `CompositeType`, `Enum`, `Field`, `FieldAttribute`, `BlockAttribute`, `Expression`, `Comment`, … (type-only) |
-| `resolve(doc)`, `resolve(files)` (unreleased) | From `@parser-kit/prisma/resolve`: `{ model: PrismaModel, errors, warnings }`; `ParseError`s for a document, `FileError`s for a folder; never throws |
-| `stringify(doc, options?)` (unreleased) | From `@parser-kit/prisma/print`: PSL text, as `prisma format` writes it; `StringifyOptions` are `indent` and `align`; throws `NotPrintableError` (with a `reason`) for a hand-built tree no PSL text gives |
+| `prismaSchema.parse(text)` (since 0.1.0) | A `PrismaDocument` (`{ type: "document", members, span }`), or throws the first `ParseError` |
+| `prismaSchema.diagnose(text)` (since 0.1.0) | `{ ast: PrismaDocument, errors: ParseError[] }`; recovers and never throws |
+| `prismaSchema.parseFiles(files)` (since 0.1.0) | A schema folder (`prismaSchemaFolder`) from the files you pass (`PrismaSourceFile[]`, `{ path, text }`; the package reads no files): `PrismaSchemaFiles`, `{ files: PrismaFile[] }` with `{ path, ast }`, or throws the first error of the first file that has one |
+| `prismaSchema.diagnoseFiles(files)` (since 0.1.0) | `{ schema: PrismaSchemaFiles, errors: FileError[] }`, each error `{ path, error }` |
+| `prismaLexer` (since 0.1.0) | The lexer, comments included, for highlighters; tokens are typed `PrismaTokenType` |
+| AST types (since 0.1.0) | `PrismaDocument`, `TopMember`, `Datasource`, `Generator`, `Model`, `View`, `CompositeType`, `Enum`, `Field`, `FieldAttribute`, `BlockAttribute`, `Expression`, `Comment`, … (type-only) |
+| `resolve(doc)`, `resolve(files)` (since 0.1.0) | From `@parser-kit/prisma/resolve`: `{ model: PrismaModel, errors, warnings }`; `ParseError`s for a document, `FileError`s for a folder; never throws |
+| `stringify(doc, options?)` (since 0.1.0) | From `@parser-kit/prisma/print`: PSL text, as `prisma format` writes it; `StringifyOptions` are `indent` and `align`; throws `NotPrintableError` (with a `reason`) for a hand-built tree no PSL text gives |
 
 The object is `prismaSchema`, not `prisma` (apps name their `PrismaClient` `prisma`). Its methods don't use `this`, so `const { parse } = prismaSchema` works. `ParseError`, `stripSpans` and `createInputStream` come from `@parser-kit/core`; if you import them, add `@parser-kit/core` to your dependencies in a range that matches the one `@parser-kit/prisma` declares, so `instanceof ParseError` sees one class.
 
@@ -52,13 +52,13 @@ The object is `prismaSchema`, not `prisma` (apps name their `PrismaClient` `pris
 
 ## Resolving
 
-`resolve(doc)` from `@parser-kit/prisma/resolve` (unreleased) returns `{ model, errors, warnings }`. `model` is a `PrismaModel`: `datasource` (`provider`, `schemas`, `relationMode`), `generators`, `models` and `views` (each `ResolvedModel`: `name`, `dbName` from `@@map`, `schema`, `fields`, `primaryKey`, `indexes`, `documentation`, `ignored`), composite `types`, `enums` (values with their `dbName`) and `relations`. A field has `kind`, `type`, `list`, `optional`, `id`, `unique`, `default` (a `DefaultValue`: literals, enum values, lists, functions with their arguments), `nativeType` (`{ name, args }`) and `relation`, its index in `model.relations`. A relation has Prisma's `name` (`@relation("x")`, or the model names sorted and joined by `To`), `kind` (`"one-to-one"`, `"one-to-many"`, `"many-to-many"`), its two `ends` (the side with `fields` and `references` first), `onDelete` / `onUpdate` in effect (Prisma's defaults when not written), `map`, and an implicit many-to-many's `joinTable` (`_PostToTag`). Every entity has `source: { path, span }`; the model keeps no AST nodes.
+`resolve(doc)` from `@parser-kit/prisma/resolve` (since 0.1.0) returns `{ model, errors, warnings }`. `model` is a `PrismaModel`: `datasource` (`provider`, `schemas`, `relationMode`), `generators`, `models` and `views` (each `ResolvedModel`: `name`, `dbName` from `@@map`, `schema`, `fields`, `primaryKey`, `indexes`, `documentation`, `ignored`), composite `types`, `enums` (values with their `dbName`) and `relations`. A field has `kind`, `type`, `list`, `optional`, `id`, `unique`, `default` (a `DefaultValue`: literals, enum values, lists, functions with their arguments), `nativeType` (`{ name, args }`) and `relation`, its index in `model.relations`. A relation has Prisma's `name` (`@relation("x")`, or the model names sorted and joined by `To`), `kind` (`"one-to-one"`, `"one-to-many"`, `"many-to-many"`), its two `ends` (the side with `fields` and `references` first), `onDelete` / `onUpdate` in effect (Prisma's defaults when not written), `map`, and an implicit many-to-many's `joinTable` (`_PostToTag`). Every entity has `source: { path, span }`; the model keeps no AST nodes.
 
 `errors` are the engine's semantic errors (unknown types, duplicate names, bad attributes and arguments, missing ids, defaults that don't fit, database-name clashes, the relation rules), sorted by position; for a folder (`resolve(prismaSchema.parseFiles(files))`) they are `FileError`s in file order. `warnings` mark preview features (views, partial indexes, shard keys, extensions), never errors. A bad item is reported and left out; the model is only guaranteed consistent when there are no errors. `resolve()` doesn't check native types per connector, connector capabilities or datasource and generator configuration (`url`, `env()`): see the README's "What `resolve()` doesn't check".
 
 ## Printing
 
-`stringify(doc)` from `@parser-kit/prisma/print` (unreleased) writes the tree as `prisma format` would for the same tree: columns aligned per group, one blank line between blocks, comments kept. Options: `indent` (spaces, or a string such as `"\t"`; default 2) and `align` (default `true`; `false` writes one space between columns). It only lays out: unlike `format`, it never sorts attributes or adds a missing back-relation field. A parsed tree prints to text that parses back to the same tree. For a hand-built tree (spans optional), a value no PSL text gives throws `NotPrintableError`, with a stable `reason` (`bad-name`, `bad-string`, …).
+`stringify(doc)` from `@parser-kit/prisma/print` (since 0.1.0) writes the tree as `prisma format` would for the same tree: columns aligned per group, one blank line between blocks, comments kept. Options: `indent` (spaces, or a string such as `"\t"`; default 2) and `align` (default `true`; `false` writes one space between columns). It only lays out: unlike `format`, it never sorts attributes or adds a missing back-relation field. A parsed tree prints to text that parses back to the same tree. For a hand-built tree (spans optional), a value no PSL text gives throws `NotPrintableError`, with a stable `reason` (`bad-name`, `bad-string`, …).
 
 ## Limits
 
