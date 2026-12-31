@@ -83,43 +83,44 @@ const compare = (text: string, answer: EngineAnswer, normalised = true): Outcome
   const { errors } = prismaSchema.diagnose(text);
   const first = errors[0];
   const lines = ENGINE_VERSIONS.map((version) => syntaxLine(answer[version]));
-  if (lines[0] !== null && lines[1] === null) {
-    const hidden = hiddenFrom7(text, normalised);
-    const seen6 = answer["6"].filter(([line, m]) => classify(m).class === "syntax" && !hidden.has(line));
-    if (seen6.length === 0) {
-      // Every syntax error 6 reports is on a line 7 never saw: 6's verdict stands for both.
-      if (first === undefined)
-        return { kind: "mismatch", detail: `6 rejects at line ${lines[0]} (hidden from 7); we accept` };
-      if (first.start.row !== lines[0])
-        return {
-          kind: "mismatch",
-          detail: `6's first syntax error is on line ${lines[0]} (hidden from 7); ours: ${first.message}`,
-        };
-      return { kind: "hidden-from-7" };
-    }
-  }
-  if ((lines[0] === null) !== (lines[1] === null)) {
+
+  // What we are held to: the line of the engines' first syntax error (null: they accept), and what an
+  // agreement is counted as.
+  let reference: { line: number | null; label: "agreed" | "hidden-from-7" | "version-difference" };
+  const hidden = hiddenFrom7(text, normalised);
+  if (
+    lines[0] !== null &&
+    lines[1] === null &&
+    answer["6"].every(([line, message]) => classify(message).class !== "syntax" || hidden.has(line))
+  ) {
+    // Every syntax error 6 reports is on a line 7 never saw: 6's verdict stands for both.
+    reference = { line: lines[0] ?? null, label: "hidden-from-7" };
+  } else if ((lines[0] === null) !== (lines[1] === null)) {
     // The engines disagree: we accept the union.
-    return first === undefined
-      ? { kind: "version-difference" }
-      : { kind: "mismatch", detail: `engines disagree, and we reject: ${first.message}` };
+    reference = { line: null, label: "version-difference" };
+  } else {
+    const rejecting = lines.filter((line): line is number => line !== null);
+    reference = { line: rejecting.length === 0 ? null : Math.min(...rejecting), label: "agreed" };
   }
-  const engineLine = lines[0] ?? lines[1] ?? null;
-  if (engineLine === null) {
-    if (first === undefined) return { kind: "agreed" };
+
+  const { line, label } = reference;
+  if (line === null) {
+    if (first === undefined) return { kind: label };
     const difference = DIFFERENCES.find((d) => d.ours(first));
     if (difference !== undefined) return { kind: "difference", id: difference.id };
-    return { kind: "mismatch", detail: `the engines accept; we report ${first.message}` };
+    return { kind: "mismatch", detail: `the reference accepts (${label}); we report ${first.message}` };
   }
-  const both = Math.min(...lines.filter((line): line is number => line !== null));
-  if (first === undefined) return { kind: "mismatch", detail: `the engines reject at line ${both}; we accept` };
-  if (first.start.row < both) {
+  if (first === undefined)
+    return { kind: "mismatch", detail: `the engines reject at line ${line} (${label}); we accept` };
+  if (first.start.row === line) return { kind: label };
+  if (first.start.row < line) {
     const difference = DIFFERENCES.find((d) => d.orLater === true && d.ours(first));
     if (difference !== undefined) return { kind: "difference", id: difference.id };
   }
-  if (first.start.row !== both)
-    return { kind: "mismatch", detail: `the engines' first syntax error is on line ${both}; ours: ${first.message}` };
-  return { kind: "agreed" };
+  return {
+    kind: "mismatch",
+    detail: `the engines' first syntax error is on line ${line} (${label}); ours: ${first.message}`,
+  };
 };
 
 const loaded = loadEngines();
@@ -153,6 +154,18 @@ describe("the allowlist", () => {
   ])("matches %j as D-2 when the engines reject it later, on line %i", (text, line) => {
     const bad: GoldenError = [line, "Error validating: This line is not a valid definition within a generator."];
     expect(compare(text, { "6": [bad], "7": [bad] })).toEqual({ kind: "difference", id: "D-2" });
+  });
+
+  it("matches D-2 where only Prisma 6 rejects (an object, which 7 reads): the union accepts", () => {
+    const text = 'generator g { /* a\n  provider = "x"\n  x = { a: 1 } // */\n}\n';
+    const bad: GoldenError = [3, "Error validating: This line is not a valid definition within a generator."];
+    expect(compare(text, { "6": [bad], "7": [] })).toEqual({ kind: "difference", id: "D-2" });
+  });
+
+  it("matches D-2 where only Prisma 6 rejects, on a line hidden from 7", () => {
+    const text = 'datasource d { /* a\n  provider = "postgresql" // */\n  url = env("X") bad\n}\n';
+    const bad: GoldenError = [3, "Error validating: This line is not a valid definition within a datasource."];
+    expect(compare(text, { "6": [bad], "7": [] })).toEqual({ kind: "difference", id: "D-2" });
   });
 });
 
