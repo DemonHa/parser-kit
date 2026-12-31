@@ -165,6 +165,8 @@ export interface SchemaDocument {
 
 /** Every span in a tree, mapped to its file's index: what reports and sources take their file from. */
 const indexSpans = (files: readonly SchemaDocument[]): ((span: Span) => number) => {
+  // Every span of a single document is in its one file: nothing to walk.
+  if (files.length <= 1) return () => 0;
   const indexes = new WeakMap<object, number>();
   const walk = (node: unknown, index: number): void => {
     if (node === null || typeof node !== "object") return;
@@ -172,7 +174,8 @@ const indexSpans = (files: readonly SchemaDocument[]): ((span: Span) => number) 
       for (const item of node) walk(item, index);
       return;
     }
-    for (const [key, value] of Object.entries(node)) {
+    for (const key in node) {
+      const value = (node as Record<string, unknown>)[key];
       if (key === "span" && value !== null && typeof value === "object") indexes.set(value, index);
       else walk(value, index);
     }

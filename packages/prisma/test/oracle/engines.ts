@@ -35,6 +35,8 @@ export interface Engine {
   validate(files: readonly SchemaFile[]): EngineError[];
   /** `get_dmmf`'s result, parsed. Throws the engine's error on an invalid schema. */
   dmmf(files: readonly SchemaFile[]): any;
+  /** `get_dmmf`'s result as the engine returns it, a JSON text (for the benches, which don't time parsing it). */
+  dmmfText(files: readonly SchemaFile[]): string;
   /** `prisma format` on each file, in the input order. */
   format(files: readonly SchemaFile[]): SchemaFile[];
 }
@@ -75,32 +77,36 @@ const engineError = (thrown: unknown): string => {
   return text;
 };
 
-const wrap = (version: EngineVersion, wasm: Wasm, packageVersion: string): Engine => ({
-  version,
-  packageVersion,
-  validate(files) {
+const wrap = (version: EngineVersion, wasm: Wasm, packageVersion: string): Engine => {
+  const dmmfText = (files: readonly SchemaFile[]): string => {
     try {
-      wasm.validate(JSON.stringify({ prismaSchema: files, noColor: true }));
-      return [];
-    } catch (thrown) {
-      return parseErrors(engineError(thrown));
-    }
-  },
-  dmmf(files) {
-    try {
-      return JSON.parse(wasm.get_dmmf(JSON.stringify({ prismaSchema: files, noColor: true })));
+      return wasm.get_dmmf(JSON.stringify({ prismaSchema: files, noColor: true }));
     } catch (thrown) {
       throw new Error(engineError(thrown));
     }
-  },
-  format(files) {
-    const params = JSON.stringify({
-      textDocument: { uri: "file:/dev/null" },
-      options: { tabSize: 2, insertSpaces: true },
-    });
-    return JSON.parse(wasm.format(JSON.stringify(files), params));
-  },
-});
+  };
+  return {
+    version,
+    packageVersion,
+    validate(files) {
+      try {
+        wasm.validate(JSON.stringify({ prismaSchema: files, noColor: true }));
+        return [];
+      } catch (thrown) {
+        return parseErrors(engineError(thrown));
+      }
+    },
+    dmmf: (files) => JSON.parse(dmmfText(files)),
+    dmmfText,
+    format(files) {
+      const params = JSON.stringify({
+        textDocument: { uri: "file:/dev/null" },
+        options: { tabSize: 2, insertSpaces: true },
+      });
+      return JSON.parse(wasm.format(JSON.stringify(files), params));
+    },
+  };
+};
 
 export type Loaded = { ok: true; engines: Record<EngineVersion, Engine> } | { ok: false; reason: string };
 

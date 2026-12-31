@@ -18,7 +18,7 @@ pnpm test
 | `packages/core` | `@parser-kit/core` — the published toolkit |
 | `packages/sql` | `@parser-kit/sql` — the published SQL parser, one directory per dialect under `src/`. Shipped: postgres, mysql, sqlite, sqlserver (each exported as its object, `postgres`, `mysql`, `sqlite` or `sqlserver`, on its subpath `@parser-kit/sql/<dialect>` and the parse-only `/<dialect>/parser`; the root re-exports PostgreSQL alone). Plus its benchmarks, coverage batteries and dump corpora |
 | `packages/dbml` | `@parser-kit/dbml` — the published DBML parser and printer, one grammar module per construct under `src/grammar/`, plus its corpus, parity goldens, differential test against `@dbml/core` and benchmarks |
-| `packages/prisma` | `@parser-kit/prisma` — a Prisma schema parser in progress. Private (`"private": true`, no changesets) until its ship slice; so far the lexer, the grammar (config blocks, models, enums, composite types, views and attributes), schema folders (`parseFiles`, `diagnoseFiles`), the printer, `resolve()` for declarations (the `./resolve` entry), and the Prisma engine oracle, its corpus and its verdict golden (see "Prisma oracle" below) |
+| `packages/prisma` | `@parser-kit/prisma` — a Prisma schema parser in progress. Private (`"private": true`, no changesets) until its ship slice; so far the lexer, the grammar (config blocks, models, enums, composite types, views and attributes), schema folders (`parseFiles`, `diagnoseFiles`), the printer, `resolve()` for declarations (the `./resolve` entry), the Prisma engine oracle, its corpus and its verdict golden (see "Prisma oracle" below), and benchmarks against the Prisma engine and `@mrleebo/prisma-ast` |
 | `examples/js-lite` | A JavaScript subset. Not published |
 | `plugins/parser-kit` | The Claude Code plugin (marketplace in `.claude-plugin/`) with agent skills for the packages' users. `test/skills/` tests it; the rules are in `AGENTS.md` under "Agent skills" |
 
@@ -40,7 +40,7 @@ pnpm types:check   # tsc --noEmit across every package
 pnpm lint          # biome
 pnpm lint:fix
 pnpm build         # tsc → packages/{core,sql,dbml,prisma}/build/{esm,cjs}
-pnpm bench         # @parser-kit/sql vs node-sql-parser, @parser-kit/dbml vs @dbml/core
+pnpm bench         # @parser-kit/sql vs node-sql-parser, @parser-kit/dbml vs @dbml/core, @parser-kit/prisma vs the Prisma engine and @mrleebo/prisma-ast
 pnpm oracle:mysql  # the MySQL server oracle; needs docker, or MYSQL_ORACLE_84 / MYSQL_ORACLE_80
 pnpm oracle:sqlite  # the SQLite engine oracle, in-process (Node >= 22); --update rewrites its goldens
 pnpm oracle:sqlserver  # the SQL Server oracle; needs docker and SQLSERVER_ORACLE_ACCEPT_EULA=1, or SQLSERVER_ORACLE_2022 / _2019 with SQLSERVER_ORACLE_SQLCMD
@@ -88,7 +88,7 @@ pnpm bench:merge packages/sql/bench/mysql.bench.ts  # refresh one file's entries
 
 Keep bench group names free of counts and sizes taken from the data (`whole corpus`, not `whole corpus (120 documents)`); code constants and generator targets are fine (`bulk INSERT (10000 rows)`, `generated schema: ~1000 lines`): `bench:compare` matches rows by name, so a name that changes with the corpus loses its baseline row.
 
-Absolute numbers drift with machine load — trust the ratios against the incumbents (node-sql-parser, @dbml/core) and the compare deltas over raw `hz`. Benchmarks don't run in CI.
+Absolute numbers drift with machine load — trust the ratios against the incumbents (node-sql-parser, @dbml/core, the Prisma engine, @mrleebo/prisma-ast) and the compare deltas over raw `hz`. Benchmarks don't run in CI.
 
 ## MySQL oracle
 

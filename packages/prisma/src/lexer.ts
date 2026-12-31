@@ -48,14 +48,45 @@ const takeIf = (stream: InputStream, test: (char: string) => boolean): string | 
 // a digit follow (`1.5`); any other word is an identifier (`my-field`, `1abc`, `a-1`). A number's
 // value is its source text; the grammar decodes it. `1e3` is one identifier, which the grammar
 // rejects as a value, as the engine (which reads the number `1`, then junk) rejects it.
+//
+// The start class is a regular expression, so the lexer skips this reader for ASCII characters that
+// can't start a word without calling it; it takes every non-ASCII unit, and `read` declines one that
+// isn't a letter (or a surrogate pair that is one) without consuming it. ASCII characters, nearly all
+// of a schema, are answered from tables; the rest go through `isIdStart` and `isIdPart`.
+const WORD_START = /[0-9A-Za-z\u0080-\uffff]/;
+const asciiTable = (test: (char: string) => boolean): Uint8Array => {
+  const table = new Uint8Array(128);
+  for (let code = 0; code < 128; code++) table[code] = +test(String.fromCharCode(code));
+  return table;
+};
+let startAscii: Uint8Array | undefined;
+let partAscii: Uint8Array | undefined;
+
 const wordReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.custom("ident", {
-  startsWith: (char) => isIdStart(char) || isHighSurrogate(char),
+  startsWith: WORD_START,
   display: "a name",
   read: (stream) => {
-    let text = takeIf(stream, isIdStart);
-    if (text === null) return null;
-    for (let char = takeIf(stream, isIdPart); char !== null; char = takeIf(stream, isIdPart)) text += char;
-    if (!/^[0-9]+$/.test(text)) return text;
+    startAscii ??= asciiTable(isIdStart);
+    partAscii ??= asciiTable(isIdPart);
+    let text = "";
+    let digits = true;
+    for (;;) {
+      const unit = stream.peek();
+      const code = unit.charCodeAt(0);
+      if (code < 128) {
+        if (!(text === "" ? startAscii : partAscii)[code]) break;
+        if (code < 48 || code > 57) digits = false;
+        text += stream.next();
+        continue;
+      }
+      if (unit === "") break;
+      const char = takeIf(stream, text === "" ? isIdStart : isIdPart);
+      if (char === null) break;
+      digits = false;
+      text += char;
+    }
+    if (text === "") return null;
+    if (!digits) return text;
     return { type: "number", value: text + fraction(stream) };
   },
 });
@@ -93,6 +124,25 @@ const negativeReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.custom("
   },
 });
 
+// --- Long token text ---
+
+// A token's text built from its UTF-16 units: a string grown a character at a time makes a heap object
+// per character, which a long string or comment pays for in garbage collection. Plain numbers in an
+// array don't, and the text is made once, in chunks small enough for `String.fromCharCode`'s arguments.
+class TextBuffer {
+  private readonly codes: number[] = [];
+  add(text: string): void {
+    for (let i = 0; i < text.length; i++) this.codes.push(text.charCodeAt(i));
+  }
+  toString(): string {
+    const { codes } = this;
+    if (codes.length <= 4096) return String.fromCharCode(...codes);
+    let text = "";
+    for (let i = 0; i < codes.length; i += 4096) text += String.fromCharCode(...codes.slice(i, i + 4096));
+    return text;
+  }
+}
+
 // --- Strings ---
 
 // `"…"`, decoded as the engine decodes it (JSON's rules): no raw control characters (U+0000–U+001F, a
@@ -109,7 +159,7 @@ const stringReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.custom("st
   read: (stream) => {
     const start = stream.position();
     stream.next();
-    let value = "";
+    const value = new TextBuffer();
     let problem: { msg: string; start: Position; end: Position } | null = null;
     const flag = (msg: string, at: Position) => {
       problem ??= { msg, start: at, end: stream.position() };
@@ -133,13 +183,17 @@ const stringReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.custom("st
         stream.next();
         break;
       }
-      const at = stream.position();
       if (char !== "\\") {
-        stream.next();
-        if (char < " ") flag(`Unescaped control character U+${hex4(char)} in a string`, at);
-        value += char;
+        // A position only where a problem needs one: most characters are plain.
+        if (char < " ") {
+          const at = stream.position();
+          stream.next();
+          flag(`Unescaped control character U+${hex4(char)} in a string`, at);
+        } else stream.next();
+        value.add(char);
         continue;
       }
+      const at = stream.position();
       stream.next();
       // Any character may follow the backslash, a line break included (the engine's string goes on
       // to the next line then); only the escapes it decodes are valid.
@@ -153,19 +207,19 @@ const stringReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.custom("st
               : `Unknown escape sequence "\\${escaped}": write a backslash as "\\\\"`,
             at,
           );
-        } else value += decoded;
+        } else value.add(decoded);
         continue;
       }
       const first = hex(at);
       if (first === null) continue;
       if (first < 0xd800 || first > 0xdfff) {
-        value += String.fromCharCode(first);
+        value.add(String.fromCharCode(first));
         continue;
       }
       // A surrogate: a high one must be followed by a `\u` escape of a low one.
       const second = first <= 0xdbff && takeSeq(stream, "\\u") ? hex(at) : null;
       if (second !== null && second >= 0xdc00 && second <= 0xdfff) {
-        value += String.fromCharCode(first, second);
+        value.add(String.fromCharCode(first, second));
         continue;
       }
       flag(`Invalid unicode escape sequence: a UTF-16 surrogate escape must be followed by its pair`, at);
@@ -174,7 +228,7 @@ const stringReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.custom("st
       const { msg, start: from, end } = problem;
       return stream.croak(msg, from, end);
     }
-    return value;
+    return value.toString();
   },
 });
 
@@ -210,9 +264,9 @@ const lineCommentReader = (type: "comment" | "docComment", marker: string, displ
         }
         stream.next();
       }
-      let value = "";
-      while (!stream.eof() && stream.peek() !== "\n" && stream.peek() !== "\r") value += stream.next();
-      return value;
+      const value = new TextBuffer();
+      while (!stream.eof() && stream.peek() !== "\n" && stream.peek() !== "\r") value.add(stream.next());
+      return value.toString();
     },
   });
 
@@ -231,7 +285,7 @@ const blockCommentReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.cust
       return null;
     }
     stream.next();
-    let value = "";
+    const value = new TextBuffer();
     let lineEnd = false;
     for (;;) {
       if (stream.eof()) {
@@ -246,9 +300,9 @@ const blockCommentReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.cust
       const char = stream.next();
       if (char === "*" && stream.peek() === "/") {
         stream.next();
-        return value;
+        return value.toString();
       }
-      value += char;
+      value.add(char);
     }
   },
 });
@@ -268,9 +322,28 @@ const carriageReturnReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.cu
   },
 });
 
-// --- The lexer ---
+// --- Punctuation ---
 
 const PUNCTUATION = ["{", "}", "(", ")", "[", "]", ",", ":", "=", "?", ".", "@", "@@", "\n"];
+
+// The punctuation, read as the lexer's punctuation table would read it (the longest token: `@@`
+// before `@`), but by a reader: the lexer tries readers before the table, so the tokens that make up
+// half of a schema are read without walking the table's trie. The table stays in the definition, for
+// its label.
+const punctuationReader: Reader<PrismaTokenType> = /* @__PURE__ */ readers.custom("punc", {
+  startsWith: "{}()[],:=?.@\n",
+  display: "punctuation",
+  read: (stream) => {
+    const char = stream.next();
+    if (char === "@" && stream.peek() === "@") {
+      stream.next();
+      return "@@";
+    }
+    return char;
+  },
+});
+
+// --- The lexer ---
 
 let definition: LexerDef<PrismaTokenType> | undefined;
 
@@ -280,14 +353,17 @@ let definition: LexerDef<PrismaTokenType> | undefined;
  */
 export const prismaLexerDef = (): LexerDef<PrismaTokenType> => {
   definition ??= {
+    // No two readers start with the same character but the comments' `/`, so the most frequent
+    // tokens' readers come first.
     readers: [
+      wordReader,
+      punctuationReader,
       carriageReturnReader,
       lineCommentReader("docComment", "///", "a doc comment"),
       lineCommentReader("comment", "//", "a comment"),
       blockCommentReader,
       stringReader,
       negativeReader,
-      wordReader,
     ],
     punctuation: { type: "punc", tokens: PUNCTUATION, display: "punctuation" },
     whitespace: WHITESPACE,

@@ -86,13 +86,17 @@ export const topDocumentation = (document: PrismaDocument): Map<object, string |
     if (member.type === "comment") comments.push(member);
     else comments.push(...member.documentation);
   }
-  const runs = runsOf(comments);
+  // The first run that ends on each row: a block's documentation run ends on the row above it.
+  const endingOn = new Map<number, Comment[]>();
+  for (const run of runsOf(comments)) {
+    const row = run[run.length - 1]!.span.end.row;
+    if (!endingOn.has(row)) endingOn.set(row, run);
+  }
   const result = new Map<object, string | null>();
   let pending: Comment[] | null = null;
   for (const member of document.members) {
     if (member.type === "comment") continue;
-    const row = member.span.start.row;
-    const run = runs.find((r) => r[r.length - 1]!.span.end.row === row - 1);
+    const run = endingOn.get(member.span.start.row - 1);
     if (run !== undefined) pending = run;
     if (member.type === "datasource" || member.type === "generator") continue;
     result.set(member, pending === null ? null : runText(pending));

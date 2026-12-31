@@ -7,7 +7,9 @@ unless this file says otherwise. `../core/AGENTS.md` has the kit's internals and
 A typed parser for the Prisma Schema Language (PSL), built on `@parser-kit/core` and held to Prisma's own schema
 engine. **It is private (`"private": true`, version `0.0.0`) until its ship slice**: no changeset, no skill, no
 `exports` map and no `verify-packages.sh` entry until then (`.changeset/config.json` has `privatePackages: false`, so
-changesets neither versions nor publishes it). The target is the PSL that the Prisma 6.19 and 7.10 engines accept.
+changesets neither versions nor publishes it). Until then `scripts/prisma-sizes.sh` (after `pnpm build`) prints each
+entry's min+gz size, measured as `verify-packages.sh` measures a published package's, from a local pack; nothing
+enforces them. The target is the PSL that the Prisma 6.19 and 7.10 engines accept.
 
 ## Layout
 
@@ -42,6 +44,13 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
     body table, blocks, the document) and `index.ts`. It imports only the AST's types, `../text` and
     `@parser-kit/core/print` (`print-grammar.test.ts` checks that). See "The printer" below.
   - The root `vitest.config.ts` aliases `@parser-kit/prisma`, `/resolve` and `/print`.
+- `bench/` — the benchmarks (`pnpm bench`, rows in `bench-baseline.json`), against Prisma 7's engine (`validate`,
+  `get_dmmf`) and `@mrleebo/prisma-ast` (`incumbent.ts` says what each measures): `prisma.bench.ts` on the corpus,
+  `prisma.large.bench.ts` on generated schemas of about 1k, 5k and 17k lines and two long tokens, from
+  `generate.ts` (deterministic; `withErrors` adds a syntax error to every nth model). `test/generated.test.ts`
+  holds the generated schema to what the benches assume: clean here and in both engines, in `format`'s layout,
+  and `withErrors`'s errors on the engines' lines. The lexer reads ASCII words from tables and builds long token
+  text in a number buffer (`TextBuffer`): keep both when changing it, and compare `pnpm bench:compare`.
 - `test/` — vitest, one file per area (`lexer`, `config`, `model`, `enum`, `attribute`, `comment`, `recovery`,
   `entry`, `lazy-entry`, `files`, `parity` with `parity.*.golden.json` and `malformed.ts`, `lexer-reference` over
   `lexer-samples.ts` and the corpus, and `acceptance`, the differential against the engines, over what `covered.ts`
