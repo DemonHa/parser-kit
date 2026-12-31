@@ -47,6 +47,10 @@ describe("classify", () => {
     });
   });
 
+  it("classes only the sort-order token message as semantic, not every engine parser error", () => {
+    expect(() => classify("Unexpected token. Expected one of: identifier")).toThrow(/no rule in classes\.ts covers/);
+  });
+
   it("throws on a message no rule covers", () => {
     expect(() => classify("Something entirely new happened.")).toThrow(/no rule in classes\.ts covers/);
   });

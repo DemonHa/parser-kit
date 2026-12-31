@@ -161,7 +161,7 @@ export const RULES: readonly Rule[] = [
   ],
   [/^Error parsing attribute "@@?\w+": The `\w+` argument is missing a value\.$/, semantic("attributes")],
   [/^No such argument\.$/, semantic("attributes")],
-  [/^Unexpected token\. Expected one of: /, semantic("attributes")],
+  [/^Unexpected token\. Expected one of: Asc, Desc$/, semantic("attributes")],
   [/^Argument "\w+" is missing\.$/, semantic("attributes")],
 ];
 

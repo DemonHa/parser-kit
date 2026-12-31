@@ -10,7 +10,9 @@ import type { Ctx, TT } from "./common";
 //     part of that one error. After a bad line that leaves a `{` open (`model A B {`, `foo {`), its
 //     body is part of the error too: up to the line that starts with `}`, a block keyword resumes only
 //     at the very start of its line, so an indented field named `type` or `model` starts nothing
-//     (`skipToBlock`).
+//     (`skipToBlock`). The engine reads an unknown `foo { … }` block as one error, but a failed
+//     header's body line by line (an error per line, and an indented `type T {` block as a block);
+//     skipping that body keeps one error instead of a cascade, and the first error is the engine's.
 //
 // Each layer records the error with `report`, which returns false under `parse`, so the error is
 // rethrown there and `parse` still stops at the first one. A line has at most one error: lexer
@@ -65,9 +67,11 @@ const startsLine = (token: Token<TT>, lineBreak: Token<TT> | null): boolean =>
  * end of the input. Lexer errors on the way are dropped.
  *
  * When the bad line left a `{` open (a failed header, `model A B {`, or an unknown block, `foo {`), its body
- * is part of the error, as the engine reads such a block as one: up to the line that starts with `}`, a
- * block keyword resumes only where it starts its line with no space before it, so an indented field
- * named `type`, `model` or `view` in that body doesn't start a block.
+ * is part of the error: up to the line that starts with `}`, a block keyword resumes only where it
+ * starts its line with no space before it, so an indented field named `type`, `model` or `view` in that
+ * body doesn't start a block. The engine reads an unknown `foo { … }` block as one error, as this does,
+ * but a failed header's body line by line; skipping it keeps one error instead of a cascade, and the
+ * first error stays the engine's.
  */
 export const skipToBlock = (ctx: Ctx, startsBlock: (token: Token<TT>) => boolean): void => {
   const first = skipRest(ctx);
