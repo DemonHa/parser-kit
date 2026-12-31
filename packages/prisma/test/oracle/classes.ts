@@ -74,6 +74,19 @@ export const RULES: readonly Rule[] = [
     connector,
   ],
   [/^Invalid model: MongoDB models require exactly one identity field annotated with @id$/, connector],
+  // Relations' connector checks, which resolve() leaves out. Named foreign keys must come before the broad
+  // `Error parsing attribute "@relation": ` relations rule below (the first match wins).
+  [/^Error validating: Invalid referential action: `\w+`\. Allowed values: \(/, connector],
+  [/^Error parsing attribute "@relation": Your provider does not support named foreign keys\.$/, connector],
+  [
+    /^Error validating: The argument `references` must refer to a unique criterion in the related model `[^`]*` using the same order of fields\./,
+    connector,
+  ],
+  [
+    /^Error validating: (A self-relation must have `onDelete` and `onUpdate`|Reference causes a cycle\.|When any of the records in models? )/,
+    connector,
+  ],
+  [/^Error validating: (Implicit|Embedded) many-to-many relations are not supported on \w+\./, connector],
 
   // Checks resolve() deliberately leaves out: native types per connector, constraint-name clashes.
   [/^Native type \w* is not supported for \w+ connector\.$/, notChecked],
@@ -183,6 +196,28 @@ export const RULES: readonly Rule[] = [
   ],
   [/^Error validating: Implicit many-to-many relations are not supported for views\.$/, semantic("relations")],
   [/^Argument "(fields|references)" is missing\.$/, semantic("relations")],
+  [
+    /^Error validating model "[^"]*": (Ambiguous (self )?relation detected|Unnamed self relation detected|Wrongly named (self )?relation detected)\./,
+    semantic("relations"),
+  ],
+  [
+    /^Error validating: The relation field `[^`]*` uses the scalar fields .* At least one of those fields is optional\./,
+    semantic("relations"),
+  ],
+  [
+    /^Error parsing attribute "@ignore": The relation field `[^`]*` on Model `[^`]*` must specify the `@ignore` attribute/,
+    semantic("relations"),
+  ],
+  [/^Error validating: Implicit many-to-many relations must always reference the id field /, semantic("relations")],
+  [
+    /^Error validating: Referential actions on (implicit|two-way embedded) many-to-many relations are not supported$/,
+    semantic("relations"),
+  ],
+  // The same text as an index's field named twice: so `keys`, for both.
+  [
+    /^Error validating model "[^"]*": The unique index definition refers to the field \w+ multiple times\.$/,
+    semantic("keys"),
+  ],
 
   // Defaults (`@updatedAt`'s type and arity among them).
   [/^Error parsing attribute "@updatedAt": Fields that are marked with @updatedAt /, semantic("defaults")],

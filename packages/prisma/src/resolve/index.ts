@@ -13,7 +13,7 @@ export type * from "./model";
 /**
  * Resolves a parsed document: its model (the datasource, generators, models, views, composite types and
  * enums, with their attributes read), its semantic errors and its warnings (constructs behind preview
- * features), each sorted by position. A bad item is reported and left out; relations come later.
+ * features), each sorted by position, and the relations between the models. A bad item is reported and left out.
  */
 export function resolve(document: PrismaDocument): { model: PrismaModel; errors: ParseError[]; warnings: ParseError[] };
 /**

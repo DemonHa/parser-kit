@@ -1,0 +1,27 @@
+// MongoDB's many-to-many: lists of ids on both sides, each naming its fields and references.
+
+datasource db {
+  provider = "mongodb"
+}
+
+model Student {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  courseIds String[] @db.ObjectId
+  courses   Course[] @relation(fields: [courseIds], references: [id])
+  mentorId  String?  @db.ObjectId
+  mentor    Mentor?  @relation(fields: [mentorId], references: [id])
+}
+
+model Course {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  title      String
+  studentIds String[]  @db.ObjectId
+  students   Student[] @relation(fields: [studentIds], references: [id])
+}
+
+model Mentor {
+  id       String    @id @default(auto()) @map("_id") @db.ObjectId
+  name     String
+  students Student[]
+}

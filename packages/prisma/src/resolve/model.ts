@@ -1,9 +1,11 @@
-// The resolved model `resolve()` returns: the schema's declarations with their attributes read, as
-// plain data. It keeps no AST nodes; each entity has a `source` (its path, and its span in the text).
-// The names are prefixed (`Resolved…`) so that they don't clash with the AST's (`Model`, `Field`, `Enum`).
+// The resolved model `resolve()` returns: the schema's declarations with their attributes read, and the
+// relations between its models, as plain data. It keeps no AST nodes; each entity has a `source` (its path,
+// and its span in the text), a relation through its ends. The names are prefixed (`Resolved…`) so that they
+// don't clash with the AST's (`Model`, `Field`, `Enum`).
 //
-// Relations (pairing, names, referential actions, the join tables) come with the relations slice: until
-// then a field whose type is a model or a view is `kind: "relation"` and carries only its type.
+// The model is only guaranteed consistent when `resolve()` reports no errors: a relation the engine's
+// validations never reached (an earlier error skips them; an ambiguous relation stops them) is kept unless a
+// check reported on it, so its `fields` and `references` may not match.
 
 import type { Span } from "@parser-kit/core";
 
@@ -20,6 +22,7 @@ export interface ResolvedDatasource {
   provider: string | null;
   /** `schemas = ["a", "b"]`; empty when absent. */
   schemas: string[];
+  /** `relationMode = "prisma"`, or the deprecated `referentialIntegrity`, which the engine still reads as its alias. */
   relationMode: "foreignKeys" | "prisma" | null;
   source: ResolvedSource;
 }
@@ -74,6 +77,8 @@ export interface ResolvedField {
   ignored: boolean;
   default: ResolvedDefault | null;
   nativeType: ResolvedNativeType | null;
+  /** On a relation field: its relation's index in `PrismaModel.relations`; null elsewhere, or when it is left out. */
+  relation: number | null;
   /** The engine's documentation (its DMMF `documentation`): see `packages/prisma/AGENTS.md`. */
   documentation: string | null;
   source: ResolvedSource;
@@ -161,7 +166,59 @@ export interface ResolvedEnum {
   source: ResolvedSource;
 }
 
-/** What `resolve()` makes of a schema. Each list is in source order. */
+export type ReferentialAction = "Cascade" | "Restrict" | "NoAction" | "SetNull" | "SetDefault";
+
+/** One relation field: its model, its arity and what its `@relation` wrote. */
+export interface ResolvedRelationEnd {
+  /** A model's or a view's name. */
+  model: string;
+  field: string;
+  list: boolean;
+  optional: boolean;
+  /** `fields: [a, b]`, as written; empty when absent. */
+  fields: string[];
+  /** `references: [id]`, as written; empty when absent. */
+  references: string[];
+  /** `onDelete:` as written on this end. */
+  onDelete: ReferentialAction | null;
+  /** `onUpdate:` as written on this end. */
+  onUpdate: ReferentialAction | null;
+  /** The relation field's. */
+  source: ResolvedSource;
+}
+
+/**
+ * A relation between two models (or a model and a view, or a model and itself): its two relation fields.
+ * An explicit many-to-many is two one-to-many relations to the join model, as in Prisma.
+ */
+export interface ResolvedRelation {
+  /** `@relation("x")`, or Prisma's default: the two model names, sorted, joined by `To` (`PostToUser`). */
+  name: string;
+  kind: "one-to-one" | "one-to-many" | "many-to-many";
+  self: boolean;
+  /**
+   * `ends[0]` is a one-to-one's or one-to-many's referencing side (the one that writes `fields` and
+   * `references`), `ends[1]` the other; for a many-to-many, `ends[0]` is the first by model name (then by
+   * field name, for a self-relation): its model is the join table's column A.
+   */
+  ends: [ResolvedRelationEnd, ResolvedRelationEnd];
+  /**
+   * In effect on the referencing side: written, else Prisma's default. `onUpdate` is Cascade; `onDelete` is
+   * SetNull, or Restrict when the relation is required (its field, or any of its `fields`), NoAction where the
+   * connector doesn't support Restrict (SQL Server with foreign keys). Null for a many-to-many.
+   */
+  onDelete: ReferentialAction | null;
+  onUpdate: ReferentialAction | null;
+  /** `map: "x"` on the referencing side: the foreign key's name. */
+  map: string | null;
+  /**
+   * An implicit many-to-many's table: `_` and the name (`_PostToTag`), with column A referencing `ends[0]`'s
+   * model's id and B `ends[1]`'s. Null otherwise, and for MongoDB's many-to-many, which writes lists of ids.
+   */
+  joinTable: string | null;
+}
+
+/** What `resolve()` makes of a schema. Each list is in source order, apart from `relations`. */
 export interface PrismaModel {
   datasource: ResolvedDatasource | null;
   generators: ResolvedGenerator[];
@@ -169,4 +226,6 @@ export interface PrismaModel {
   views: ResolvedModel[];
   types: ResolvedCompositeType[];
   enums: ResolvedEnum[];
+  /** In the engine's order: by relation field, in source order, each relation where it is first inferred. */
+  relations: ResolvedRelation[];
 }

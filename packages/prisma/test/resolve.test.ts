@@ -43,7 +43,7 @@ describe("the model", () => {
   it("reads a model's fields: kinds, types, list and optional", () => {
     const model = modelOf(
       pg(
-        'model A {\n  id Int @id\n  s String?\n  l Int[]\n  e E\n  b B?\n  u Unsupported("circle")\n}\nmodel B {\n  id Int @id\n  a A[]\n}\nenum E {\n  X\n}\n',
+        'model A {\n  id Int @id\n  s String?\n  l Int[]\n  e E\n  b B[]\n  u Unsupported("circle")\n}\nmodel B {\n  id Int @id\n  a A[]\n}\nenum E {\n  X\n}\n',
       ),
     );
     const fields = model.models[0]!.fields.map((f) => [f.name, f.kind, f.type, f.list, f.optional]);
@@ -52,7 +52,7 @@ describe("the model", () => {
       ["s", "scalar", "String", false, true],
       ["l", "scalar", "Int", true, false],
       ["e", "enum", "E", false, false],
-      ["b", "relation", "B", false, true],
+      ["b", "relation", "B", true, false],
       ["u", "unsupported", "circle", false, false],
     ]);
   });

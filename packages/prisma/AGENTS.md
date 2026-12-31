@@ -28,8 +28,9 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   - `resolve/` — the `./resolve` entry (`resolve()`, below): `index.ts` (the entry), `model.ts` (the resolved
     model's types, prefixed `Resolved…`), `resolve.ts` (the passes), `attributes.ts` (the attribute visitor and the
     argument coercions), `defaults.ts` (which `@default` fits which field), `documentation.ts` (the engine's
-    documentation), `errors.ts` (reporting and how messages show values) and `reserved.ts` (the engine's reserved
-    names). It imports the AST's types, never the grammar or the lexer (`test/resolve.test.ts` checks).
+    documentation), `errors.ts` (reporting and how messages show values), `relations.ts` (`@relation`'s arguments,
+    the engine's relation inference, the default referential actions and the relation validations) and `reserved.ts`
+    (the engine's reserved names). It imports the AST's types, never the grammar or the lexer (`test/resolve.test.ts` checks).
   - `files.ts` — schema folders (`prismaSchemaFolder`): `parseFiles` and `diagnoseFiles` over the files the caller
     passes (`PrismaSourceFile`: `path`, `text`; the package never reads a file system). Each file parses on its own,
     as in the engine (a block left open at a file's end doesn't run into the next), with its own rows; files keep
@@ -62,7 +63,8 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
     recorded errors against engine 7.
   - `oracle/` — the oracle harness (below).
   - `resolve.test.ts` — the model, documentation, each check's error, the preview warnings, and `resolve()` on
-    every mutant's recovered tree; `resolve.differential.test.ts` — the resolve differential (below), with
+    every mutant's recovered tree; `relations.test.ts` — relations: kinds, pairing, names, ends, join tables, the
+    default referential actions per provider and mode, `Field.relation`, and each relation error; `resolve.differential.test.ts` — the resolve differential (below), with
     `resolve/projection.ts` (the model in DMMF's shape) and `resolve/semantic.ts` (the `SEMANTIC` and `PREVIEW`
     entries).
 
@@ -167,20 +169,27 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   in order, so a tree edited after parsing doesn't read wrong blank lines. Strings are re-encoded from their value:
   the AST keeps no escapes.
 - **Syntax errors only in `diagnose`.** Semantic checks live in `resolve()` and mirror the engine's, and no more.
-- **`resolve()`** (declarations so far; relations are the next slice) ports the engine's passes in its order:
-  names, types, attributes (an attribute set is visited by name; what no visit takes is unknown, and an argument no
-  visit takes is not an argument), then the validations (unique criteria, keys with no fields, key client names, database-name clashes for models and enums,
-  composite types outside MongoDB and composite cycles, unknown default functions, native-type prefixes), which run only when nothing earlier failed, as
-  the engine returns early. A construct behind a preview feature gets a warning, never an error, and stops nothing.
+- **`resolve()`** ports the engine's passes in its order: names, types, attributes (an attribute set is visited by
+  name; what no visit takes is unknown, and an argument no visit takes is not an argument; `@relation`'s arguments
+  among them), the relation inference (`relations.ts`, always run: each relation field paired with its opposite by
+  explicit name and model, and the kind from the two arities), then the validations, which run only when nothing
+  earlier failed, as the engine returns early. They follow `validations.rs`'s order: composite cycles and composite
+  types outside MongoDB, unknown default functions, database-name clashes, then per model and view (models first)
+  its unique criterion and keys, its scalar fields (client names, native-type prefixes), its relation fields
+  (ambiguity, which **ends the validations** as the engine `return`s there, then client names and ignored related
+  models) and its indexes; enums' database names; then each relation's checks. Relation checks that depend on the
+  connector's capabilities are left out (classed `connector`); the relation mode is `relationMode`, or the deprecated
+  `referentialIntegrity` the engine still reads. A construct behind a preview feature gets a warning, never an error, and stops nothing.
   For a document, errors and warnings are plain `ParseError`s, sorted by position; for a schema folder
   (`PrismaSchemaFiles`, one namespace across its files) they are `FileError`s, in file order, then by position, and
   each entity's `source.path` is its file's. A bad item is reported and left out. The model holds no AST nodes.
 - **The resolve differential** (`test/resolve.differential.test.ts`), on both engines: every single-file covered
-  document and folder both accept resolves with no errors and projects onto `get_dmmf`'s datamodel (relation fields and
-  `isReadOnly` aside, until relations); every `SEMANTIC` entry, and every engine test both reject with this slice's
-  categories only, gets a `resolve` error on an engine's line; every `PREVIEW` entry a warning; on every mutant that
-  parses, `resolve` errs exactly when an engine has a semantic error of these categories (`config`, `connector`,
-  `not-checked` and relations-only answers are excluded and counted; an `attributes` error on a datasource or
+  document and folder both accept resolves with no errors and projects onto `get_dmmf`'s datamodel, relation fields and
+  `isReadOnly` included; every `SEMANTIC` entry, and every engine test both reject with semantic errors only, gets a
+  `resolve` error on an engine's line; every `PREVIEW` entry a warning; the default referential actions match those
+  the engines' cascade-cycle errors name (DMMF shows only written actions); on every mutant that parses, `resolve`
+  errs exactly when an engine has a semantic error (`config`, `connector` and `not-checked` answers are excluded and
+  counted; an `attributes` error on a datasource or
   generator line, a value of the wrong kind in configuration, counts as `config`). Its counts are pinned; there is no allowlisted
   difference yet (one would be an R-n entry, with its reason, there and in the README); the composite-cycle walk's,
   which no engine answer can show, is in the README.

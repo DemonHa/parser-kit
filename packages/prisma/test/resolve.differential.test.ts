@@ -25,7 +25,7 @@ const accepted = SINGLE_DOCUMENTS.filter(
 
 describe.skipIf(!loaded.ok)(`the DMMF differential${skipped}`, () => {
   it("compares every single-file document both engines accept", () => {
-    expect(accepted.length).toBe(61);
+    expect(accepted.length).toBe(64);
   });
 
   it("compares no document that uses a preview construct resolve keeps out of its model", () => {
@@ -109,6 +109,62 @@ describe.skipIf(!loaded.ok)(`the semantic differential: PREVIEW entries${skipped
   });
 });
 
+// 2b. The default referential actions. DMMF shows only the actions written on a field, and no verdict
+//     depends on the defaults, but one engine error names them: a cascade cycle (SQL Server, or
+//     `relationMode = "prisma"`) ends with "(Implicit default `onDelete`: `X`, and `onUpdate`: `Y`)", naming
+//     only a default that modifies. On self-relations, each probe's named actions must be the relation's in
+//     resolve()'s model, and an unnamed one NoAction or Restrict there (which `relations.test.ts` tells apart).
+
+const SELF = (optional: boolean, idType = "Int", id = "@id") =>
+  `model Node {\n  id       ${idType} ${id}\n  parentId ${idType}${optional ? "?" : ""}\n  parent   Node${optional ? "?" : ""} @relation("Tree", fields: [parentId], references: [id])\n  children Node[] @relation("Tree")\n}\n`;
+const probeSource = (provider: string, extra = "") => `datasource db {\n  provider = "${provider}"\n${extra}}\n\n`;
+const MONGO_ID = '@id @map("_id") @db.ObjectId';
+
+const DEFAULT_PROBES: readonly (readonly [string, string])[] = [
+  ["sqlserver, required", probeSource("sqlserver") + SELF(false)],
+  ["sqlserver, optional", probeSource("sqlserver") + SELF(true)],
+  [
+    "sqlserver with relationMode prisma, required",
+    probeSource("sqlserver", '  relationMode = "prisma"\n') + SELF(false),
+  ],
+  [
+    "sqlserver with referentialIntegrity prisma, required",
+    probeSource("sqlserver", '  referentialIntegrity = "prisma"\n') + SELF(false),
+  ],
+  [
+    "postgresql with relationMode prisma, optional",
+    probeSource("postgresql", '  relationMode = "prisma"\n') + SELF(true),
+  ],
+  [
+    "postgresql with relationMode prisma, required",
+    probeSource("postgresql", '  relationMode = "prisma"\n') + SELF(false),
+  ],
+  [
+    "mongodb, optional",
+    probeSource("mongodb") +
+      SELF(true, "String", MONGO_ID).replace("parentId String?", "parentId String? @db.ObjectId"),
+  ],
+];
+
+describe.skipIf(!loaded.ok)(`the default referential actions, from the engines' cycle errors${skipped}`, () => {
+  it.each(DEFAULT_PROBES)("%s", (_, text) => {
+    const { model, errors } = resolve(prismaSchema.parse(text));
+    expect(errors).toEqual([]);
+    const relation = model.relations[0]!;
+    for (const version of ENGINE_VERSIONS) {
+      const messages = live(text, version)
+        .map((e) => e.message)
+        .filter((m) => m.includes("Implicit default"));
+      expect(messages, `engine ${version}`).toHaveLength(1);
+      for (const action of ["onDelete", "onUpdate"] as const) {
+        const named = new RegExp(`\`${action}\`: \`(\\w+)\``).exec(messages[0]!)?.[1];
+        if (named !== undefined) expect(relation[action], `engine ${version}: ${action}`).toBe(named);
+        else expect(["NoAction", "Restrict"], `engine ${version}: ${action}`).toContain(relation[action]);
+      }
+    }
+  });
+});
+
 const ENGINE_TESTS = COVERED.filter(
   (d) => d.entry.group === "engine-tests" && d.syntaxValid && d.entry.verdict["7"] === "invalid",
 );
@@ -118,7 +174,7 @@ describe.skipIf(!loaded.ok)(`the semantic differential: engine tests${skipped}`,
   it.each(ENGINE_TESTS.map((d) => [d.name, d] as const))("%s", (name, document) => {
     const answers = ENGINE_VERSIONS.map((v) => live(document.text, v));
     const all = answers.flat();
-    if (!all.every((e) => e.class === "semantic" && e.category !== "relations")) {
+    if (!all.every((e) => e.class === "semantic")) {
       outcomes.set(name, "excluded");
       return;
     }
@@ -132,16 +188,15 @@ describe.skipIf(!loaded.ok)(`the semantic differential: engine tests${skipped}`,
   it("pins the counts", () => {
     const counts: Record<string, number> = {};
     for (const o of outcomes.values()) counts[o] = (counts[o] ?? 0) + 1;
-    expect(counts).toEqual({ "agreed-invalid": 14, excluded: 10 });
+    expect(counts).toEqual({ "agreed-invalid": 16, excluded: 8 });
   });
 });
 
 // 3. Mutants (engine answers from verdicts.golden.json): on every mutant that parses and that neither
 //    engine rejects as syntax, `resolve` reports an error exactly when an engine has a semantic error of
-//    this slice's categories, on one of those errors' lines; a preview error needs our warning on its
+//    any category, on one of those errors' lines; a preview error needs our warning on its
 //    line. Excluded and counted: a `config`, `connector` or `not-checked` error (the engine may stop
-//    early, and those checks are left out), and semantic errors that are all `relations` (the relations
-//    slice). Engines that disagree are a version difference: either verdict passes. A schema folder's
+//    early, and those checks are left out). Engines that disagree are a version difference: either verdict passes. A schema folder's
 //    mutants are resolved with their whole folder, and compared by file and line.
 
 type Outcome =
@@ -150,7 +205,6 @@ type Outcome =
   | "version-difference"
   | "excluded-syntax"
   | "excluded-config"
-  | "excluded-relations"
   | { mismatch: string };
 
 /**
@@ -170,8 +224,7 @@ const answerOf = (errors: GoldenError[], home: string, configLines: ReadonlySet<
   return {
     syntax: classes.some((c) => c.class === "syntax"),
     excluded: classes.some((c) => c.class === "config" || c.class === "connector" || c.class === "not-checked"),
-    semantic: classes.filter((c) => c.class === "semantic" && c.category !== "relations").map((c) => c.at),
-    relations: classes.some((c) => c.class === "semantic" && c.category === "relations"),
+    semantic: classes.filter((c) => c.class === "semantic").map((c) => c.at),
     preview: classes.filter((c) => c.class === "preview").map((c) => c.at),
   };
 };
@@ -194,13 +247,12 @@ export const compareResolve = (
   const answers = ENGINE_VERSIONS.map((v) => answerOf(answer[v], home, configLines));
   if (diagnosed.errors.length > 0 || answers.some((a) => a.syntax)) return "excluded-syntax";
   if (answers.some((a) => a.excluded)) return "excluded-config";
-  if (answers.every((a) => a.semantic.length === 0 && a.relations)) return "excluded-relations";
   const resolved = resolve(diagnosed.schema);
   const at = ({ path, error }: { path: string; error: { start: { row: number } } }) => `${path}:${error.start.row}`;
   const warnings = resolved.warnings.map(at);
   for (const place of answers.flatMap((a) => a.preview))
     if (!warnings.includes(place)) return { mismatch: `no preview warning at ${place}` };
-  const verdicts = answers.map((a) => (a.semantic.length > 0 ? true : a.relations ? null : false));
+  const verdicts = answers.map((a) => a.semantic.length > 0);
   const places = answers.flatMap((a) => a.semantic);
   const first = resolved.errors[0];
   if (verdicts.includes(true) && verdicts.includes(false)) return "version-difference";
@@ -213,7 +265,6 @@ export const compareResolve = (
       };
     return "agreed-invalid";
   }
-  if (verdicts.includes(null)) return "excluded-relations";
   if (first !== undefined) return { mismatch: `the engines accept; we report ${at(first)}: ${first.error.msg}` };
   return "agreed-valid";
 };
@@ -260,17 +311,15 @@ describe("the semantic differential: mutants (engine answers from verdicts.golde
       return counts;
     };
     expect(tally(true)).toEqual({
-      "agreed-invalid": 283,
-      "agreed-valid": 373,
-      "excluded-config": 158,
-      "excluded-relations": 55,
-      "excluded-syntax": 1181,
+      "agreed-invalid": 382,
+      "agreed-valid": 398,
+      "excluded-config": 163,
+      "excluded-syntax": 1257,
     });
     expect(tally(false)).toEqual({
-      "agreed-invalid": 85,
+      "agreed-invalid": 107,
       "agreed-valid": 59,
       "excluded-config": 22,
-      "excluded-relations": 22,
       "excluded-syntax": 312,
     });
   });

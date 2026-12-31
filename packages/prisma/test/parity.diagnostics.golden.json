@@ -300,6 +300,18 @@
     "errors": []
   },
   {
+    "name": "hand/relations-mongodb.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/relations-postgresql.prisma",
+    "errors": []
+  },
+  {
+    "name": "hand/relations-sqlserver.prisma",
+    "errors": []
+  },
+  {
     "name": "hand/resolve-mysql.prisma",
     "errors": []
   },

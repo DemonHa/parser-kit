@@ -144,8 +144,8 @@ describe.skipIf(!loaded.ok)(
       const counts: Record<string, number> = {};
       for (const outcome of outcomes.values()) counts[outcome] = (counts[outcome] ?? 0) + 1;
       expect({ documents: documents.length, ...counts }).toEqual({
-        documents: 95,
-        identical: 85,
+        documents: 98,
+        identical: 88,
         "F-1": 1,
         "left-out": 9,
       });

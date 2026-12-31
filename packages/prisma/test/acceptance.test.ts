@@ -244,7 +244,7 @@ describe("the acceptance differential: mutants (engine answers from verdicts.gol
   it("pins the counts", () => {
     const single = outcomes.filter(([mutant]) => mutant.files === undefined).map(([, outcome]) => outcome);
     const sets = outcomes.filter(([mutant]) => mutant.files !== undefined).map(([, outcome]) => outcome);
-    expect(tally(single)).toEqual({ agreed: 2034, "hidden-from-7": 13, "D-1": 3 });
+    expect(tally(single)).toEqual({ agreed: 2184, "hidden-from-7": 13, "D-1": 3 });
     expect(tally(sets)).toEqual({ agreed: 497, "hidden-from-7": 3 });
   });
 });
@@ -413,7 +413,7 @@ describe.skipIf(!loaded.ok)(
 
     it("pins the counts", () => {
       const single = SINGLE_DOCUMENTS.map((document) => live(document.name, [[document.name, document.text]]));
-      expect(tally(single)).toEqual({ agreed: 86 });
+      expect(tally(single)).toEqual({ agreed: 89 });
       expect(tally(COVERED_SETS.map((set) => live(set.name, set.files)))).toEqual({ agreed: 3 });
     });
   },

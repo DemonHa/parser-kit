@@ -1,0 +1,35 @@
+// Relations on SQL Server: NoAction is the default for a required relation, and self-relations break the
+// cascade cycle with NoAction.
+
+datasource db {
+  provider = "sqlserver"
+}
+
+model Customer {
+  id         Int        @id @default(autoincrement())
+  name       String     @db.NVarChar(200)
+  orders     Order[]
+  referrer   Customer?  @relation("Referrals", fields: [referrerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  referrerId Int?
+  referred   Customer[] @relation("Referrals")
+  account    Account?
+}
+
+model Account {
+  id         Int      @id @default(autoincrement())
+  customerId Int      @unique
+  customer   Customer @relation(fields: [customerId], references: [id])
+}
+
+model Order {
+  id         Int       @id @default(autoincrement())
+  customerId Int
+  customer   Customer  @relation(fields: [customerId], references: [id])
+  products   Product[]
+}
+
+model Product {
+  id     Int     @id @default(autoincrement())
+  sku    String  @unique @db.VarChar(40)
+  orders Order[]
+}
