@@ -13,8 +13,8 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
 
 - `src/` — the published code, once it ships.
   - `index.ts` — the parse-only entry: `prismaSchema` (`parse`, `diagnose`, `parseFiles`, `diagnoseFiles`),
-    `prismaLexer`, `PrismaTokenType`, the AST's types and the schema-folder types. `prismaSchema` and the lexer are built on first use, so a bare import builds nothing
-    (`test/lazy-entry.test.ts`).
+    `prismaLexer`, `PrismaTokenType`, the AST's types and the schema-folder types. `prismaSchema` and the lexer are
+    built on first use, so a bare import builds nothing (`test/lazy-entry.test.ts`).
   - `text.ts` — the lexical rules the lexer and (later) the printer share: word characters, whitespace, escapes,
     `isBareName`.
   - `lexer.ts` — the lexer (`prismaLexerDef()` builds its definition). Comments are tokens, not trivia: the grammar
@@ -31,8 +31,8 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
     the order given (duplicate paths included), and errors (`FileError`: `path`, `error`) come in that order, as the
     engine reports them. `parseFiles` throws the first of them. It takes `diagnose` from `index.ts`, so it builds
     nothing itself. Which names the files share is `resolve()`'s.
-  - To come, as in dbml: `print/` (the `./print` entry) and `resolve/` (the
-    `./resolve` entry). The root `vitest.config.ts` already aliases `@parser-kit/prisma`, `/resolve` and `/print`.
+  - To come, as in dbml: `print/` (the `./print` entry) and `resolve/` (the `./resolve` entry). The root
+    `vitest.config.ts` already aliases `@parser-kit/prisma`, `/resolve` and `/print`.
 - `test/` — vitest, one file per area (`lexer`, `config`, `model`, `enum`, `attribute`, `comment`, `recovery`,
   `entry`, `lazy-entry`, `files`, `parity` with `parity.*.golden.json` and `malformed.ts`, `lexer-reference` over
   `lexer-samples.ts` and the corpus, and `acceptance`, the differential against the engines, over what `covered.ts`
@@ -74,7 +74,8 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
 - **The verdict golden** (`verdicts.golden.json`, `verdicts.ts`): both engines' answers on every mutant, `[line,
   message]` per error, or `[line, message, path]` for an error in another file of a set than the mutated one.
   `pnpm test` reads it and never asks the engines about mutants; it fails when a mutant has no row or its hash
-  differs (its text's, or for a set file's mutant the whole set's: paths and texts in order), naming `pnpm oracle:prisma --update`. **Only `pnpm oracle:prisma --update`
+  differs (its text's, or for a set file's mutant the whole set's: paths and texts in order), naming
+  `pnpm oracle:prisma --update`. **Only `pnpm oracle:prisma --update`
   rewrites it** (`verdicts.oracle.test.ts`, run by `../../scripts/prisma-oracle.mjs`), never `pnpm test -- -u`.
   `--update` still fails on a pin mismatch, an engine that won't load, an unclassified message or too many mutants.
 

@@ -241,6 +241,19 @@ describe("the acceptance differential: mutants (engine answers from verdicts.gol
     expect(mismatches).toEqual([]);
   });
 
+  it("reports errors in the order the files were given, not by path, on both engines", () => {
+    if (!loaded.ok) throw new Error(loaded.reason);
+    const [, files] = INLINE_SETS.find(([name]) => name === "errors in both files, given in reverse path order")!;
+    for (const version of ENGINE_VERSIONS)
+      expect(
+        ask(loaded.engines[version], files).map((e) => [e.path, e.line]),
+        `engine ${version}`,
+      ).toEqual([
+        ["z.prisma", 3],
+        ["a.prisma", 4],
+      ]);
+  });
+
   it("pins the counts", () => {
     const single = outcomes.filter(([mutant]) => mutant.files === undefined).map(([, outcome]) => outcome);
     const sets = outcomes.filter(([mutant]) => mutant.files !== undefined).map(([, outcome]) => outcome);

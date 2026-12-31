@@ -1,5 +1,6 @@
 // The public surface of `@parser-kit/prisma` so far: `prismaSchema` (parse, diagnose, parseFiles,
-// diagnoseFiles), the lexer, the AST's types and the schema-folder types (models, enums and attributes included). The package is private, so there is no `exports` map to pin yet.
+// diagnoseFiles), the lexer, the AST's types (models, enums and attributes included) and the
+// schema-folder types. The package is private, so there is no `exports` map to pin yet.
 
 import type { Lexer, ParseError } from "@parser-kit/core";
 import { describe, expect, expectTypeOf, it } from "vitest";
