@@ -214,6 +214,13 @@ describe("the line rules", () => {
     });
   });
 
+  it("1. reports one even when its rest reads as valid lines, which the engines accept (D-2)", () => {
+    expect(parseError('generator g { /* a\n  provider = "x" // */\n}\n')).toEqual({
+      msg: 'Expected the comment after "{" to end on its line',
+      start: at(2, 0),
+    });
+  });
+
   it("1. reports a block comment that runs on from the `{` line after other text there, on its next line", () => {
     // The engines drop the `{` line up to its first line break, inside the comment, and reject the next.
     for (const text of ['generator g { x /* c\n */\n  o = "a"\n}', 'generator g { /* a */ /* c\n */\n  o = "a"\n}'])

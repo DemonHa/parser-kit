@@ -72,7 +72,7 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   row: anything that depends on lines (documentation, rule 1's multi-line comment) reads line-break tokens or the
   text, not rows.
   Unlike dbml, line breaks inside `( … )`, `[ … ]` and `{ … }` values are not whitespace, since the engine rejects
-  values that span lines. The line rules: after a block's `{` only one comment may follow on its line (D-1); `}`
+  values that span lines. The line rules: after a block's `{` only one comment may follow on its line (D-1), and it must end there (D-2); `}`
   closes a body only as the first item of a line; one member per line.
 - **Keywords are case-sensitive and contextual, never reserved.** `model`, `enum`, `type`, `view`, `datasource` and
   `generator` start a block only where a top-level item starts: at the start of a line, or after a block's `}` or a

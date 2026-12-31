@@ -394,8 +394,10 @@ const spansLines = (comment: Comment): boolean => /[\n\r]/.test(comment.text);
  * The rest of a `{` line: nothing, or one comment, which is returned. The engine drops this line up to
  * its first line break silently (README difference D-1), so the line is read to its end first:
  *
- * - a block comment on it that runs onto the next line is reported there, at its first line break,
- *   since the engine's next line starts inside it, whatever came before it on the `{` line;
+ * - a block comment on it that runs onto the next line is reported at its first line break (README
+ *   difference D-2). The engine's next line starts inside the comment there, and it reads the rest of
+ *   the comment as schema lines: usually that is a bad line, on the line reported here, but a rest that
+ *   happens to read as valid lines is accepted;
  * - otherwise anything but one comment is `Expected a new line after "{" but found …` (D-1), a token
  *   the lexer can't read included.
  */
@@ -459,7 +461,7 @@ export interface Body<M> {
  * config blocks here; models, enums and types later) passes its member reader.
  *
  * - After `{`, only one comment may follow on its line (README difference D-1: the engine drops any
- *   text there silently). A block comment there must end on that line.
+ *   text there silently). A block comment there must end on that line (D-2).
  * - Lines hold comments, blank lines, and one member each. `readMember` reads a member from its first
  *   token to the end of its line (not the line break) and gets the documentation taken off the
  *   comments above it.

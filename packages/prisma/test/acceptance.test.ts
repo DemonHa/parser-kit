@@ -39,6 +39,12 @@ export const DIFFERENCES: readonly Difference[] = [
       "Text after a block's `{` on its line (other than one comment): the engine drops it silently, a field or property included; we report it (Q5).",
     ours: (error) => error.msg.startsWith(`Expected a new line after "{" but found`),
   },
+  {
+    id: "D-2",
+    reason:
+      "A block comment that starts on a `{` line and runs onto the next: the engine drops the `{` line only up to its first line break, inside the comment, and reads the comment's later lines as schema lines, so it accepts one whose rest happens to read as valid; we report the comment.",
+    ours: (error) => error.msg === `Expected the comment after "{" to end on its line`,
+  },
 ];
 
 type EngineAnswer = Record<EngineVersion, GoldenError[]>;
@@ -121,6 +127,16 @@ const tally = (outcomes: Outcome[]) => {
   }
   return counts;
 };
+
+describe("the allowlist", () => {
+  it.each([
+    ['generator g { provider = "x"\n}\n', "D-1"],
+    ['generator g { /* a\n  provider = "x" // */\n}\n', "D-2"],
+    ['generator g { /* c\n// */\n  provider = "x"\n}\n', "D-2"],
+  ])("matches %j, which both engines accept, as %s", (text, id) => {
+    expect(compare(text, { "6": [], "7": [] })).toEqual({ kind: "difference", id });
+  });
+});
 
 describe("the acceptance differential: mutants (engine answers from verdicts.golden.json)", () => {
   const golden = readGolden();
