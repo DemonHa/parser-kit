@@ -66,8 +66,10 @@ const checkEngines = () => {
 const runOracle = (update) => {
   const dir = mkdtempSync(join(tmpdir(), "prisma-oracle-"));
   const report = join(dir, "report.json");
+  let status;
+  let ran = false;
   try {
-    const { status } = spawnSync(
+    status = spawnSync(
       "pnpm",
       ["exec", "vitest", "run", TEST, "--reporter=default", "--reporter=json", `--outputFile=${report}`],
       {
@@ -75,16 +77,16 @@ const runOracle = (update) => {
         stdio: "inherit",
         env: { ...process.env, PRISMA_ORACLE: "1", ...(update ? { PRISMA_ORACLE_UPDATE: "1" } : {}) },
       },
-    );
-    let ran = false;
-    try {
-      ran = testsRan(report);
-    } catch {}
-    if (!ran) fail(`the oracle test didn't run (${TEST})`);
-    return status ?? 1;
+    ).status;
+    ran = testsRan(report);
+  } catch {
+    // No report (vitest didn't start): the oracle didn't run.
   } finally {
+    // Before fail(), whose process.exit would skip a finally.
     rmSync(dir, { recursive: true, force: true });
   }
+  if (!ran) fail(`the oracle test didn't run (${TEST})`);
+  return status ?? 1;
 };
 
 // pnpm passes `pnpm oracle:prisma --update` through as is; tolerate `-- --update` too.

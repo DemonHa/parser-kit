@@ -4,7 +4,7 @@ import config from "../../../../scripts/prisma-oracle.json";
 import { CORPUS, mutatedEntries, schemaFiles } from "../corpus/corpus";
 import { classify } from "./classes";
 import { allMutants, mutantsOf, textHash } from "./mutants";
-import { GOLDEN_PATH, readGolden } from "./verdicts";
+import { formatGolden, GOLDEN_PATH, readGolden } from "./verdicts";
 
 const doc =
   'datasource db {\n  provider = "sqlite"\n}\n\nmodel User {\n  id    Int    @id @default(autoincrement())\n  email String @unique\n  posts Post[]\n}\n\nmodel Post {\n  id       Int  @id\n  author   User @relation(fields: [authorId], references: [id])\n  authorId Int\n}\n';
@@ -85,7 +85,12 @@ describe("the corpus's mutants", () => {
   });
 });
 
-it("the golden is LF-only, one row per line", () => {
+it("the golden is laid out as the oracle writes it: LF-only, one row per line, in mutant order", () => {
   const text = readFileSync(GOLDEN_PATH, "utf8");
   expect(text.includes("\r")).toBe(false);
+  const golden = readGolden();
+  const rows = allMutants()
+    .filter((m) => golden[m.id])
+    .map((m) => [m.id, golden[m.id]!] as const);
+  expect(text, "the golden's layout: run pnpm oracle:prisma --update").toBe(formatGolden(rows));
 });

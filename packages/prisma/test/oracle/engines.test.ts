@@ -49,6 +49,12 @@ describe("parseErrors", () => {
     ]);
   });
 
+  it("throws when an error has no location, rather than dropping it", () => {
+    const message =
+      'error: Type "Foo" is wrong.\n  -->  a.prisma:3\n   | \nerror: Something with no location.\n\nValidation Error Count: 2';
+    expect(() => parseErrors(message)).toThrow(/2 errors but 1 location/);
+  });
+
   it("throws on a message with no error in it", () => {
     expect(() => parseErrors("something else")).toThrow(/no error line/);
   });

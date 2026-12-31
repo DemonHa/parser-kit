@@ -39,6 +39,14 @@ describe("normalise", () => {
     expect(normalise(text, "7").text).toBe(text);
   });
 
+  it("maps lines past two inserted urls for 6", () => {
+    const n = normalise(`${ds6}datasource b {\n  provider = "mysql"\n}\n`, "6");
+    // Original: 1-3 the first block, 4-6 the model, 7-9 the second block. Inserted: output lines 2 and 9.
+    expect(n.text.split("\n")[1]).toBe('  url = env("DATABASE_URL")');
+    expect(n.text.split("\n")[8]).toBe('  url = env("DATABASE_URL")');
+    expect([1, 2, 3, 7, 8, 9, 10, 11].map((line) => n.line(line))).toEqual([1, 1, 2, 6, 7, 7, 8, 9]);
+  });
+
   it("keeps CRLF line ends", () => {
     const n = normalise('datasource db {\r\n  provider = "sqlite"\r\n}\r\n', "6");
     expect(n.text).toBe('datasource db {\r\n  url = env("DATABASE_URL")\r\n  provider = "sqlite"\r\n}\r\n');

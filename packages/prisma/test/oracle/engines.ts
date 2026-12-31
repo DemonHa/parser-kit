@@ -59,6 +59,10 @@ export const parseErrors = (message: string): EngineError[] => {
   for (const match of message.replace(ANSI, "").matchAll(pattern))
     errors.push({ message: match[1]!.trimEnd(), path: match[2]!, line: Number(match[3]) });
   if (errors.length === 0) throw new Error(`An engine error with no error line in it: ${message}`);
+  // An error whose location the pattern missed would otherwise vanish: count them.
+  const count = message.replace(ANSI, "").match(/^error: /gm)?.length ?? 0;
+  if (count !== errors.length)
+    throw new Error(`An engine error with ${count} errors but ${errors.length} locations: ${message}`);
   return errors;
 };
 
