@@ -15,8 +15,8 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   - `index.ts` — the parse-only entry: `prismaSchema` (`parse`, `diagnose`, `parseFiles`, `diagnoseFiles`),
     `prismaLexer`, `PrismaTokenType`, the AST's types and the schema-folder types. `prismaSchema` and the lexer are
     built on first use, so a bare import builds nothing (`test/lazy-entry.test.ts`).
-  - `text.ts` — the lexical rules the lexer and (later) the printer share: word characters, whitespace, escapes,
-    `isBareName`.
+  - `text.ts` — the lexical rules: word characters, whitespace, escapes and `isBareName`. The printer shares the
+    name rules (`isBareName`, `isDigit`); it writes strings with its own escape table.
   - `lexer.ts` — the lexer (`prismaLexerDef()` builds its definition). Comments are tokens, not trivia: the grammar
     reads them, as they stay in the AST.
   - `grammar/` — `common.ts` (names, expressions, arguments, comments and documentation, `readBody`, the one
@@ -31,7 +31,11 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
     the order given (duplicate paths included), and errors (`FileError`: `path`, `error`) come in that order, as the
     engine reports them. `parseFiles` throws the first of them. It takes `diagnose` from `index.ts`, so it builds
     nothing itself. Which names the files share is `resolve()`'s.
-  - To come, as in dbml: `print/` (the `./print` entry) and `resolve/` (the `./resolve` entry). The root
+  - `print/` — the `./print` entry (`stringify`, `NotPrintableError`): `context.ts` (the error, the settings, the
+    name and path checks), `values.ts` (expressions, arguments, attributes, field types), `blocks.ts` (comments, the
+    body table, blocks, the document) and `index.ts`. It imports only the AST's types, `../text` and
+    `@parser-kit/core/print` (`print-grammar.test.ts` checks that). See "The printer" below.
+  - To come, as in dbml: `resolve/` (the `./resolve` entry). The root
     `vitest.config.ts` already aliases `@parser-kit/prisma`, `/resolve` and `/print`.
 - `test/` — vitest, one file per area (`lexer`, `config`, `model`, `enum`, `attribute`, `comment`, `recovery`,
   `entry`, `lazy-entry`, `files`, `parity` with `parity.*.golden.json` and `malformed.ts`, `lexer-reference` over
@@ -39,7 +43,14 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   lists: every single-file corpus document (`SINGLE_DOCUMENTS`) and every `multi` set read whole (`COVERED_SETS`);
   `COVERED` also lists each set's files, which parity's AST golden holds file by file; its `SYNTAX_INVALID` names
   the ones both engines reject as syntax, which parity keeps out of the AST golden). `parity.files.golden.json`
-  holds `diagnoseFiles` on the sets and on `MALFORMED_SETS`.
+  holds `diagnoseFiles` on the sets and on `MALFORMED_SETS`. The printer's: `print` (exact output, rule by rule),
+  `print-format` (against the engines' `format`, with `FORMAT_DIFFERENCES` and `LEFT_OUT`, and the edge-case fixture
+  in `print/`), `print-roundtrip`, `print-hand-built`, `print-golden` (`print.golden.json`), `print-grammar` and
+  `print-helpers.ts`.
+  - `print/` — `edge-cases.prisma` and its pinned `format` output `edge-cases.formatted.prisma`: not a corpus
+    document, so it has no mutants. Written so that `format` only re-lays it out. The pinned output is read and
+    compared, never a snapshot: regenerate it only from the engines, with `PRISMA_PRINT_FIXTURE_WRITE=1 pnpm exec
+    vitest run packages/prisma/test/print-format.test.ts`, which writes it when both engines' `format` agree.
   - `corpus/` — the schemas the oracle checks (`corpus.ts` lists them with each engine's verdict; `README.md`,
     `NOTICE` and `licenses/` give their provenance and licences). Groups: `hand` (written for this repo, a few per construct, added by each grammar slice), `database-io`, `real`, `examples`,
     `engine-tests` (prisma-engines' validation tests, each with the errors it recorded) and `multi` (schema folders).
@@ -130,6 +141,21 @@ changesets neither versions nor publishes it). The target is the PSL that the Pr
   in a run, `///` and `/* */` lines count (`/* */` trimmed), `//` lines are skipped, and the lines are joined with
   `\n`; a trailing `///` or `/* */` comment is appended on a new line. At the top level, a run documents a block only
   when it ends on the line directly above it.
+- **The printer** (`print/`) lays a tree out as `prisma format`'s layout pass does (prisma-engines'
+  `psl/schema-ast/src/reformat.rs` and `renderer/table.rs` at `d1b3f377`): a body is a table of columns (a field's
+  name, type and attributes; a property's name and `= value`; an enum value's name and its attributes, concatenated),
+  padded per alignment group in UTF-8 bytes, a blank line starting a new group; one blank line after every block;
+  the block attributes at a body's end after one blank line. It never edits the tree: it doesn't sort attributes,
+  move block attributes, drop the comment after a `{`, rewrite a block comment or add a relation field, all of which
+  `format` does, so `print-format.test.ts` compares only documents `format` merely re-lays out (`LEFT_OUT` pins the
+  rest). Blank lines aren't nodes: it reads them from spans (a hand-built tree prints without them), unlike dbml's printer
+  and despite core's `Printable` doc ("A printer never reads spans"). It keeps a `///`
+  comment member apart from an item below it with a blank line, so it doesn't read back as documentation, and keeps an
+  item on a block's `}` line there (`format` isn't idempotent on it). Every intended difference from `format` goes in
+  `FORMAT_DIFFERENCES` with its reason and documents and in the README's "Differences from `prisma format`";
+  `LEFT_OUT` and the summary counts are pinned, and a moved count is called out in the PR. Spans count only when
+  in order, so a tree edited after parsing doesn't read wrong blank lines. Strings are re-encoded from their value:
+  the AST keeps no escapes.
 - **Syntax errors only in `diagnose`.** Semantic checks live in `resolve()` and mirror the engine's, and no more.
 - **Every intended difference from the engine** goes in the differential's allowlist (`DIFFERENCES` in
   `test/acceptance.test.ts`) with a reason and in the README's "Differences from Prisma" list. The differential's
