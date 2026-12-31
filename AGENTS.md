@@ -9,13 +9,14 @@ The guide for coding agents (Claude Code, Codex, Cursor, Copilot and others) wor
 | `packages/core` | `@parser-kit/core`, the published toolkit (lexer, combinators, Pratt engine, grammars, `./print`) |
 | `packages/sql` | `@parser-kit/sql`, the published PostgreSQL, MySQL, SQLite and SQL Server parsers and printers (one subpath per dialect) |
 | `packages/dbml` | `@parser-kit/dbml`, the published DBML parser and printer, held to `@dbml/core` by a differential test |
+| `packages/prisma` | `@parser-kit/prisma`, a Prisma schema parser in progress: private, not published until its ship slice; for now the scaffold and the Prisma engine oracle (two pinned `@prisma/prisma-schema-wasm` engines, its corpus and verdict golden) |
 | `examples/js-lite` | A JavaScript subset; not published; a genericity guard for core |
 | `scripts/verify-packages.sh` | Packs and checks every tarball (contents, manifests, ESM/CJS/TS imports, size budgets) |
-| `.github/workflows` | `ci.yml` (lint, types, tests on Node 18–24, the Package job), `sql-oracles.yml` (the advisory MySQL, SQLite and SQL Server oracles, a job per dialect, each run only when its files change) and `release.yml` |
+| `.github/workflows` | `ci.yml` (lint, types, tests on Node 18–24, the Package job), `sql-oracles.yml` (the advisory MySQL, SQLite and SQL Server oracles, a job per dialect, each run only when its files change), `prisma-oracle.yml` (the advisory Prisma engine oracle, run only when its files change) and `release.yml` |
 | `.claude/` | Claude Code settings, the plan review hook, reviewer subagents and skills |
 | `plugins/parser-kit`, `.claude-plugin/` | The Claude Code plugin and marketplace: agent skills for people using the packages, tested by `test/skills/` |
 
-**Before changing a package, read its `AGENTS.md`** (`packages/core/AGENTS.md`, `packages/sql/AGENTS.md`, `packages/dbml/AGENTS.md`). They hold the internals, layout and rules this file doesn't repeat. Not every tool loads them on its own.
+**Before changing a package, read its `AGENTS.md`** (`packages/core/AGENTS.md`, `packages/sql/AGENTS.md`, `packages/dbml/AGENTS.md`, `packages/prisma/AGENTS.md`). They hold the internals, layout and rules this file doesn't repeat. Not every tool loads them on its own.
 
 ## Commands
 
@@ -23,7 +24,7 @@ Run from the repo root (Node >= 18 for published code; pnpm via `corepack enable
 
 ```sh
 pnpm install
-pnpm test                         # every suite: core, sql, dbml, js-lite, the .claude hook, the agent skills and the esbuild bundle check
+pnpm test                         # every suite: core, sql, dbml, prisma, js-lite, the .claude hook, the agent skills and the esbuild bundle check
 pnpm types:check                  # tsc --noEmit in every package
 pnpm lint                         # biome; pnpm lint:fix to apply fixes
 pnpm build                        # packages/*/build
@@ -32,6 +33,7 @@ pnpm bench:compare                # benchmarks against the committed baseline (n
 pnpm oracle:mysql                 # the MySQL server oracle; needs docker, or MYSQL_ORACLE_84 / MYSQL_ORACLE_80
 pnpm oracle:sqlite                # the SQLite engine oracle, in-process (Node >= 22); --update rewrites its goldens
 pnpm oracle:sqlserver             # the SQL Server oracle; needs docker and SQLSERVER_ORACLE_ACCEPT_EULA=1, or SQLSERVER_ORACLE_2022 / _2019 with SQLSERVER_ORACLE_SQLCMD
+pnpm oracle:prisma                # the Prisma engine oracle, in-process; --update rewrites its verdict golden
 ```
 
 `pre-commit` runs `pnpm lint && pnpm test`; `commit-msg` runs commitlint.
@@ -45,6 +47,7 @@ pnpm oracle:sqlserver             # the SQL Server oracle; needs docker and SQLS
 - **`packages/sql/test/sqlite/fixtures/dump/*.sql`** are the real sqlite3 3.55 CLI's `.dump` output (provenance in that folder's `README.md`), so they are regenerated only with that CLI, or with `pnpm oracle:sqlite --dumps` as a fallback, never by `pnpm test -- -u`.
 - **`packages/sql/test/sqlserver/acceptance.golden.json` and `server-lists.golden.json`** hold SQL Server's answers, so they are regenerated only through `pnpm oracle:sqlserver` (or from the artifact of the `sql-oracles` workflow's `sqlserver` job), then `node scripts/sqlserver-keywords.mjs` if `server-lists.golden.json` moved.
 - **`packages/sql/test/mysql/dumps/*-84.sql` and `*-80.sql`** are made by the oracle's real servers' own mysqldump, so they are regenerated only through `pnpm oracle:mysql` (or from the artifact of the `sql-oracles` workflow's `mysql` job), never by `pnpm test -- -u`; after they move, rewrite `dump-corpus.ts` with `MYSQLDUMP_CORPUS_WRITE=1 pnpm exec vitest run packages/sql/test/mysql/dump-corpus.test.ts`.
+- **`packages/prisma/test/oracle/verdicts.golden.json`** holds the Prisma engines' answers on the corpus's mutants, so it is regenerated only through `pnpm oracle:prisma --update` (or from the artifact of the `prisma-oracle` workflow), never by `pnpm test -- -u`.
 - **Public API** is each package's `src/index.ts`, plus each shipped SQL dialect's `packages/sql/src/<dialect>/index.ts` and `parser.ts` (postgres, mysql, sqlite, sqlserver), `packages/dbml/src/resolve/index.ts`, `packages/dbml/src/print/index.ts` and core's `./print` entries. Changing it is a breaking change for npm consumers.
 - **Changesets.** Run `pnpm changeset` for every user-visible change to a published package; skip it for CI, tests, internal docs and agent tooling. The packages are pre-1.0: breaking changes and features are `minor`, fixes and docs `patch`.
 - **Size budgets** live in `scripts/verify-packages.sh`. Raising one is a decision to call out in the PR, with the before and after sizes.
@@ -96,6 +99,7 @@ How to run it (Claude Code: `/review-pr`, with the `code-reviewer` subagent):
 4. Run the pre-push checks, push, open the PR against `main` (title in conventional-commit form; body: summary, approach, tests, follow-ups; no attribution).
 5. Wait for CI to go green and fix any failure. Then validate each review comment: fix it (with a failing-first test for code) or reply why not, and resolve the thread.
    - **The advisory `sql-oracles` workflow** (its `mysql`, `sqlite` and `sqlserver` jobs, checks `SQL oracle (mysql)`, `SQL oracle (sqlite)` and `SQL oracle (sqlserver)`; not required checks): investigate a red job like any failure. A real failure (a server's or engine's answer that disagrees, a stale golden) is fixed in the PR. An infrastructure failure (MySQL and SQL Server: an image pull, a server that won't start; SQLite: an install or a WASM load failure) gets one re-run of the failed job; if it persists, name it in the PR body. It doesn't block the merge. A job its PR doesn't touch shows as skipped, which is not a failure.
+   - **The advisory `prisma-oracle` workflow** (check `Prisma oracle`; not a required check) is handled the same way: a real failure (an engine answer that disagrees with `verdicts.golden.json`, an unclassified engine message) is fixed in the PR; an infrastructure failure (an install or a WASM load failure) gets one re-run, then is named in the PR body. It runs only when its files change.
 
 ## Agent skills
 

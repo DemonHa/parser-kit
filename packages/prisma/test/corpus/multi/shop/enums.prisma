@@ -1,0 +1,9 @@
+/// Where an order is in its life.
+enum OrderStatus {
+  PENDING
+  PAID      @map("paid")
+  SHIPPED
+  CANCELLED // never deleted, only cancelled
+
+  @@map("order_status")
+}

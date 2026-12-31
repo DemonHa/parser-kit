@@ -1,0 +1,160 @@
+// Sorts the Prisma engine's errors by their message, as sql's SQLite oracle does (oracle-classes.ts).
+//
+// - syntax: the schema doesn't parse (`prismaSchema.diagnose` must report it, from P1);
+// - semantic: a check `resolve()` mirrors (P5, P6), with its category from §4 of the plan;
+// - connector: a capability of the datasource's connector;
+// - config: a datasource or generator property, `url` included;
+// - preview: a construct behind a preview feature (`resolve()` warns);
+// - not-checked: a semantic check `resolve()` deliberately leaves out (native types per connector and
+//   their arguments, database name lengths and constraint-name clashes, lint deprecations).
+//
+// A message no rule covers throws, so a new engine message is never silently misread. The rules are
+// tried in order; the first match wins. They cover every message the corpus and its mutants give;
+// later slices add rules and refine the categories as `resolve()` grows.
+
+export type EngineClass = "syntax" | "semantic" | "connector" | "config" | "preview" | "not-checked";
+export type SemanticCategory = "names" | "types" | "attributes" | "keys" | "defaults" | "relations" | "mapping";
+
+export interface Classified {
+  class: EngineClass;
+  category?: SemanticCategory;
+}
+
+type Rule = [pattern: RegExp, classified: Classified];
+
+const syntax: Classified = { class: "syntax" };
+const config: Classified = { class: "config" };
+const preview: Classified = { class: "preview" };
+const connector: Classified = { class: "connector" };
+const notChecked: Classified = { class: "not-checked" };
+const semantic = (category: SemanticCategory): Classified => ({ class: "semantic", category });
+
+export const RULES: readonly Rule[] = [
+  // The parser's own messages: the line doesn't parse.
+  [/^Error validating: This line is not a valid field or attribute definition\.$/, syntax],
+  [/^Error validating: This line is invalid\. It does not start with any known Prisma schema keyword\.$/, syntax],
+  [/^Error validating: This line is not an enum value definition\.$/, syntax],
+  [/^Error validating: This line is not a valid definition within a (datasource|generator)\.$/, syntax],
+  [/^Error validating: This block is invalid\. It does not start with any known Prisma schema keyword\./, syntax],
+  [
+    /^Error validating (model|view|type) "[^"]*": This field declaration is invalid\. It is either missing a name or a type\.$/,
+    syntax,
+  ],
+
+  // Datasource and generator configuration: version-specific setup that resolve() doesn't check (§4).
+  [/^The datasource property `\w+` is no longer supported in schema files\./, config],
+  [/^Argument "\w+" is missing in (data source|generator) block "[^"]*"\.$/, config],
+  [/^Property \w+ in (generator|datasource) \w+ needs to be assigned a value$/, config],
+  [/^Key "[^"]*" is already defined in (generator|source) "[^"]*"\.$/, config],
+  [/^Datasource provider not known: "[^"]*"\.$/, config],
+  [/^Expected a String value, but received functional value `[^`]*`\.$/, config],
+  [/^This schema is not defined in the datasource\./, config],
+
+  // A construct behind a preview feature: resolve() warns (§2).
+  [/ are only available with the `\w+` preview feature\.$/, preview],
+
+  // Connector capabilities, apart from composite types outside MongoDB.
+  [
+    /^Error parsing attribute "@@?\w+": The length argument is not supported in an index definition with the current connector$/,
+    connector,
+  ],
+  [
+    /^Error parsing attribute "@default": The `\w+\(\)` default value is used with a datasource that does not support it\.$/,
+    connector,
+  ],
+  [/^Invalid model: MongoDB models require exactly one identity field annotated with @id$/, connector],
+
+  // Checks resolve() deliberately leaves out: native types per connector, constraint-name clashes.
+  [/^Native type \w* is not supported for \w+ connector\.$/, notChecked],
+  [/^Native type \w+ is not compatible with declared field type \w+, expected field type \w+\.$/, notChecked],
+  [/^Function "\w+" takes \d+ arguments, but received \d+\.$/, notChecked],
+  [
+    /^Error parsing attribute "@@?\w+": The given constraint name `[^`]*` has to be unique in the following namespace: /,
+    notChecked,
+  ],
+  [/^Error validating model "[^"]*": The field `[^`]*` clashes with the `[^`]*` name\./, notChecked],
+
+  // Names.
+  [/^Field "[^"]*" is already defined on (model|view|type) "[^"]*"\.$/, semantic("names")],
+  [
+    /^The (model|view|enum|type) "[^"]*" cannot be defined because a (model|view|enum|type) with that name already exists\.$/,
+    semantic("names"),
+  ],
+  [/^Error validating: The name of a \w+ must not start with a number\.$/, semantic("names")],
+
+  // Types. Composite types outside MongoDB look like a connector check, but resolve() mirrors it (§4).
+  [/^Error validating: Composite types are not supported on \w+\.$/, semantic("types")],
+  [
+    /^Type "[^"]*" is neither a built-in type, nor refers to another model, composite type, or enum\.$/,
+    semantic("types"),
+  ],
+
+  // Mapping.
+  [
+    /^The model with database name "[^"]*" could not be defined because another model or view with this name exists: "[^"]*"$/,
+    semantic("mapping"),
+  ],
+
+  // Keys and indexes.
+  [
+    /^Error validating model "[^"]*": At most one field must be marked as the id field with the `@id` attribute\.$/,
+    semantic("keys"),
+  ],
+  [
+    /^Error validating model "[^"]*": Each model must have at least one unique criteria that has only required fields\./,
+    semantic("keys"),
+  ],
+  [/^Error validating model "[^"]*": Each model must have at most one id criteria\./, semantic("keys")],
+  [
+    /^Error validating model "[^"]*": The multi field id declaration refers to the unknown field `[^`]*`\.$/,
+    semantic("keys"),
+  ],
+  [
+    /^Error validating model "[^"]*": The (unique )?index definition refers to the (unknown|relation) fields/,
+    semantic("keys"),
+  ],
+  [/^Error parsing attribute "@@?\w+": The list of fields in an index cannot be empty\./, semantic("keys")],
+  [/^Error validating: A composite type cannot define an id\.$/, semantic("keys")],
+  [
+    /^Error validating: An? (fulltext index|index|unique constraint) should be defined in the model containing the embed\.$/,
+    semantic("keys"),
+  ],
+
+  // Relations.
+  [
+    /^Error validating field `[^`]*` in (model|view) `[^`]*`: The relation field `[^`]*` on (model|view) `[^`]*` /,
+    semantic("relations"),
+  ],
+  [/^Error parsing attribute "@relation": /, semantic("relations")],
+  [/^Error validating: The argument `?(fields|references)`? must refer only to /, semantic("relations")],
+  [
+    /^Error validating: You must specify the same number of fields in `fields` and `references`\.$/,
+    semantic("relations"),
+  ],
+  [/^Error validating: Implicit many-to-many relations are not supported for views\.$/, semantic("relations")],
+  [/^Argument "(fields|references)" is missing\.$/, semantic("relations")],
+
+  // Defaults.
+  [/^Unknown function in @default\(\): `[^`]*` is not known\./, semantic("defaults")],
+  [/^Error parsing attribute "@default": /, semantic("defaults")],
+
+  // Attributes: unknown, repeated, misplaced, or with bad arguments.
+  [/^Attribute not known: "@@?[^"]*"\.$/, semantic("attributes")],
+  [/^Attribute "@@?[^"]*" can only be defined once\.$/, semantic("attributes")],
+  [
+    /^Error validating: Defining `@\w+` attribute for a field in a composite type is not allowed\.$/,
+    semantic("attributes"),
+  ],
+  [
+    /^Error parsing attribute "@@?\w+": The attribute `@@?\w+` cannot be used on relation fields\.$/,
+    semantic("attributes"),
+  ],
+  [/^Error parsing attribute "@@?\w+": The `\w+` argument is missing a value\.$/, semantic("attributes")],
+  [/^No such argument\.$/, semantic("attributes")],
+  [/^Argument "\w+" is missing\.$/, semantic("attributes")],
+];
+
+export const classify = (message: string): Classified => {
+  for (const [pattern, classified] of RULES) if (pattern.test(message)) return classified;
+  throw new Error(`An engine message no rule in classes.ts covers: ${JSON.stringify(message)}`);
+};

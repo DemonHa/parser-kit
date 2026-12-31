@@ -1,0 +1,25 @@
+model Users {
+  id        String @id @default(cuid())
+  client_id String
+  provider  String
+  email     String @unique
+  name      String
+  surname   String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  boards        Boards[]      @relation("board_owner")
+  updatedBoards Boards[]      @relation("updated_board")
+  createdBoards Boards[]      @relation("created_board")
+  createdTeams  Teams[]       @relation("created_team")
+  updatedTeams  Teams[]       @relation("updated_team")
+  teams         Teams[]       @relation("team_owner")
+  member        TeamMembers[]
+  stars         BoardStars[]
+  visits        BoardVisits[]
+  invitesSent   TeamInvites[] @relation("invite_sender")
+  invitesUsed   TeamInvites[] @relation("invite_user")
+
+  @@unique([client_id, provider])
+}

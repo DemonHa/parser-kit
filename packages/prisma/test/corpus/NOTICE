@@ -1,0 +1,13 @@
+This folder contains test fixtures from the following Apache-2.0 projects. They are used unmodified,
+under the Apache License, Version 2.0 (licenses/apache-2.0.LICENSE).
+
+prisma-engines
+  Copyright Prisma Data, Inc.
+  https://github.com/prisma/prisma-engines at d1b3f377ca835d73fd50954a5e22128b9ebdd6b8
+  Files: engine-tests/** (from psl/psl/tests/validation/) and multi/align_blocks/*
+  (from psl/psl/tests/reformatter_multi_file/align_blocks/).
+
+prisma-examples
+  Copyright Prisma Data, Inc.
+  https://github.com/prisma/prisma-examples at a39404ce1913bd81f99e1629f561343487743aeb
+  Files: examples/*.prisma (each from <example>/prisma/schema.prisma; see README.md).

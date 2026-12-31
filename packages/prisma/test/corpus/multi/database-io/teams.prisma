@@ -1,0 +1,51 @@
+model Teams {
+  id      String @id @default(cuid())
+  ownerId String
+  owner   Users  @relation(fields: [ownerId], references: [id], name: "team_owner")
+  name    String
+
+  createdAt DateTime @default(now())
+  createdBy String
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  updated Users?        @relation(fields: [updatedBy], references: [id], name: "updated_team")
+  created Users         @relation(fields: [createdBy], references: [id], name: "created_team")
+  members TeamMembers[]
+  Boards  Boards[]
+  invites TeamInvites[]
+}
+
+model TeamMembers {
+  userId String
+  teamId String
+  /// admin | editor | viewer, checked in code (SQLite has no enums in Prisma). The team's owner isn't a member.
+  role   String @default("editor")
+
+  user Users @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team Teams @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([userId, teamId])
+}
+/// A link that joins a team with a role: one use, for 7 days. Only the token's SHA-256 is kept.
+model TeamInvites {
+  id          String    @id @default(cuid())
+  teamId      String
+  /// admin | editor | viewer
+  role        String
+  tokenHash   String    @unique
+  /// A note for the inviter's list; not checked against who accepts.
+  email       String?
+  invitedBy   String
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  acceptedBy  String?
+  cancelledAt DateTime?
+
+  team     Teams  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  inviter  Users  @relation("invite_sender", fields: [invitedBy], references: [id])
+  acceptor Users? @relation("invite_user", fields: [acceptedBy], references: [id])
+
+  @@index([teamId])
+}

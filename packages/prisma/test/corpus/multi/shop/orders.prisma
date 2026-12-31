@@ -1,0 +1,28 @@
+model Customer {
+  id     String  @id @default(uuid(7))
+  email  String  @unique
+  orders Order[]
+}
+
+model Order {
+  id         Int         @id @default(autoincrement())
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String      @map("customer_id")
+  status     OrderStatus @default(PENDING)
+  placedAt   DateTime    @default(now()) @map("placed_at")
+  lines      OrderLine[]
+
+  @@index([customerId, placedAt(sort: Desc)])
+  @@map("orders")
+}
+
+model OrderLine {
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId   Int     @map("order_id")
+  product   Product @relation(fields: [productId], references: [id])
+  productId Int     @map("product_id")
+  quantity  Int     @default(1)
+
+  @@id([orderId, productId])
+  @@map("order_lines")
+}

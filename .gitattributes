@@ -8,3 +8,7 @@
 # The pg_dump corpus fixtures (pagila is vendored as-is) are kept
 # byte-for-byte too: their recorded expectations name line numbers.
 packages/sql/test/fixtures/** text eol=lf
+
+# The Prisma corpus: mutant hashes (verdicts.golden.json) and the line numbers its tests assert
+# depend on the exact bytes, and some files are vendored as they are (no final newline, say).
+packages/prisma/test/corpus/** text eol=lf
