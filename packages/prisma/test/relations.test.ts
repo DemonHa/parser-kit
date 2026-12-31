@@ -358,7 +358,7 @@ describe("relation errors", () => {
   });
 
   it("reports an empty relation name and an empty map", () => {
-    expect(rowsOf(pg(USER_POST.replace("@relation(", '@relation("", ')))).not.toEqual([]);
+    expect(rowsOf(pg(USER_POST.replace("@relation(", '@relation("", ')))).toEqual([13]);
     expect(rowsOf(pg(USER_POST.replace("references: [id])", 'references: [id], map: "")')))).toEqual([13]);
   });
 
@@ -383,7 +383,7 @@ describe("relation errors", () => {
     const text = pg(
       USER_POST.replace("posts Post[]", "posts Post").replace("authorId Int\n", "authorId Int @unique\n"),
     );
-    expect(rowsOf(text)).not.toEqual([]);
+    expect(rowsOf(text)).toEqual([7]);
   });
 
   it("reports fields on both sides of an optional one-to-one, twice, and keeps neither relation", () => {
