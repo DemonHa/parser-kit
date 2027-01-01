@@ -1,8 +1,11 @@
 # @parser-kit/sql
 
 [![npm](https://img.shields.io/npm/v/@parser-kit/sql.svg)](https://www.npmjs.com/package/@parser-kit/sql)
+[![CI](https://github.com/DemonHa/parser-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/DemonHa/parser-kit/actions/workflows/ci.yml)
 
-A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). Its dialects are **PostgreSQL 17** (`@parser-kit/sql/postgres`), **MySQL 8.4**, with what 8.0 accepts (`@parser-kit/sql/mysql`), **SQLite 3.55**, with what 3.39 accepts (`@parser-kit/sql/sqlite`), and **SQL Server 2022**, with what 2019 accepts (`@parser-kit/sql/sqlserver`). It turns SQL into a span-annotated AST with exported TypeScript types, reads whole psql, pg_dump, mysql client, mysqldump, sqlite3 CLI and sqlcmd / SSMS scripts, and can recover from errors for editor tooling.
+A typed SQL parser, printer and formatter for JavaScript and TypeScript, for **PostgreSQL 17**, **MySQL 8.4 and 8.0**, **SQLite 3.55 and 3.39** and **SQL Server 2022 and 2019**. It reads single statements and whole scripts (psql, pg_dump, mysql client, mysqldump, sqlite3 CLI and sqlcmd / SSMS) into a span-annotated AST with exported TypeScript types, prints trees back to SQL, and reformats scripts with their comments kept. It is for tools that read real SQL: migration checks, schema import, editors and language servers (it can recover from errors), and formatters. Each dialect is checked against the database's own parser: MySQL, SQLite and SQL Server by oracles that run the test corpus on the real servers and engines, and PostgreSQL by a differential test against [libpg_query](https://github.com/pganalyze/libpg_query), PostgreSQL 17's own parser. See [Why @parser-kit/sql](#why-parser-kitsql).
+
+Each dialect is its own subpath: `@parser-kit/sql/postgres`, `@parser-kit/sql/mysql` (MySQL 8.4, with what 8.0 accepts), `@parser-kit/sql/sqlite` (SQLite 3.55, with what 3.39 accepts) and `@parser-kit/sql/sqlserver` (SQL Server 2022, with what 2019 accepts). It is built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core).
 
 - **SQL Server 2022 and 2019** (T-SQL) as both servers' parsers read them, checked against both servers, `GO`-separated sqlcmd and SSMS scripts, procedure, function and trigger bodies, and both QUOTED_IDENTIFIER settings included. See [Usage (SQL Server dialect)](#usage-sql-server-dialect) and [SQL Server coverage](#sql-server-coverage).
 - **SQLite 3.55 and 3.39** as both versions' grammars read them, checked against SQLite itself, sqlite3 CLI scripts and `.dump` output included. See [Usage (SQLite dialect)](#usage-sqlite-dialect) and [SQLite coverage](#sqlite-coverage).
@@ -13,6 +16,49 @@ A fast, typed SQL parser for JavaScript and TypeScript, built with [`@parser-kit
 - **Prints back to SQL.** `postgres.stringify` turns any tree, parsed or built by hand, back into PostgreSQL, on one line or laid out for a line width, and the output parses back to the same tree. See [Printing SQL](#printing-sql).
 - **Formats SQL, comments kept.** `postgres.format` reformats a script's text and keeps every comment. See [Formatting SQL](#formatting-sql).
 - **Dual ESM / CommonJS**, with type declarations. Node 18 or later.
+
+## Why @parser-kit/sql
+
+Use it when a tool has to read the SQL people actually ship (migrations, dumps, ORM output, hand-written scripts) and act on its structure: check a migration before it runs, import a schema, drive an editor or language server, or format SQL. What it offers for that:
+
+- **One typed AST per dialect, with spans.** Statements, expressions, column definitions and constraints carry their source span, and the node types are exported, so a tool can point back at the text and `switch (node.kind)` over it. See [AST conventions](#ast-conventions).
+- **Whole scripts and dumps, not only single statements.** `parseScript` splits a script the way the database's own client does, and `diagnoseScript` reports errors and reads on after them, so one bad statement doesn't hide the rest of the file. See [Whole psql scripts](#whole-psql-scripts), [mysql client scripts](#mysql-client-scripts), [sqlite3 CLI scripts](#sqlite3-cli-scripts) and [sqlcmd and SSMS scripts](#sqlcmd-and-ssms-scripts).
+- **Printing and formatting that are checked, too.** `stringify` prints a tree back to SQL and `format` reformats a script with its comments put back. For PostgreSQL, printed SQL parses back to the same tree and PostgreSQL's own parser agrees (see [What is guaranteed](#what-is-guaranteed)); the other dialects' printers are held to their servers and engines (below).
+- **Plain TypeScript.** No WebAssembly and no native code; its one dependency is `@parser-kit/core`. ESM and CommonJS, Node 18 or later, and [parse-only entries](#bundles-that-only-parse) for bundles.
+
+### What each dialect is checked against
+
+| Dialect | Checked against | Where |
+|---|---|---|
+| PostgreSQL 17 | PostgreSQL 17's own parser ([libpg_query](https://github.com/pganalyze/libpg_query)): the parser accepts what PostgreSQL accepts over the test corpus, apart from listed differences, and PostgreSQL reads printed and formatted output to the same tree as the source. Also a 610-statement coverage battery and real pg_dump output | [`libpg-query.differential.test.ts`](https://github.com/DemonHa/parser-kit/blob/main/packages/sql/test/libpg-query.differential.test.ts), [pg_dump corpus](#pg_dump-corpus), [Accepted, but PostgreSQL rejects](#accepted-but-postgresql-rejects) |
+| MySQL 8.4 and 8.0 | Both servers: every oracle corpus statement is sent to them, and the parser accepts a text exactly when either server's grammar does, and printed SQL is checked on them too | [MySQL: what's supported](#mysql-whats-supported), [`acceptance.golden.json`](https://github.com/DemonHa/parser-kit/blob/main/packages/sql/test/mysql/acceptance.golden.json), [mysqldump corpus](#mysqldump-corpus) |
+| SQLite 3.55 and 3.39 | Both engines, in-process: every oracle corpus statement is prepared on them, and the parser accepts a text exactly when either version's grammar does | [SQLite: what's supported](#sqlite-whats-supported), [`acceptance.golden.json`](https://github.com/DemonHa/parser-kit/blob/main/packages/sql/test/sqlite/acceptance.golden.json), [sqlite3 .dump corpus](#sqlite3-dump-corpus) |
+| SQL Server 2022 and 2019 | Both servers, under `SET PARSEONLY ON`: the parser accepts a batch exactly when either server's parser does, and printed SQL is checked on them too | [SQL Server: what's supported](#sql-server-whats-supported), [`acceptance.golden.json`](https://github.com/DemonHa/parser-kit/blob/main/packages/sql/test/sqlserver/acceptance.golden.json) |
+
+The server and engine answers are committed goldens, so `pnpm test` checks the parser against them without a database; the oracles themselves (`pnpm oracle:mysql`, `pnpm oracle:sqlite`, `pnpm oracle:sqlserver`) re-ask the databases. What isn't covered yet is listed per dialect, for example [PostgreSQL: not yet supported](#not-yet-supported) and [Known wrong ASTs](#known-wrong-asts).
+
+### Compared with other JavaScript SQL parsers
+
+Against node-sql-parser, the closest multi-dialect parser, this README measures both acceptance and speed on input both parsers accept: see the batteries for [PostgreSQL](#compared-with-node-sql-parser), [MySQL](#mysql-compared-with-node-sql-parser), [SQLite](#sqlite-compared-with-node-sql-parser) and [SQL Server](#sql-server-compared-with-node-sql-parser), and the [benchmarks](#benchmarks). For the other parsers below, the table gives only what their own npm metadata and READMEs say; it makes no speed claims about them.
+
+Checked on 2027-01-01, at each package's latest npm version:
+
+| Package | Dialects | Tree | Runtime | Licence |
+|---|---|---|---|---|
+| **@parser-kit/sql** | PostgreSQL 17, MySQL 8.4 / 8.0, SQLite 3.55 / 3.39, SQL Server 2022 / 2019 | Typed AST with source spans | TypeScript, no WASM | MIT |
+| [node-sql-parser](https://www.npmjs.com/package/node-sql-parser) 5.4.0 | Athena, BigQuery, DB2, Hive, MariaDB, MySQL, PostgreSQL, Redshift, SQLite, TransactSQL, FlinkSQL, Snowflake (alpha), Noql | AST, with table and column lists; `types.d.ts` | JavaScript | Apache-2.0 |
+| [pgsql-ast-parser](https://www.npmjs.com/package/pgsql-ast-parser) 12.0.2 | PostgreSQL, "the most common syntaxes"; no PL/pgSQL | Typed AST | JavaScript (nearley) | MIT |
+| [pgsql-parser](https://www.npmjs.com/package/pgsql-parser) 18.4.14 | PostgreSQL 18, through libpg-query 18.3.0 | PostgreSQL's own parse tree, with a deparser | PostgreSQL's C parser compiled to WebAssembly | MIT |
+| [sql-parser-cst](https://www.npmjs.com/package/sql-parser-cst) 0.48.0 | SQLite 3.45 and BigQuery ("full support"); MySQL 8, MariaDB 10, PostgreSQL 16 and PL/pgSQL ("experimental") | Concrete syntax tree: every token and comment, to re-create the source exactly | JavaScript, with TypeScript types | GPL-2.0-or-later |
+
+Sources: each package's README and its npm registry metadata (version, licence, dependencies), read on that date. The node-sql-parser comparisons in this README use version 5.1.0, the one pinned in this repository's dev dependencies.
+
+### Pick another parser when…
+
+- **You need a dialect this package doesn't cover,** such as BigQuery, Snowflake, Oracle, Redshift or MariaDB's own syntax. node-sql-parser and sql-parser-cst list several of them.
+- **You need a lossless concrete syntax tree** that re-creates the source byte for byte. This package's tree is an AST: `format` keeps comments but lays the SQL out its own way. sql-parser-cst keeps every token (it is GPL-licensed).
+- **You need PostgreSQL's exact C parser and its parse-tree shape,** PL/pgSQL or a PostgreSQL version other than 17. pgsql-parser and libpg-query wrap it, as WebAssembly.
+- **You need names checked against a schema.** This package checks syntax: an unknown table or column parses, as the MySQL, SQLite and SQL Server "not yet supported" lists say.
 
 ## Install
 
