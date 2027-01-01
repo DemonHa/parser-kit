@@ -14,7 +14,7 @@
 // check which Markdown files Context7 would read.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { links, ROOT } from "./markdown";
@@ -25,7 +25,10 @@ const RAW = "https://raw.githubusercontent.com/DemonHa/parser-kit/main/";
 const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
 
 /** Problems with an llms.txt, or [] when it's fine. */
-function checkLlmsTxt(text: string, fileExists = (path: string) => isFile(join(ROOT, path))): string[] {
+/** Raw links serve only committed files, so a link must name a tracked file, not just one on disk. */
+const trackedSet = new Set(tracked);
+
+function checkLlmsTxt(text: string, fileExists = (path: string) => trackedSet.has(path)): string[] {
   const problems: string[] = [];
   const lines = text.split("\n");
   if (!/^# \S/.test(lines[0] ?? "")) problems.push("the first line isn't an H1");
@@ -53,8 +56,6 @@ function checkLlmsTxt(text: string, fileExists = (path: string) => isFile(join(R
   }
   return problems;
 }
-
-const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
 
 interface Context7 {
   folders?: string[];
@@ -163,6 +164,15 @@ describe("llms.txt", () => {
     ["prose in a section", `# x\n\n> y\n\n## Docs\n\nSee [x](${RAW}README.md).\n`, /not a file-list item/],
   ])("rejects %s", (_name, bad, problem) => {
     expect(checkLlmsTxt(bad).join("\n")).toMatch(problem);
+  });
+
+  it("rejects a file that is on disk but not committed", () => {
+    // pnpm writes this on install; it is gitignored, so raw.githubusercontent.com would 404.
+    const path = "node_modules/.modules.yaml";
+    expect(existsSync(join(ROOT, path))).toBe(true);
+    expect(checkLlmsTxt(`# x\n\n> y\n\n## Docs\n\n- [x](${RAW}${path})\n`).join("\n")).toMatch(
+      /not a file in the repo/,
+    );
   });
 });
 

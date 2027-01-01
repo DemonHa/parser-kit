@@ -1,8 +1,8 @@
 # parser-kit
 
-> Typed, source-aware parsers and printers for TypeScript: SQL (PostgreSQL, MySQL, SQLite and SQL Server), DBML and Prisma schemas, each checked against its reference implementation, plus `@parser-kit/core`, the zod-like parser toolkit they are built on. MIT licensed, published on npm under the `@parser-kit` scope.
+> Typed parsers and printers for TypeScript, with span-annotated ASTs and error recovery: SQL (PostgreSQL, MySQL, SQLite and SQL Server), DBML and Prisma schemas, each checked against its reference implementation, plus `@parser-kit/core`, the zod-like parser toolkit they are built on. MIT licensed, published on npm under the `@parser-kit` scope.
 
-Each package's README is its full guide: install, API, tests against the reference implementation, benchmarks and known differences. The READMEs are the same files that ship in the npm tarballs. The agent skills are short, tested guides for coding agents using the packages in another project.
+Each package's README is its full guide: install and API, and for the SQL, DBML and Prisma parsers also their tests against the reference implementations, benchmarks and known differences. The READMEs are the same files that ship in the npm tarballs. The agent skills are short, tested guides for coding agents using the packages in another project.
 
 ## Packages
 
