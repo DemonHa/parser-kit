@@ -1,0 +1,19 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "parser-kit",
+  "description": "Typed parsers and printers for TypeScript, with span-annotated ASTs and error recovery: SQL (PostgreSQL, MySQL, SQLite, SQL Server), DBML and Prisma schemas, each checked against its reference implementation, plus @parser-kit/core, the parser toolkit they are built on.",
+  "folders": [],
+  "excludeFolders": [
+    ".changeset",
+    ".claude",
+    ".github",
+    ".husky",
+    "bench",
+    "examples",
+    "scripts",
+    "src",
+    "test",
+    "test-support"
+  ],
+  "excludeFiles": ["AGENTS.md", "CLAUDE.md", "CHANGELOG.md"]
+}
