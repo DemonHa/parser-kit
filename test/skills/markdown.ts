@@ -1,7 +1,8 @@
-// Reads the agent skills in plugins/parser-kit: their files, fenced code
-// blocks, headings, links and inline code. Shared by the tests in this folder.
+// Reads the agent skills in plugins/parser-kit and the repo's READMEs: their
+// files, fenced code blocks, headings, links and inline code, and checks links
+// to this repo on GitHub. Shared by the tests in this folder.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SKILLS_DIR, skillFiles } from "../../scripts/sync-skill-versions.mjs";
@@ -124,3 +125,26 @@ export const nodeModulesPaths = (text: string): { pkg: string; path: string }[] 
     pkg: match[1]!,
     path: (match[2] ?? "").replace(/[.:]+$/, ""),
   }));
+
+/** A link to this repo on GitHub, on main: the repo root, or `blob/main/…` or `tree/main/…`. */
+const GITHUB = /^https:\/\/github\.com\/DemonHa\/parser-kit(?:\/(blob|tree)\/main\/([^#?]+))?\/?(?:#(.+))?$/;
+
+/** The anchors of a Markdown file's headings. */
+export const anchorsOf = (path: string): Set<string> => anchors(readFileSync(path, "utf8"));
+
+/**
+ * Problems with a link to this repo on GitHub, checked against the checkout: the file or folder exists, `blob`
+ * names a file and `tree` a folder, and the anchor is a heading of the file. Null when the target isn't such a
+ * link.
+ */
+export function checkGithubLink(target: string): string[] | null {
+  const github = GITHUB.exec(target);
+  if (!github) return null;
+  const [, kind, path = "", anchor] = github;
+  const file = join(ROOT, path === "" ? "README.md" : path);
+  if (!existsSync(file)) return [`${path} is not in the repo`];
+  if (kind === "blob" && !statSync(file).isFile()) return [`blob link to a folder: ${path}`];
+  if (kind === "tree" && !statSync(file).isDirectory()) return [`tree link to a file: ${path}`];
+  if (anchor && !anchorsOf(file).has(anchor)) return [`no heading #${anchor} in ${path || "README.md"}`];
+  return [];
+}
