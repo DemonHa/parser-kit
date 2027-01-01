@@ -2,7 +2,7 @@
   "name": "@parser-kit/skills-test",
   "version": "0.0.0",
   "private": true,
-  "description": "Keeps the agent skills in plugins/parser-kit in sync with the packages, and the READMEs' links working. Not published.",
+  "description": "Keeps the agent skills in plugins/parser-kit in sync with the packages, the READMEs' links working, and the entries of the root llms.txt and context7.json pointing at real files. Not published.",
   "type": "module",
   "scripts": {
     "types:check": "tsc --noEmit"

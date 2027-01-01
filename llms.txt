@@ -1,0 +1,26 @@
+# parser-kit
+
+> Typed, source-aware parsers and printers for TypeScript: SQL (PostgreSQL, MySQL, SQLite and SQL Server), DBML and Prisma schemas, each checked against its reference implementation, plus `@parser-kit/core`, the zod-like parser toolkit they are built on. MIT licensed, published on npm under the `@parser-kit` scope.
+
+Each package's README is its full guide: install, API, tests against the reference implementation, benchmarks and known differences. The READMEs are the same files that ship in the npm tarballs. The agent skills are short, tested guides for coding agents using the packages in another project.
+
+## Packages
+
+- [@parser-kit/sql](https://raw.githubusercontent.com/DemonHa/parser-kit/main/packages/sql/README.md): SQL parser, printer and formatter for PostgreSQL 17, MySQL 8.4/8.0, SQLite 3.55/3.39 and SQL Server 2022/2019, one subpath per dialect. Span-annotated AST, error recovery, whole dump and CLI scripts.
+- [@parser-kit/dbml](https://raw.githubusercontent.com/DemonHa/parser-kit/main/packages/dbml/README.md): DBML parser and printer, held to `@dbml/core` by a differential test. Error recovery, multi-file workspaces, `resolve()` to `@dbml/core`'s model.
+- [@parser-kit/prisma](https://raw.githubusercontent.com/DemonHa/parser-kit/main/packages/prisma/README.md): Prisma schema (`schema.prisma`) parser, resolver and printer in plain TypeScript, with no WASM, held to Prisma's own schema engine.
+- [@parser-kit/core](https://raw.githubusercontent.com/DemonHa/parser-kit/main/packages/core/README.md): the toolkit for writing your own typed parser: lexers, combinators and Pratt tables as plain values, AST types inferred from the grammar, error recovery and a printer.
+
+## Agent skills
+
+- [Plugin overview and install](https://raw.githubusercontent.com/DemonHa/parser-kit/main/plugins/parser-kit/README.md): the Claude Code plugin that bundles the four skills below.
+- [parser-kit-sql](https://raw.githubusercontent.com/DemonHa/parser-kit/main/plugins/parser-kit/skills/parser-kit-sql/SKILL.md): using `@parser-kit/sql`.
+- [parser-kit-dbml](https://raw.githubusercontent.com/DemonHa/parser-kit/main/plugins/parser-kit/skills/parser-kit-dbml/SKILL.md): using `@parser-kit/dbml`.
+- [parser-kit-prisma](https://raw.githubusercontent.com/DemonHa/parser-kit/main/plugins/parser-kit/skills/parser-kit-prisma/SKILL.md): using `@parser-kit/prisma`.
+- [parser-kit-core](https://raw.githubusercontent.com/DemonHa/parser-kit/main/plugins/parser-kit/skills/parser-kit-core/SKILL.md): writing a grammar with `@parser-kit/core`.
+
+## Project
+
+- [Overview](https://raw.githubusercontent.com/DemonHa/parser-kit/main/README.md): the repository README, with the package list.
+- [Contributing](https://raw.githubusercontent.com/DemonHa/parser-kit/main/CONTRIBUTING.md): layout, commands, versioning, benchmarks and the database oracles.
+- [Security](https://raw.githubusercontent.com/DemonHa/parser-kit/main/SECURITY.md): parsing untrusted input, and how to report a vulnerability.
