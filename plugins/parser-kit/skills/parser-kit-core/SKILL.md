@@ -1,6 +1,6 @@
 ---
 name: parser-kit-core
-description: "Build or extend a lexer, grammar, Pratt expression parser or AST printer in TypeScript with @parser-kit/core, the zod-like toolkit where rules are plain values and Infer<typeof rule> gives the AST type. Use when the project depends on @parser-kit/core or the user wants a hand-written, typed parser for their own language, or is debugging its lexing, parse errors or precedence. Not for parsing SQL or DBML: @parser-kit/sql and @parser-kit/dbml already do that (see the parser-kit-sql and parser-kit-dbml skills)."
+description: "Build or extend a lexer, grammar, Pratt expression parser or AST printer in TypeScript with @parser-kit/core, the zod-like toolkit where rules are plain values and Infer<typeof rule> gives the AST type. Use when the project depends on @parser-kit/core or the user wants a hand-written, typed parser for their own language, or is debugging its lexing, parse errors or precedence. Not for parsing SQL, DBML or Prisma schemas: @parser-kit/sql, @parser-kit/dbml and @parser-kit/prisma already do that (see the parser-kit-sql, parser-kit-dbml and parser-kit-prisma skills)."
 license: MIT
 metadata:
   package: "@parser-kit/core"

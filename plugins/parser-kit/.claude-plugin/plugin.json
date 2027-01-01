@@ -5,5 +5,17 @@
   "homepage": "https://github.com/DemonHa/parser-kit/tree/main/plugins/parser-kit",
   "repository": "https://github.com/DemonHa/parser-kit",
   "license": "MIT",
-  "keywords": ["parser", "parser-combinator", "postgresql", "sql", "dbml", "prisma", "typescript", "agent-skills"]
+  "keywords": [
+    "parser",
+    "parser-combinator",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "sql-server",
+    "sql",
+    "dbml",
+    "prisma",
+    "typescript",
+    "agent-skills"
+  ]
 }
