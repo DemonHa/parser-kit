@@ -1,5 +1,15 @@
 # @parser-kit/sql
 
+## 0.7.5
+
+### Patch Changes
+
+- [#230](https://github.com/DemonHa/parser-kit/pull/230) [`1827e15`](https://github.com/DemonHa/parser-kit/commit/1827e1537ded1590f2c2c1826391a5b7e56fc485) Thanks [@DemonHa](https://github.com/DemonHa)! - Shorten the npm description to 240 characters so npm no longer cuts it off, with the pitch first: a typed parser, printer and formatter for PostgreSQL, MySQL, SQLite and SQL Server, checked against each database's own parser. The keywords now cover only what ships (printer, formatter, error recovery) and drop `pg`, `sqlite3`, `stringify` and `lexer`.
+
+- [#235](https://github.com/DemonHa/parser-kit/pull/235) [`917b766`](https://github.com/DemonHa/parser-kit/commit/917b76663b1db88787dfb3835de414ebf929efac) Thanks [@DemonHa](https://github.com/DemonHa)! - The README now opens with what the package is, who it is for and what each dialect is checked against, with a CI badge, a dated comparison with other JavaScript SQL parsers and when to pick another one.
+- Updated dependencies [[`20a790f`](https://github.com/DemonHa/parser-kit/commit/20a790f17d96fa0464760a182ecb32463a007698), [`1827e15`](https://github.com/DemonHa/parser-kit/commit/1827e1537ded1590f2c2c1826391a5b7e56fc485)]:
+  - @parser-kit/core@0.3.4
+
 ## 0.7.4
 
 ### Patch Changes

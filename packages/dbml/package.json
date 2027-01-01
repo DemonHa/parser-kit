@@ -1,6 +1,6 @@
 {
   "name": "@parser-kit/dbml",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Typed DBML parser and printer for TypeScript, held to @dbml/core by a differential test: a span-annotated AST with error recovery, multi-file workspaces, resolve() to @dbml/core's model, and back to DBML text.",
   "keywords": [
     "dbml",

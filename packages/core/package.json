@@ -1,6 +1,6 @@
 {
   "name": "@parser-kit/core",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "A zod-like parser toolkit for TypeScript: lexers, combinators and Pratt tables are plain values, and the AST types are inferred from the grammar.",
   "keywords": [
     "parser",

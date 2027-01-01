@@ -1,6 +1,6 @@
 {
   "name": "@parser-kit/sql",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "description": "Typed SQL parser, printer and formatter for TypeScript, checked against each database's own parser: PostgreSQL 17, MySQL 8.4/8.0, SQLite 3.55/3.39 and SQL Server 2022/2019. Span-annotated AST, error recovery, and whole dump and CLI scripts.",
   "keywords": [
     "sql",
