@@ -24,10 +24,10 @@ const RAW = "https://raw.githubusercontent.com/DemonHa/parser-kit/main/";
 /** The repo's tracked files, as paths from the root. */
 const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
 
-/** Problems with an llms.txt, or [] when it's fine. */
 /** Raw links serve only committed files, so a link must name a tracked file, not just one on disk. */
 const trackedSet = new Set(tracked);
 
+/** Problems with an llms.txt, or [] when it's fine. */
 function checkLlmsTxt(text: string, fileExists = (path: string) => trackedSet.has(path)): string[] {
   const problems: string[] = [];
   const lines = text.split("\n");
