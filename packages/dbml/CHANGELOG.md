@@ -1,5 +1,15 @@
 # @parser-kit/dbml
 
+## 0.3.2
+
+### Patch Changes
+
+- [#239](https://github.com/DemonHa/parser-kit/pull/239) [`04cf101`](https://github.com/DemonHa/parser-kit/commit/04cf10121606298cccaeb0e3044eb7246e18b85f) Thanks [@DemonHa](https://github.com/DemonHa)! - Docs: the README opens with what the package is and who it is for, adds a CI badge, and compares it with `@dbml/core` and `@dbml/parse` in a dated table whose cells link the tests, benchmarks and docs behind them.
+
+- [#230](https://github.com/DemonHa/parser-kit/pull/230) [`1827e15`](https://github.com/DemonHa/parser-kit/commit/1827e1537ded1590f2c2c1826391a5b7e56fc485) Thanks [@DemonHa](https://github.com/DemonHa)! - Rewrite the npm description to lead with what the package is and how it is tested (held to @dbml/core by a differential test), and update the keywords to what ships: drop `erd` and `lexer`, add `printer` and `error-recovery`.
+- Updated dependencies [[`20a790f`](https://github.com/DemonHa/parser-kit/commit/20a790f17d96fa0464760a182ecb32463a007698), [`1827e15`](https://github.com/DemonHa/parser-kit/commit/1827e1537ded1590f2c2c1826391a5b7e56fc485)]:
+  - @parser-kit/core@0.3.4
+
 ## 0.3.1
 
 ### Patch Changes

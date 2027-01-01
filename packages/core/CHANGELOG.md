@@ -1,5 +1,13 @@
 # @parser-kit/core
 
+## 0.3.4
+
+### Patch Changes
+
+- [#231](https://github.com/DemonHa/parser-kit/pull/231) [`20a790f`](https://github.com/DemonHa/parser-kit/commit/20a790f17d96fa0464760a182ecb32463a007698) Thanks [@DemonHa](https://github.com/DemonHa)! - Docs: the README's license badge and CONTRIBUTING link now point to GitHub, so they work on npmjs.com.
+
+- [#230](https://github.com/DemonHa/parser-kit/pull/230) [`1827e15`](https://github.com/DemonHa/parser-kit/commit/1827e1537ded1590f2c2c1826391a5b7e56fc485) Thanks [@DemonHa](https://github.com/DemonHa)! - Say in the npm description that the toolkit is for TypeScript, and add keywords for what it ships: error recovery, a pretty-printer and Pratt parsing.
+
 ## 0.3.3
 
 ### Patch Changes

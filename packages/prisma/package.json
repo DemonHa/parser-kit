@@ -1,6 +1,6 @@
 {
   "name": "@parser-kit/prisma",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Typed Prisma schema (schema.prisma) parser, resolver and printer in plain TypeScript, no WASM, held to Prisma's own schema engine. Span-annotated AST, error recovery, schema folders, Prisma's validation errors and prisma format output.",
   "keywords": [
     "prisma",

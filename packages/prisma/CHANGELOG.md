@@ -1,5 +1,15 @@
 # @parser-kit/prisma
 
+## 0.1.1
+
+### Patch Changes
+
+- [#230](https://github.com/DemonHa/parser-kit/pull/230) [`1827e15`](https://github.com/DemonHa/parser-kit/commit/1827e1537ded1590f2c2c1826391a5b7e56fc485) Thanks [@DemonHa](https://github.com/DemonHa)! - Shorten the npm description to 235 characters so npm no longer cuts it off, with the pitch first: a typed schema.prisma parser, resolver and printer in plain TypeScript, no WASM, held to Prisma's own schema engine. The keywords drop `orm` and `lexer` and add `printer` and `error-recovery`.
+
+- [#238](https://github.com/DemonHa/parser-kit/pull/238) [`80469c7`](https://github.com/DemonHa/parser-kit/commit/80469c7063105b7b7d79d5fc31259a6d3706bbb1) Thanks [@DemonHa](https://github.com/DemonHa)! - Docs: the README opens with what the package is, who it's for and how it is tested against Prisma's engines, adds a CI badge and a dated comparison with `@mrleebo/prisma-ast`, `@prisma/prisma-schema-wasm` and `@prisma/internals` (with when to pick another), and links the engine differentials and benchmarks.
+- Updated dependencies [[`20a790f`](https://github.com/DemonHa/parser-kit/commit/20a790f17d96fa0464760a182ecb32463a007698), [`1827e15`](https://github.com/DemonHa/parser-kit/commit/1827e1537ded1590f2c2c1826391a5b7e56fc485)]:
+  - @parser-kit/core@0.3.4
+
 ## 0.1.0
 
 ### Minor Changes

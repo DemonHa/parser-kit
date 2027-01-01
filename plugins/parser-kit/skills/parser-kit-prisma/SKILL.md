@@ -4,7 +4,7 @@ description: "Parse Prisma schemas (schema.prisma, the Prisma Schema Language) i
 license: MIT
 metadata:
   package: "@parser-kit/prisma"
-  package-version: "0.1.0"
+  package-version: "0.1.1"
 ---
 
 # Using @parser-kit/prisma
