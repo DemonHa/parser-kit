@@ -16,7 +16,7 @@ A typed [DBML](https://dbml.dbdiagram.io/docs/) parser and printer for JavaScrip
 
 ## Compared with @dbml/core and @dbml/parse
 
-`@dbml/core` is the reference DBML package: it parses DBML and SQL into its `Database` model and converts between them. `@dbml/parse` is the compiler that `@dbml/core` 13 depends on and [runs for DBML](https://github.com/DemonHa/parser-kit/blob/main/packages/dbml/bench/incumbent.ts) (`Parser.parse(text, "dbmlv2")`). Checked on 2027-01-01 against `@dbml/core` 13.1.1 and `@dbml/parse` 13.1.1. Our cells link the test or bench that backs them. Theirs cite [`@dbml/core`'s API docs](https://dbml.dbdiagram.io/js-module/core), the packages' npm metadata, or the type declarations `@dbml/parse` publishes (it ships no README).
+`@dbml/core` is the reference DBML package: it parses DBML and SQL into its `Database` model and converts between them. `@dbml/parse` is the compiler that `@dbml/core` 13 depends on and [runs for DBML](https://github.com/DemonHa/parser-kit/blob/main/packages/dbml/bench/incumbent.ts) (`Parser.parse(text, "dbmlv2")`). Checked on 2027-01-01 against `@dbml/core` 13.1.1 and `@dbml/parse` 13.1.1. Our cells link the test, bench or README section that backs them, and sizes and licences come from [npm](https://www.npmjs.com/package/@parser-kit/dbml). Theirs cite [`@dbml/core`'s API docs](https://dbml.dbdiagram.io/js-module/core), the packages' npm metadata, or the type declarations `@dbml/parse` publishes (it ships no README).
 
 | | `@parser-kit/dbml` | `@dbml/core` 13.1.1 | `@dbml/parse` 13.1.1 |
 |---|---|---|---|
