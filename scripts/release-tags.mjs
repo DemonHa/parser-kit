@@ -7,8 +7,11 @@
 //
 // For each public package in packages/, at its current version only:
 //
-// 1. it checks that `name@version` is on npm (a 404 is retried twice, since
-//    the registry can lag behind `pnpm publish`);
+// 1. it checks that `name@version` is on npm. The registry can take minutes
+//    to serve a version `pnpm publish` just pushed, so a 404 is retried with
+//    backoff until the registry window (4 minutes from the start of the run)
+//    closes. The window is shared: once one version has waited it out, the
+//    next missing one is checked once, not waited for again;
 // 2. it finds the commit on main's first-parent chain that set that version,
 //    and requires its subject to be "chore(release): version packages". It
 //    never falls back to HEAD: anything it can't place is skipped and reported;
@@ -37,9 +40,19 @@ import { fileURLToPath } from "node:url";
 const VERSION_COMMIT = /^chore\(release\): version packages\b/;
 const FETCH_TIMEOUT_MS = 20_000;
 const GIT_TIMEOUT_MS = 30_000;
-const REGISTRY_RETRIES = 2;
-const REGISTRY_RETRY_MS = 15_000;
-const DEFAULT_DEADLINE_MS = 3 * 60_000;
+// How long after the run starts a 404 from the registry is still retried. In
+// the first real release (run 53101718336) three of four versions were still
+// missing after the old 30 seconds of retries, yet served a minute later; this
+// leaves room for a slow day.
+const DEFAULT_REGISTRY_WAIT_MS = 4 * 60_000;
+// The pauses between registry checks; the last one repeats.
+const REGISTRY_BACKOFF_MS = [5_000, 10_000, 20_000, 30_000];
+// A cap on checks per version, so a clock that doesn't move can't loop forever.
+const REGISTRY_MAX_CHECKS = 20;
+// Packages not started by then are skipped. It must leave room after the
+// registry window for the tag and release calls (each with its own timeout),
+// and the workflow step's timeout-minutes (8) must cover it with margin.
+const DEFAULT_DEADLINE_MS = 5 * 60_000;
 
 /**
  * @param {string} root
@@ -187,7 +200,9 @@ const apiError = (res) => {
  */
 export async function run(options) {
   const { root, base, repo, api, isPublished, sleep, now, dryRun = false } = options;
-  const deadline = now() + (options.deadlineMs ?? DEFAULT_DEADLINE_MS);
+  const start = now();
+  const deadline = start + (options.deadlineMs ?? DEFAULT_DEADLINE_MS);
+  const registryUntil = Math.min(deadline, start + (options.registryWaitMs ?? DEFAULT_REGISTRY_WAIT_MS));
   const log = options.log ?? (() => {});
   /** @type {import("./release-tags.d.mts").Report} */
   const report = { base, dryRun, tags: [], releases: [], skipped: [], warnings: [] };
@@ -221,8 +236,11 @@ export async function run(options) {
     let published;
     try {
       published = await isPublished(pkg.name, pkg.version);
-      for (let retry = 0; !published && retry < REGISTRY_RETRIES; retry++) {
-        await sleep(REGISTRY_RETRY_MS);
+      for (let check = 1; !published && check < REGISTRY_MAX_CHECKS; check++) {
+        const left = registryUntil - now();
+        if (left <= 0) break;
+        const pause = REGISTRY_BACKOFF_MS[Math.min(check, REGISTRY_BACKOFF_MS.length) - 1] ?? 0;
+        await sleep(Math.min(pause, left));
         published = await isPublished(pkg.name, pkg.version);
       }
     } catch (error) {

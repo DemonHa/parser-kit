@@ -241,32 +241,98 @@ describe("run", () => {
     expect(report.warnings).toEqual([]);
   });
 
-  it("skips a version that isn't on npm after retrying, and tags one that shows up late", async () => {
-    const { root, base } = fixture();
+  /** A fake clock that `sleep` moves forward, and a registry that answers 404 for the first `misses` checks per version. */
+  const lateRegistry = (misses: number) => {
+    let clock = 0;
     const sleeps: number[] = [];
-    const answers = [false, false, false];
-    const { api, calls } = fakeApi();
-    const missing = await run(
-      baseOptions(root, base, {
-        api,
-        isPublished: async () => answers.shift() ?? true,
-        sleep: async (ms) => void sleeps.push(ms),
-      }),
-    );
-    expect(sleeps).toHaveLength(2);
-    expect(missing.skipped).toEqual([{ tag: "@x/foo@0.2.0", reason: expect.stringContaining("not on npm") }]);
-    expect(posts(calls, "git/refs")).toEqual([]);
+    const checks = new Map<string, number>();
+    return {
+      sleeps,
+      checks,
+      time: () => clock,
+      overrides: {
+        now: () => clock,
+        sleep: async (ms: number) => {
+          sleeps.push(ms);
+          clock += ms;
+        },
+        isPublished: async (name: string, version: string) => {
+          const key = `${name}@${version}`;
+          const n = (checks.get(key) ?? 0) + 1;
+          checks.set(key, n);
+          return n > misses;
+        },
+      } satisfies Partial<RunOptions>,
+    };
+  };
 
-    const late = [false, false, true];
-    sleeps.length = 0;
-    const found = await run(
+  it("keeps checking the registry with backoff, and tags a version that shows up minutes late", async () => {
+    const { root, base, version } = fixture();
+    // Six 404s: past the old two retries 15 seconds apart.
+    const registry = lateRegistry(6);
+    const { api, calls } = fakeApi();
+    const report = await run(baseOptions(root, base, { api, ...registry.overrides }));
+    expect(report.tags).toEqual([{ tag: "@x/foo@0.2.0", sha: version, status: "created" }]);
+    expect(report.skipped).toEqual([]);
+    expect(posts(calls, "git/refs")).toHaveLength(1);
+    expect(registry.checks.get("@x/foo@0.2.0")).toBe(7);
+    // Backoff: the pauses never shrink.
+    expect(registry.sleeps).toEqual([...registry.sleeps].sort((a, b) => a - b));
+    expect(registry.time()).toBeLessThan(4 * 60_000);
+  });
+
+  it("skips a version that never reaches npm as not on npm, after about 4 minutes and within the deadline", async () => {
+    const { root, base } = fixture();
+    const registry = lateRegistry(Number.POSITIVE_INFINITY);
+    const { api, calls } = fakeApi();
+    const report = await run(baseOptions(root, base, { api, ...registry.overrides }));
+    expect(report.skipped).toEqual([{ tag: "@x/foo@0.2.0", reason: "not on npm" }]);
+    expect(posts(calls, "git/refs")).toEqual([]);
+    // It waited out the registry window (4 minutes by default), and no longer.
+    expect(registry.time()).toBeGreaterThanOrEqual(3.5 * 60_000);
+    expect(registry.time()).toBeLessThanOrEqual(4 * 60_000);
+    // Inside the default 5-minute deadline.
+    expect(registry.time()).toBeLessThan(5 * 60_000);
+  });
+
+  it("shares the registry window between packages instead of waiting it out for each", async () => {
+    const { root, base } = fixture();
+    git(root, "checkout", "-q", base);
+    writePackage(root, "bar", { name: "@x/bar", version: "1.0.0" });
+    const head = commit(root, "chore(release): version packages (#4)");
+    const registry = lateRegistry(Number.POSITIVE_INFINITY);
+    const report = await run(baseOptions(root, head, { ...registry.overrides }));
+    expect(report.skipped).toEqual([
+      { tag: "@x/bar@1.0.0", reason: "not on npm" },
+      { tag: "@x/foo@0.2.0", reason: "not on npm" },
+    ]);
+    // The second package is checked once, after the first used up the window.
+    expect(registry.checks.get("@x/foo@0.2.0")).toBe(1);
+    expect(registry.time()).toBeLessThanOrEqual(4 * 60_000);
+  });
+
+  it("never waits on the registry past the deadline", async () => {
+    const { root, base } = fixture();
+    const registry = lateRegistry(Number.POSITIVE_INFINITY);
+    const report = await run(baseOptions(root, base, { deadlineMs: 60_000, ...registry.overrides }));
+    expect(report.skipped).toEqual([{ tag: "@x/foo@0.2.0", reason: "not on npm" }]);
+    expect(registry.time()).toBeLessThanOrEqual(60_000);
+  });
+
+  it("stops checking after a bounded number of tries even if the clock doesn't move", async () => {
+    const { root, base } = fixture();
+    let checks = 0;
+    const report = await run(
       baseOptions(root, base, {
-        isPublished: async () => late.shift() ?? true,
-        sleep: async (ms) => void sleeps.push(ms),
+        isPublished: async () => {
+          checks++;
+          return false;
+        },
       }),
     );
-    expect(sleeps).toHaveLength(2);
-    expect(found.tags).toHaveLength(1);
+    expect(report.skipped).toEqual([{ tag: "@x/foo@0.2.0", reason: "not on npm" }]);
+    expect(checks).toBeGreaterThan(1);
+    expect(checks).toBeLessThanOrEqual(20);
   });
 
   it("warns and skips when the registry can't be reached", async () => {
