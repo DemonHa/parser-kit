@@ -5,7 +5,7 @@ A Claude Code plugin with four [Agent Skills](https://agentskills.io) that teach
 | Skill | Package | Use it for |
 |---|---|---|
 | [`parser-kit-core`](skills/parser-kit-core/SKILL.md) | [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core) | Writing your own lexer, grammar, Pratt expression parser or AST printer |
-| [`parser-kit-sql`](skills/parser-kit-sql/SKILL.md) | [`@parser-kit/sql`](https://www.npmjs.com/package/@parser-kit/sql) | Parsing, analysing, rewriting, printing and formatting PostgreSQL and psql scripts |
+| [`parser-kit-sql`](skills/parser-kit-sql/SKILL.md) | [`@parser-kit/sql`](https://www.npmjs.com/package/@parser-kit/sql) | Parsing, analysing, rewriting, printing and formatting PostgreSQL, MySQL, SQLite and SQL Server, including psql, pg_dump, mysql client, mysqldump, sqlite3 CLI (`.dump` included) and sqlcmd / SSMS scripts |
 | [`parser-kit-dbml`](skills/parser-kit-dbml/SKILL.md) | [`@parser-kit/dbml`](https://www.npmjs.com/package/@parser-kit/dbml) | Reading DBML schemas and building DBML editor tooling |
 | [`parser-kit-prisma`](skills/parser-kit-prisma/SKILL.md) | [`@parser-kit/prisma`](https://www.npmjs.com/package/@parser-kit/prisma) | Reading, resolving, linting and rewriting Prisma schemas (`schema.prisma`) without Prisma's engine |
 

@@ -3,6 +3,8 @@ packages:
   - "examples/*"
   # Private test package for the agent skills in plugins/parser-kit.
   - "test/skills"
+  # Private test package for scripts/release-tags.mjs (the Release workflow's tags).
+  - "test/release"
 
 # Single source of truth for dependency versions across the workspace.
 # `catalog:` specifiers are replaced with these literals at publish time by

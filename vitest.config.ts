@@ -85,8 +85,10 @@ export default defineConfig({
       "examples/**/*.test.ts",
       // The Claude Code plan review hook (see AGENTS.md).
       ".claude/hooks/*.test.mjs",
-      // The agent skills in plugins/parser-kit (examples, frontmatter, links, coverage) and the READMEs' links.
+      // The agent skills in plugins/parser-kit (examples, frontmatter, links, coverage), the READMEs' links, and llms.txt and context7.json.
       "test/skills/*.test.ts",
+      // The Release workflow's tag and GitHub Release step (scripts/release-tags.mjs).
+      "test/release/*.test.ts",
       // Every published entry loaded through an esbuild ESM bundle (Vite dev pre-bundling).
       "test/bundlers/*.test.ts",
     ],
