@@ -25,7 +25,8 @@ jobs:
     # Must be a GitHub-hosted runner: npm rejects OIDC from self-hosted runners
     # with HTTP 422 because their issuer isn't in npm's trusted list.
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 20, not 15: install, build and publish, then the tag step (up to 6).
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
@@ -68,8 +69,10 @@ jobs:
       #
       # Note: steps.changesets.outputs.published is unusable with this publish
       # command — the action only reports success by parsing changesets' own
-      # "New tag:" lines, which `pnpm publish` never prints. Don't gate anything
-      # on it; diff package.json versions against HEAD~1 instead.
+      # "New tag:" lines, which `pnpm publish` never prints. For the same
+      # reason the action creates no git tags or GitHub Releases. Don't gate
+      # anything on it; the "Tag and release" step below asks the npm registry
+      # instead.
       - uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         id: changesets
         with:
@@ -82,4 +85,21 @@ jobs:
           # ~/.npmrc alone and npm exchanges this job's OIDC id-token for a
           # short-lived, package-scoped publish token. Setting NPM_TOKEN would
           # put a static credential back in front of that exchange.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tags each public package's current version (`name@version`) on the
+      # "chore(release): version packages" commit that set it, never on HEAD,
+      # once that version is on npm, and creates its GitHub Release
+      # (latest=false, notes from its CHANGELOG). It reads everything at
+      # GITHUB_SHA, because in version mode the action above leaves the
+      # checkout on changeset-release/main. It's idempotent, so every push to
+      # main catches up on anything missed. It only warns: it always exits 0,
+      # continue-on-error covers a crash, and the timeout a hang. See
+      # scripts/release-tags.mjs and CONTRIBUTING.md.
+      - name: Tag and release published versions
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 6
+        run: node scripts/release-tags.mjs
+        env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
