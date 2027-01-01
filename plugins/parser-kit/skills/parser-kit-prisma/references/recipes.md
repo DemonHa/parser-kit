@@ -1,6 +1,6 @@
 # @parser-kit/prisma recipes
 
-Every block here is type-checked and run by the repository's tests, and each `// →` comment is asserted. They target the API marked (unreleased) in [SKILL.md](../SKILL.md).
+Every block here is type-checked and run by the repository's tests, and each `// →` comment is asserted. They target the API marked (since 0.1.0) in [SKILL.md](../SKILL.md).
 
 ## List models and their fields
 
