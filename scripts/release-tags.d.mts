@@ -21,8 +21,13 @@ export interface RunOptions {
   remoteTag: (tag: string) => Promise<string | null>;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
-  /** Packages not started this long after the run began are skipped. Default 3 minutes. */
+  /** Packages not started this long after the run began are skipped. Default 5 minutes. */
   deadlineMs?: number;
+  /**
+   * How long after the run began a version the registry answers 404 for is
+   * still retried, with backoff. Shared by every package, capped by the deadline. Default 4 minutes.
+   */
+  registryWaitMs?: number;
   /** Create nothing; report what would be created. */
   dryRun?: boolean;
   log?: (line: string) => void;

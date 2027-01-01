@@ -93,13 +93,16 @@ jobs:
       # (latest=false, notes from its CHANGELOG). It reads everything at
       # GITHUB_SHA, because in version mode the action above leaves the
       # checkout on changeset-release/main. It's idempotent, so every push to
-      # main catches up on anything missed. It only warns: it always exits 0,
-      # continue-on-error covers a crash, and the timeout a hang. See
+      # main catches up on anything missed. npm's registry can take minutes to
+      # serve a version just published, so it retries a 404 for up to 4
+      # minutes and starts no package after 5; the 8-minute timeout covers
+      # that with room for the tag and release calls. It only warns: it always
+      # exits 0, continue-on-error covers a crash, and the timeout a hang. See
       # scripts/release-tags.mjs and CONTRIBUTING.md.
       - name: Tag and release published versions
         if: ${{ !cancelled() }}
         continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 8
         run: node scripts/release-tags.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
