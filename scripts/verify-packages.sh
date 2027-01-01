@@ -36,6 +36,17 @@ verify() {
     cat "$WORK/manifest.json"
     exit 1
   fi
+  # npm's registry cuts a description at 255 characters (mid-word, in search
+  # results too), so a longer one reaches users truncated.
+  node -e '
+    const d = require(process.argv[1]).description ?? "";
+    if (!d.trim()) { console.error(`::error::${process.argv[2]}: the manifest has no description`); process.exit(1); }
+    const n = d.length;
+    if (n > 255) {
+      console.error(`::error::${process.argv[2]}: the description is ${n} characters; npm cuts it at 255`);
+      process.exit(1);
+    }
+  ' "$WORK/manifest.json" "$dir"
   local required
   for required in LICENSE README.md package.json build/esm/index.js build/cjs/index.js \
     build/esm/index.d.ts build/cjs/index.d.ts build/esm/package.json build/cjs/package.json "${@:4}"; do
