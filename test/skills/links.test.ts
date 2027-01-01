@@ -6,13 +6,12 @@
 // or a node_modules/@parser-kit/<pkg>/… path, checked against what the
 // package publishes.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { anchors, links, nodeModulesPaths, ROOT, skills } from "./markdown";
+import { anchorsOf, checkGithubLink, links, nodeModulesPaths, ROOT, skills } from "./markdown";
 
 const PLUGIN = join(ROOT, "plugins/parser-kit");
-const GITHUB = /^https:\/\/github\.com\/DemonHa\/parser-kit(?:\/(blob|tree)\/main\/([^#?]+))?\/?(?:#(.+))?$/;
 /** Files npm adds to every tarball whatever `files` says. */
 const ALWAYS_PUBLISHED = new Set(["", "README.md", "package.json", "LICENSE"]);
 
@@ -34,7 +33,6 @@ const docs: Doc[] = [
   },
 ];
 
-const anchorsOf = (path: string) => anchors(readFileSync(path, "utf8"));
 const inside = (scope: string, path: string) => !relative(scope, path).startsWith("..");
 
 /** Problems with one link target, or [] when it's fine. */
@@ -42,16 +40,8 @@ function check(doc: Doc, target: string): string[] {
   if (target.startsWith("#")) {
     return anchorsOf(doc.path).has(target.slice(1)) ? [] : [`no heading for ${target}`];
   }
-  const github = GITHUB.exec(target);
-  if (github) {
-    const [, kind, path = "", anchor] = github;
-    const file = join(ROOT, path === "" ? "README.md" : path);
-    if (!existsSync(file)) return [`${path} is not in the repo`];
-    if (kind === "blob" && !statSync(file).isFile()) return [`blob link to a folder: ${path}`];
-    if (kind === "tree" && !statSync(file).isDirectory()) return [`tree link to a file: ${path}`];
-    if (anchor && !anchorsOf(file).has(anchor)) return [`no heading #${anchor} in ${path || "README.md"}`];
-    return [];
-  }
+  const github = checkGithubLink(target);
+  if (github) return github;
   if (/^[a-z]+:/i.test(target)) {
     // Other sites (npm, agentskills.io, the issue tracker) aren't checked here.
     return target.startsWith("https://") ? [] : [`not https: ${target}`];

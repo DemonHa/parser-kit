@@ -20,7 +20,7 @@ pnpm test
 | `packages/dbml` | `@parser-kit/dbml` — the published DBML parser and printer, one grammar module per construct under `src/grammar/`, plus its corpus, parity goldens, differential test against `@dbml/core` and benchmarks |
 | `packages/prisma` | `@parser-kit/prisma` — the published Prisma schema parser and printer: the lexer, the grammar (config blocks, models, enums, composite types, views and attributes), schema folders (`parseFiles`, `diagnoseFiles`), the `./resolve` and `./print` entries, the Prisma engine oracle, its corpus and its verdict golden (see "Prisma oracle" below), and benchmarks against the Prisma engine and `@mrleebo/prisma-ast` |
 | `examples/js-lite` | A JavaScript subset. Not published |
-| `plugins/parser-kit` | The Claude Code plugin (marketplace in `.claude-plugin/`) with agent skills for the packages' users. `test/skills/` tests it; the rules are in `AGENTS.md` under "Agent skills" |
+| `plugins/parser-kit` | The Claude Code plugin (marketplace in `.claude-plugin/`) with agent skills for the packages' users. `test/skills/` tests it, and also checks the links in the root and package READMEs (a package README may link only its own headings and absolute URLs, since npm breaks relative links); the rules are in `AGENTS.md` under "Agent skills" |
 
 `packages/*` means "things this repo publishes". `@parser-kit/sql`, `@parser-kit/dbml`, `@parser-kit/prisma` and the js-lite example import `@parser-kit/core` by name the way you would. Tests and typechecks resolve that specifier to core's **source**, so you never need to build before running them; the grammar packages' own builds resolve it to core's build output, which the root `pnpm build` produces first.
 
