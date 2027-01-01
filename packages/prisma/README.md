@@ -1,11 +1,17 @@
 # @parser-kit/prisma
 
 [![npm](https://img.shields.io/npm/v/@parser-kit/prisma.svg)](https://www.npmjs.com/package/@parser-kit/prisma)
+[![CI](https://github.com/DemonHa/parser-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/DemonHa/parser-kit/actions/workflows/ci.yml)
 
-A typed [Prisma Schema Language](https://www.prisma.io/docs/orm/prisma-schema) (PSL) parser for JavaScript and
-TypeScript, built with [`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core). It reads `schema.prisma`
-files and schema folders into a span-annotated AST, resolves them to the schema's model with Prisma's own validation
-errors, and prints them back, laid out as `prisma format` lays them out. No WASM, no native engine, no file system.
+A typed `schema.prisma` parser, resolver and printer in plain TypeScript: no WASM, no native engine, no file system.
+It is for tools that read, lint, convert or rewrite [Prisma](https://www.prisma.io/docs/orm/prisma-schema) schemas
+without running Prisma's engine. It parses schema files and schema folders into a span-annotated AST, recovering from
+syntax errors; resolves them to the schema's model with Prisma's own validation errors; and prints them back as
+`prisma format` lays them out. Its test suite holds it to Prisma 6.19.3's and 7.10.1's own schema engines on which
+schemas they accept, on the model they build (the DMMF) and on `format`'s output; see
+[How it's checked against Prisma's engine](#how-its-checked-against-prismas-engine). The few deliberate
+[differences](#differences-from-prisma) are listed below. It is built with
+[`@parser-kit/core`](https://www.npmjs.com/package/@parser-kit/core).
 
 - **The PSL that Prisma 6.19 and 7.10 accept:** `datasource`, `generator`, `model`, `enum`, composite `type` and `view`
   blocks, every field and block attribute (read generically, so a new attribute parses unchanged), native types,
@@ -24,6 +30,35 @@ errors, and prints them back, laid out as `prisma format` lays them out. No WASM
 - **Small.** About 10.5 KB minified and gzipped, `@parser-kit/core` included, with no other dependencies. The
   `./resolve` entry is about 14 KB and `./print` about 3 KB, each only in bundles that import it.
 - **Dual ESM / CommonJS**, with type declarations. Node 18 or later.
+
+## When to use it, and when to pick another
+
+Checked on 2027-01-01. The other packages' cells come from their own READMEs and npm metadata (linked), or from this
+repository's benchmarks; this package's cells link the tests and benchmarks that back them.
+
+| | `@parser-kit/prisma` 0.1 | [`@mrleebo/prisma-ast`](https://github.com/MrLeebo/prisma-ast#readme) 0.16.0 | [`@prisma/prisma-schema-wasm`](https://github.com/prisma/prisma-engines/tree/main/prisma-schema-wasm) (Prisma's engine, as 7.10.1 ships it) | [`@prisma/internals`](https://www.npmjs.com/package/@prisma/internals) 7.10.1 |
+|---|---|---|---|---|
+| **What it is** | A PSL parser, resolver and printer in TypeScript | A PSL parser with a schema builder, on chevrotain | Prisma's Rust schema engine (`prisma-fmt`) compiled to WASM | Prisma's internal helpers around the engine |
+| **Typed AST** | Yes: every node a discriminated union member, exported ([the AST](#the-ast-at-a-glance)) | Yes; its README says the AST's shape "is not fully documented, and it is more likely to change than the builder API" | No tree: its functions take and return JSON strings | No tree: `getDMMF` returns the model |
+| **Source spans** | On every node | Opt-in (`nodeTrackingLocation`), off by default | On errors ([as the oracle reads them](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/test/oracle/verdicts.golden.json)) | On errors |
+| **Error recovery** | `diagnose` reports every syntax error and keeps the rest of the tree ([tests](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/test/recovery.test.ts)) | Not documented | Reports every error, with no tree | As the engine |
+| **Schema folders** | `parseFiles`, from the files you pass ([tests](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/test/files.test.ts)) | One source string per `getSchema` call | Yes: it takes a list of files | Yes, read from disk (`getSchemaWithPath`) |
+| **Validation errors** | `resolve()` reports the engine's semantic errors on the engine's line, but [not connector or configuration checks](#what-resolve-doesnt-check) ([differential](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/test/resolve.differential.test.ts)) | None: its README says it "doesn't attempt to validate the correctness of the schema at all" | All of them: it is the reference | As the engine (`validate`, `getDMMF`) |
+| **Model resolution** | `resolve()`: models, fields, relations paired and named as Prisma does; equals `get_dmmf`'s DMMF on every schema both engines accept ([differential](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/test/resolve.differential.test.ts)) | None | `get_dmmf`, as JSON | `getDMMF` |
+| **Printer** | `stringify()`: `format`'s output byte for byte where `format` only re-lays a schema out ([differential](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/test/print-format.test.ts)); it doesn't edit | `printSchema`, with optional sorting; a builder API (`produceSchema`) for edits | `format` (the reference), `lint` | `formatSchema` |
+| **Editor features** | None built in; spans and recovery to build them on | Not documented | `hover`, `text_document_completion`, `code_actions`, `references` | Not documented |
+| **Size** | About 10.5 KB min+gz with `@parser-kit/core`; `./resolve` about 14 KB, `./print` about 3 KB ([size checks](https://github.com/DemonHa/parser-kit/blob/main/scripts/verify-packages.sh)) | 519 KB unpacked, plus `chevrotain` and `lilconfig` ([npm](https://www.npmjs.com/package/@mrleebo/prisma-ast)) | 3.2 MB unpacked, almost all of it the `.wasm` file ([npm](https://www.npmjs.com/package/@prisma/prisma-schema-wasm)) | 2.3 MB unpacked, plus 16 dependencies, the engine among them ([npm](https://www.npmjs.com/package/@prisma/internals)) |
+| **Speed** | `parse` is 1.3–1.9× faster than prisma-ast on the corpus and on generated schemas of 1k–17k lines, but 8–9× slower on one 640 KB string ([corpus](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/bench/prisma.bench.ts), [large](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/bench/prisma.large.bench.ts)) | The JavaScript baseline | `parse` is 1.0–1.9× faster than `validate`; `parse` plus `resolve` is slower than `validate` but about 14× faster than `get_dmmf` on a 17k-line schema ([Speed](#speed)) | Not benchmarked |
+| **Runtime** | Node 18 or later, ESM and CommonJS | Node 22 or later ([npm](https://www.npmjs.com/package/@mrleebo/prisma-ast)) | WASM; its README says the package "is internal to Prisma. Its API will break without prior warning." | npm says it "is intended for Prisma's internal use" |
+| **Licence** | MIT | MIT | Apache-2.0 | Apache-2.0 |
+
+Sizes are measured differently: this package's is what a bundler adds (minified and gzipped), the others' npm's
+unpacked install size. The benchmarks time Prisma 7.10.1's engine; see [Speed](#speed) for how.
+
+**Pick another when** you want to edit a schema through a builder (`@mrleebo/prisma-ast`'s `produceSchema` and
+`createPrismaSchemaBuilder`) rather than rewrite a tree and print it; when you need editor features such as hover and
+completion, or the connector and configuration checks `resolve()` leaves out (Prisma's engine, through its language
+server or CLI); or when you need exactly what `prisma generate` and `prisma migrate` will do (Prisma itself).
 
 ## Install
 
@@ -259,30 +294,40 @@ field or block attributes, move block attributes to the end of a body, drop a co
 - **F-3. Lone `\r` line ends.** Blank lines are read from the tree's spans, which count `\n` only, so such a
   document prints without its blank lines, and with each top-level item after a block on the `}` line.
 
-## How it compares with Prisma's engine
+## How it's checked against Prisma's engine
 
 Prisma's own PSL parser and validator is Rust, shipped to Node as WASM (`@prisma/prisma-schema-wasm`, about 3 MB
 unpacked). This package is plain TypeScript, and it is checked against that engine, as Prisma 6.19.3 and 7.10.1 ship
-it, in its test suite:
+it, in its test suite (the engines are pinned test-only dependencies; nothing the package ships imports them):
 
 - **Acceptance.** On a corpus of hand-written, real-world and Prisma-authored schemas and schema folders, and on
-  thousands of mutants of them, `diagnose` reports a syntax error exactly when the engines do, and its first error is
-  on their line (and in their file).
+  about 2,700 mutants of them, `diagnose` reports a syntax error exactly when the engines do, and its first error is
+  on their line (and in their file): [`acceptance.test.ts`](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/test/acceptance.test.ts), over the engines' answers
+  pinned in [`verdicts.golden.json`](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/test/oracle/verdicts.golden.json).
 - **The model.** On every schema both engines accept, `resolve()` reports no error and its model, projected onto the
   engine's DMMF, equals `get_dmmf`'s. On every schema the engines reject with a semantic error, `resolve()` reports one
-  on the engine's line.
-- **The printer.** Where `format` only re-lays a schema out, `stringify` matches it byte for byte.
+  on the engine's line: [`resolve.differential.test.ts`](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/test/resolve.differential.test.ts).
+- **The printer.** Where `format` only re-lays a schema out, `stringify` matches it byte for byte:
+  [`print-format.test.ts`](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/test/print-format.test.ts).
 
 The differences are deliberate and listed below. Error messages differ: the engine's syntax errors say only "This
 line is invalid"; this package names what it expected (`Expected a type but found a new line`).
 
-**Speed.** Benchmarked against the engine (Prisma 7.10.1's: `validate`, its parse plus all its validation, and
-`get_dmmf`) and [`@mrleebo/prisma-ast`](https://www.npmjs.com/package/@mrleebo/prisma-ast) (a JavaScript PSL parser):
-on the test corpus, `parse` is about 1.6–1.9× faster than `validate`; on a generated 17k-line schema it is 1.0–1.4×
-faster, and `parse` plus `resolve` is about 14× faster than `get_dmmf` but slower than `validate`. `parse` is 1.3–1.9×
-faster than prisma-ast at every size. From a clone of the repository root: `pnpm vitest bench --run packages/prisma/bench`.
+### Speed
 
-**Out of scope:** Prisma 8's own TypeScript PSL front end and anything it adds (Prisma 8 reads `schema.prisma` through
+Benchmarked against the engine (Prisma 7.10.1's: `validate`, its parse plus all its validation, and
+`get_dmmf`) and [`@mrleebo/prisma-ast`](https://www.npmjs.com/package/@mrleebo/prisma-ast) (a JavaScript PSL parser):
+on the test corpus, `parse` is about 1.5–1.9× faster than `validate`; on a generated 17k-line schema it is 1.0–1.4×
+faster, and `parse` plus `resolve` is about 14× faster than `get_dmmf` but slower than `validate`. `parse` is 1.3–1.9×
+faster than prisma-ast at every size; on one 640 KB string literal, a lexing stress test, prisma-ast is 8–9× faster.
+The benchmarks are [`prisma.bench.ts`](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/bench/prisma.bench.ts) and
+[`prisma.large.bench.ts`](https://github.com/DemonHa/parser-kit/blob/main/packages/prisma/bench/prisma.large.bench.ts), with the last recorded run in
+[`bench-baseline.json`](https://github.com/DemonHa/parser-kit/blob/main/bench-baseline.json). From a clone of the
+repository root: `pnpm vitest bench --run packages/prisma/bench`.
+
+### Out of scope
+
+Prisma 8's own TypeScript PSL front end and anything it adds (Prisma 8 reads `schema.prisma` through
 Prisma 7, which this package covers), `prisma.config.ts`, and migrations.
 
 ## Differences from Prisma
