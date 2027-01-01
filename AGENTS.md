@@ -14,7 +14,7 @@ The guide for coding agents (Claude Code, Codex, Cursor, Copilot and others) wor
 | `scripts/verify-packages.sh` | Packs and checks every tarball (contents, manifests, ESM/CJS/TS imports, size budgets) |
 | `.github/workflows` | `ci.yml` (lint, types, tests on Node 18–24, the Package job), `sql-oracles.yml` (the advisory MySQL, SQLite and SQL Server oracles, a job per dialect, each run only when its files change), `prisma-oracle.yml` (the advisory Prisma engine oracle, run only when its files change) and `release.yml` (versions, publishes, then tags and releases each published version) |
 | `.claude/` | Claude Code settings, the plan review hook, reviewer subagents and skills |
-| `plugins/parser-kit`, `.claude-plugin/` | The Claude Code plugin and marketplace: agent skills for people using the packages, tested by `test/skills/` |
+| `plugins/parser-kit`, `.claude-plugin/` | The Claude Code plugin and marketplace: agent skills for people using the packages, tested by `test/skills/` (which also checks the root and package READMEs' links) |
 
 **Before changing a package, read its `AGENTS.md`** (`packages/core/AGENTS.md`, `packages/sql/AGENTS.md`, `packages/dbml/AGENTS.md`, `packages/prisma/AGENTS.md`). They hold the internals, layout and rules this file doesn't repeat. Not every tool loads them on its own.
 

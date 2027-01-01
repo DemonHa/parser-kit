@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@parser-kit/core.svg)](https://www.npmjs.com/package/@parser-kit/core)
 [![CI](https://github.com/DemonHa/parser-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/DemonHa/parser-kit/actions/workflows/ci.yml)
-[![license: MIT](https://img.shields.io/npm/l/@parser-kit/core.svg)](../../LICENSE)
+[![license: MIT](https://img.shields.io/npm/l/@parser-kit/core.svg)](https://github.com/DemonHa/parser-kit/blob/main/LICENSE)
 
 A generic, zod-like parser toolkit: describe a grammar as schema values and get the parser, the AST **and its TypeScript types** out of the same declaration. No code generation, no grammar files — rules are plain values you compose, and `Infer<typeof rule>` reads the output type the way `z.infer` does.
 
@@ -405,7 +405,7 @@ pnpm lint
 pnpm build         # tsc → packages/core/build/{esm,cjs}
 ```
 
-See [CONTRIBUTING.md](../../CONTRIBUTING.md) for the change workflow.
+See [CONTRIBUTING.md](https://github.com/DemonHa/parser-kit/blob/main/CONTRIBUTING.md) for the change workflow.
 
 ### Benchmarks
 
