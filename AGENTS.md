@@ -12,7 +12,7 @@ The guide for coding agents (Claude Code, Codex, Cursor, Copilot and others) wor
 | `packages/prisma` | `@parser-kit/prisma`, the published Prisma schema parser and printer (`prismaSchema`, `./resolve`, `./print`), held to Prisma's own engine (two pinned `@prisma/prisma-schema-wasm` engines, its corpus and verdict golden) by the acceptance, resolve and `format` differentials, and benchmarked against the engine and `@mrleebo/prisma-ast` |
 | `examples/js-lite` | A JavaScript subset; not published; a genericity guard for core |
 | `scripts/verify-packages.sh` | Packs and checks every tarball (contents, manifests, ESM/CJS/TS imports, size budgets) |
-| `.github/workflows` | `ci.yml` (lint, types, tests on Node 18–24, the Package job), `sql-oracles.yml` (the advisory MySQL, SQLite and SQL Server oracles, a job per dialect, each run only when its files change), `prisma-oracle.yml` (the advisory Prisma engine oracle, run only when its files change) and `release.yml` |
+| `.github/workflows` | `ci.yml` (lint, types, tests on Node 18–24, the Package job), `sql-oracles.yml` (the advisory MySQL, SQLite and SQL Server oracles, a job per dialect, each run only when its files change), `prisma-oracle.yml` (the advisory Prisma engine oracle, run only when its files change) and `release.yml` (versions, publishes, then tags and releases each published version) |
 | `.claude/` | Claude Code settings, the plan review hook, reviewer subagents and skills |
 | `plugins/parser-kit`, `.claude-plugin/` | The Claude Code plugin and marketplace: agent skills for people using the packages, tested by `test/skills/` (which also checks the root and package READMEs' links) |
 
@@ -24,7 +24,7 @@ Run from the repo root (Node >= 18 for published code; pnpm via `corepack enable
 
 ```sh
 pnpm install
-pnpm test                         # every suite: core, sql, dbml, prisma, js-lite, the .claude hook, the agent skills and the esbuild bundle check
+pnpm test                         # every suite: core, sql, dbml, prisma, js-lite, the .claude hook, the agent skills, the release script and the esbuild bundle check
 pnpm types:check                  # tsc --noEmit in every package
 pnpm lint                         # biome; pnpm lint:fix to apply fixes
 pnpm build                        # packages/*/build
@@ -56,7 +56,7 @@ pnpm oracle:prisma                # the Prisma engine oracle, in-process; --upda
 
 ## Releases
 
-Maintainers only; agents never publish. Merging to `main` with pending changesets opens the "chore(release): version packages" PR; merging that publishes through npm trusted publishing (OIDC). Never use `npm publish` or `changeset publish` (only `pnpm publish` rewrites `catalog:` and `workspace:` specifiers), and never add an `NPM_TOKEN`. Details are in `CONTRIBUTING.md`.
+Maintainers only; agents never publish. Merging to `main` with pending changesets opens the "chore(release): version packages" PR; merging that publishes through npm trusted publishing (OIDC). Never use `npm publish` or `changeset publish` (only `pnpm publish` rewrites `catalog:` and `workspace:` specifiers), and never add an `NPM_TOKEN`. After publishing, the workflow's `scripts/release-tags.mjs` tags each published `name@version` on the version-packages commit that set it and creates its GitHub Release (`latest=false`); it only warns on failure. Agents run it only with `GITHUB_TOKEN` unset, which makes it a dry run that creates nothing. Details are in `CONTRIBUTING.md`.
 
 ## Git
 
