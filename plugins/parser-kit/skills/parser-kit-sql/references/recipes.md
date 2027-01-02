@@ -114,7 +114,7 @@ These are the tables a statement *reads*: the target of an `INSERT`, `UPDATE`, `
 
 ## Where names were written
 
-(unreleased) To underline a table, an alias or a column name in the source, or to rewrite one in place, read its span. Where the name is a string field, its position is a *sub-span* of the node's own `span`, named after the field (`span.name`, `span.alias`, `span.table`, `span.columns[i]`). Where the field is an object (MySQL's, SQLite's and SQL Server's aliases, SQLite's names), the object carries its own `span`. Spans are `{ row, col }` pairs, rows from 1 and columns from 0.
+(since 0.8.0) To underline a table, an alias or a column name in the source, or to rewrite one in place, read its span. Where the name is a string field, its position is a *sub-span* of the node's own `span`, named after the field (`span.name`, `span.alias`, `span.table`, `span.columns[i]`). Where the field is an object (MySQL's, SQLite's and SQL Server's aliases, SQLite's names), the object carries its own `span`. Spans are `{ row, col }` pairs, rows from 1 and columns from 0.
 
 ```ts
 import type { Span } from "@parser-kit/core";
@@ -153,7 +153,7 @@ slice(my, t.span.name!); // → "`db`.`t`"
 slice(my, t.alias!.span!); // → "a"
 ```
 
-A sub-span is the name's own tokens, quotes included, without `ONLY`, `*` or `AS`. The members make such a node's `span` more than `{ start, end }`, so compare spans by their `start` and `end`; `stripSpans` removes them with the span. PostgreSQL's FROM items and CTEs have a `span` of their own too (unreleased).
+A sub-span is the name's own tokens, quotes included, without `ONLY`, `*` or `AS`. The members make such a node's `span` more than `{ start, end }`, so compare spans by their `start` and `end`; `stripSpans` removes them with the span. PostgreSQL's FROM items and CTEs have a `span` of their own too (since 0.8.0).
 
 ## Cap the rows a query returns
 
