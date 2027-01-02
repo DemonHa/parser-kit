@@ -94,7 +94,8 @@ export interface Insert {
   /** `AS name [(columns)]` after VALUES or SET. */
   alias?: { name: string; columns?: string[] };
   onDuplicate?: Assignment[];
-  span: Span;
+  /** `table` and `columns[i]` are where those were written (`columns` with a non-empty list only). */
+  span: Span & { table?: Span; columns?: Span[] };
 }
 
 /** `[WITH …] UPDATE [LOW_PRIORITY] [IGNORE] refs SET … [WHERE] [ORDER BY] [LIMIT n]`. */
@@ -114,7 +115,8 @@ export interface Update {
 export interface DeleteTarget {
   name: string[];
   star?: true;
-  span: Span;
+  /** `name` is where the name was written, without `.*`. */
+  span: Span & { name?: Span };
 }
 
 /** `DELETE … FROM t [[AS] alias] [PARTITION (…)]`, which takes ORDER BY and LIMIT. */
@@ -123,6 +125,8 @@ export interface DeleteSingle {
   table: string[];
   alias?: Alias;
   partitions?: string[];
+  /** From the table to its alias or PARTITION list; `table` is where the table was written. */
+  span?: Span & { table?: Span };
 }
 
 /** `DELETE … targets FROM refs` or (`using`) `DELETE … FROM targets USING refs`. */
@@ -321,14 +325,20 @@ export const dmlRules = (base: DmlBase): DmlRules => {
     const node: Omit<Insert, "span" | "source"> = { kind: "insert", options, table: [] };
     if (replace) node.replace = true;
     if (eatWord(ctx, "into")) node.into = true;
+    const tableStart = ctx.position();
     node.table = tableBeforeParen(ctx);
+    const tableSpan = ctx.spanFrom(tableStart);
     if (eatWord(ctx, "partition")) node.partitions = readPartitions(ctx);
+    const columnSpans: Span[] = [];
     if (punc(ctx.peek(), "(") && !parenQuery(ctx)) {
       ctx.next();
       const columns: string[][] = [];
       if (!punc(ctx.peek(), ")")) {
-        do columns.push(readColumn(ctx));
-        while (eatPunc(ctx, ","));
+        do {
+          const at = ctx.position();
+          columns.push(readColumn(ctx));
+          columnSpans.push(ctx.spanFrom(at));
+        } while (eatPunc(ctx, ","));
       }
       expectPunc(ctx, ")");
       node.columns = columns;
@@ -361,7 +371,8 @@ export const dmlRules = (base: DmlBase): DmlRules => {
       expectWord(ctx, "update");
       result.onDuplicate = assignments(ctx);
     }
-    return { ...result, span: ctx.spanFrom(start) };
+    const span = { ...ctx.spanFrom(start), table: tableSpan, ...(columnSpans.length > 0 && { columns: columnSpans }) };
+    return { ...result, span };
   };
 
   // --- UPDATE ---
@@ -387,16 +398,18 @@ export const dmlRules = (base: DmlBase): DmlRules => {
   const deleteTarget = (ctx: Ctx): DeleteTarget => {
     const start = ctx.position();
     const name = [readName(ctx, "a table name")];
+    let nameSpan = ctx.spanFrom(start);
     while (eatPunc(ctx, ".")) {
       if (isOp(ctx.peek(), "*")) {
         ctx.next();
-        return { name, star: true, span: ctx.spanFrom(start) };
+        return { name, star: true, span: { ...ctx.spanFrom(start), name: nameSpan } };
       }
       // `t` or `db.t`, then `.*` or nothing (MySQL's table_ident_opt_wild).
       if (name.length === 2) return expected(ctx, '"*"');
       name.push(readPartAfterDot(ctx));
+      nameSpan = ctx.spanFrom(start);
     }
-    return { name, span: ctx.spanFrom(start) };
+    return { name, span: { ...ctx.spanFrom(start), name: nameSpan } };
   };
   const deleteTargets = (ctx: Ctx): DeleteTarget[] => {
     const targets = [deleteTarget(ctx)];
@@ -423,6 +436,7 @@ export const dmlRules = (base: DmlBase): DmlRules => {
         const alias = q.readAlias(ctx, false, q.aliasHere);
         if (alias) node.alias = alias;
         if (eatWord(ctx, "partition")) node.partitions = readPartitions(ctx);
+        node.span = { ...ctx.spanFrom(first.span.start), table: first.span.name! };
         from = node;
         single = true;
       }

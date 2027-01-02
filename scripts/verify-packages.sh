@@ -84,12 +84,15 @@ verify() {
 # above its measured size + 1% (55,175, 73,819 and 18,644 bytes when it
 # shipped, December 2026); SQLite's the same way (24,821, 35,652 and 10,831
 # bytes when it shipped, December 2026), and SQL Server's (54,059, 71,513 and
-# 17,454 bytes when it shipped, December 2026).
+# 17,454 bytes when it shipped, December 2026). SQLite's printer line was
+# raised by 256 with the located names (10,990 to 11,011 bytes): the printer
+# didn't change, but the combined bundle gzips 21 bytes larger than the
+# parse-only one does, and the line is their difference.
 ALL_DIALECTS="mysql sqlite sqlserver"
 SHIPPED=()
 ship() { SHIPPED+=("$*"); }
 ship mysql Mysql 55808 74752 18944
-ship sqlite Sqlite 25088 36096 11008
+ship sqlite Sqlite 25088 36096 11264
 ship sqlserver SqlServer 54784 72448 17664
 
 SHIPPED_NAMES=""
@@ -779,12 +782,16 @@ check_size() {
 # Then raised, the combined lines by 256 and the printer line by 256, for
 # placing COPY comments in order, the ROLLUP / CUBE / GROUPING SETS
 # parentheses check and the privilege-target TypeError.
+# Then raised, the parse-only line by 768 and the combined lines by 512, for the
+# spans of FROM items, CTEs, DML targets, aliases and INSERT columns, and
+# statement spans that start at WITH or `(` (62,672 to 63,240 bytes parse-only,
+# 90,161 to 90,772 combined).
 PARSER_SIZE=$(size_of "@parser-kit/sql/postgres/parser")
 POSTGRES_SIZE=$(size_of "@parser-kit/sql/postgres")
 ROOT_SIZE=$(size_of "@parser-kit/sql")
-check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 62720
-check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 90368
-check_size "@parser-kit/sql" "$ROOT_SIZE" 90368
+check_size "@parser-kit/sql/postgres/parser" "$PARSER_SIZE" 63488
+check_size "@parser-kit/sql/postgres" "$POSTGRES_SIZE" 90880
+check_size "@parser-kit/sql" "$ROOT_SIZE" 90880
 check_size "the PostgreSQL printer and formatter (/postgres less /postgres/parser)" $((POSTGRES_SIZE - PARSER_SIZE)) 27648
 # The root is PostgreSQL's alone (every other dialect is subpath only): its
 # bundle is /postgres's, give or take the entry's own few bytes, so no other

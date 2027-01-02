@@ -19,6 +19,7 @@ import {
   parsesBack,
   printedCoverage,
 } from "./harness/round-trip";
+import { treeSpanFailures } from "./harness/spans";
 import { pg } from "./postgres-adapter";
 
 const boom = (): never => {
@@ -220,5 +221,36 @@ describe("the runners' option types", () => {
       problem(pg, "", { widht: 80 });
     };
     expect(never).toBeTypeOf("function");
+  });
+});
+
+describe("the span runner's sub-span check", () => {
+  // `t AS a`: tokens at 0-1, 2-4 and 5-6.
+  const source = "t AS a";
+  const starts = new Set([0, 2, 5]);
+  const ends = new Set([1, 4, 6]);
+  const at = (from: number, to: number) => ({ start: { row: 1, col: from }, end: { row: 1, col: to } });
+  const node = (span: object) => ({ kind: "table", name: ["t"], alias: "a", span });
+
+  it("accepts sub-spans on whole tokens, inside the node, naming its fields", () => {
+    expect(treeSpanFailures(source, node({ ...at(0, 6), name: at(0, 1), alias: at(5, 6) }), starts, ends)).toEqual([]);
+  });
+
+  it("reports a sub-span that splits a token", () => {
+    expect(treeSpanFailures(source, node({ ...at(0, 6), alias: at(3, 4) }), starts, ends)).toEqual([
+      `"t AS a": table's span.alias spans "S"`,
+    ]);
+  });
+
+  it("reports a sub-span outside its node", () => {
+    expect(treeSpanFailures(source, node({ ...at(0, 4), alias: at(5, 6) }), starts, ends)).toEqual([
+      `"t AS a": table's span.alias "a" lies outside its node`,
+    ]);
+  });
+
+  it("reports a sub-span that names no field of its node", () => {
+    expect(treeSpanFailures(source, node({ ...at(0, 6), table: at(0, 1) }), starts, ends)).toEqual([
+      `"t AS a": table's span.table locates no field`,
+    ]);
   });
 });

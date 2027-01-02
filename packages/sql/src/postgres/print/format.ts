@@ -94,9 +94,9 @@ export const format = (text: string, options?: FormatOptions): string => {
   }
   const comments = [...byStart.values()].sort((a, b) => a.start - b.start);
   const commentAt = new Map(comments.map((c) => [c.start, c]));
-  // Where an item really starts: a statement's span can begin after its first
-  // words (`CREATE`, `WITH …`, `(`), so scan from the end of the item before,
-  // past whitespace, `;` and comments.
+  // Where an item really starts: scan from the end of the item before, past
+  // whitespace, `;` and comments. A statement's span begins at its first token
+  // (`CREATE`, `WITH`, `(`), so this only ever moves the start to that token.
   const startFrom = (from: number) => {
     let at = from;
     for (;;) {

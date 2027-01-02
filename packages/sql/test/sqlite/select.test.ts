@@ -59,10 +59,10 @@ describe("the SQLite query grammar", () => {
         { kind: "select" }
       >;
       expect(body.items.map((i) => (i.kind === "expr" ? i.alias : undefined))).toEqual([
-        { name: "x", as: true },
-        { name: "y" },
-        { name: "z", quote: "'" },
-        { name: "w", quote: '"' },
+        { name: "x", as: true, span: { start: { row: 1, col: 12 }, end: { row: 1, col: 13 } } },
+        { name: "y", span: { start: { row: 1, col: 17 }, end: { row: 1, col: 18 } } },
+        { name: "z", quote: "'", span: { start: { row: 1, col: 22 }, end: { row: 1, col: 25 } } },
+        { name: "w", quote: '"', span: { start: { row: 1, col: 29 }, end: { row: 1, col: 32 } } },
       ]);
     });
 

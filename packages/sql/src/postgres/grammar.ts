@@ -2605,12 +2605,32 @@ export type ColumnDefinition = { name: string; type: ColType; collate?: string[]
 // renames t's first two columns — on any of the three leaf items. Like `only`,
 // `lateral` and `tablesample`, it is present only when written, so an item
 // without one keeps its prior shape.
+//
+// `span` is the item's text (set by the parser; optional for hand-built
+// trees). Its `alias` member, present when an alias is written, is where the
+// alias was written (its token, without AS); a table's `name` member is where
+// its name was written (without ONLY, parentheses or `*`).
 export type FromItem =
   // `only` is present (and true) only for `ONLY t`, which excludes inheritance
   // children; `tablesample` only when a TABLESAMPLE clause follows.
-  | { kind: "table"; name: string[]; alias: string | null; columns?: string[]; tablesample?: TableSample; only?: true }
+  | {
+      kind: "table";
+      name: string[];
+      alias: string | null;
+      columns?: string[];
+      tablesample?: TableSample;
+      only?: true;
+      span?: Span & { name?: Span; alias?: Span };
+    }
   // `lateral` is present (and true) only for a `LATERAL (subquery)`.
-  | { kind: "subquery"; query: Query; alias: string | null; columns?: string[]; lateral?: boolean }
+  | {
+      kind: "subquery";
+      query: Query;
+      alias: string | null;
+      columns?: string[];
+      lateral?: boolean;
+      span?: Span & { alias?: Span };
+    }
   // A table-function FROM item — `foo(args) alias`, optionally LATERAL. `call`
   // is the underlying `call` expression node, or the node of an XML function's
   // keyword form (`xmlElement`, …), which PG takes here too. `ordinality` is
@@ -2625,6 +2645,7 @@ export type FromItem =
       columnDefinitions?: ColumnDefinition[];
       lateral?: boolean;
       ordinality?: boolean;
+      span?: Span & { alias?: Span };
     }
   // `ROWS FROM (f(…), g(…))` — several table functions zipped side by side,
   // optionally LATERAL. `calls` are the underlying `call` expression nodes,
@@ -2642,11 +2663,19 @@ export type FromItem =
       columnDefinitions?: ColumnDefinition[];
       lateral?: boolean;
       ordinality?: boolean;
+      span?: Span & { alias?: Span };
     }
   // `JSON_TABLE(…) [alias clause]`, optionally LATERAL. `columns` is the alias
   // clause's column list, as on the items above; the COLUMNS clause is
   // `table.columns`.
-  | { kind: "jsonTable"; table: JsonTable; alias: string | null; columns?: string[]; lateral?: boolean }
+  | {
+      kind: "jsonTable";
+      table: JsonTable;
+      alias: string | null;
+      columns?: string[];
+      lateral?: boolean;
+      span?: Span & { alias?: Span };
+    }
   // `XMLTABLE([XMLNAMESPACES(…),] row_path PASSING doc COLUMNS …) [alias]`,
   // optionally LATERAL. `namespaces` is present only when written, and
   // `lateral` (and true) only for LATERAL; `tableColumns` are the COLUMNS
@@ -2660,12 +2689,14 @@ export type FromItem =
       alias: string | null;
       columns?: string[];
       lateral?: boolean;
+      span?: Span & { alias?: Span };
     }
   // `alias` and `columns` are present only on a parenthesised join that carries
   // an alias clause — `(a JOIN b ON …) AS x (c, d)`. A parenthesised join
   // without one is the bare join node: the parentheses only group. `natural`
   // is present (and true) only for a NATURAL join, and `usingAlias` only for
-  // `USING (…) AS name`.
+  // `USING (…) AS name`. A join spans from where its left operand's text
+  // starts (a `(` included); an aliased parenthesised join from its `(`.
   | {
       kind: "join";
       joinType: FromItemJoinType;
@@ -2677,6 +2708,7 @@ export type FromItem =
       usingAlias?: string;
       alias?: string;
       columns?: string[];
+      span?: Span & { alias?: Span };
     };
 
 // `using` is PG's sort-operator spelling (`ORDER BY a USING <`, or `USING
@@ -2716,6 +2748,9 @@ export type Cte = {
   query: Preparable;
   search?: CteSearch;
   cycle?: CteCycle;
+  // The CTE's text, from its name to its body's `)` or its SEARCH / CYCLE
+  // clause; `name` is where its name was written (set by the parser).
+  span?: Span & { name?: Span };
 };
 
 // One item of a SET list, shared by UPDATE, ON CONFLICT DO UPDATE and MERGE's
@@ -2800,7 +2835,9 @@ export type Insert = {
   returning: SelectItem[] | null;
   with_?: Cte[];
   recursive?: boolean;
-  span: Span;
+  // `table`, `alias` and `columns[i]` are where those fields were written (the
+  // columns without their indirection); `columns` only with a column list.
+  span: Span & { table?: Span; alias?: Span; columns?: Span[] };
 };
 
 // `UPDATE target …` / `DELETE FROM target …`, where a target is `[ONLY] name
@@ -2820,7 +2857,8 @@ export type Update = {
   returning: SelectItem[] | null;
   with_?: Cte[];
   recursive?: boolean;
-  span: Span;
+  // `table` and `alias` are where those fields were written (see Insert).
+  span: Span & { table?: Span; alias?: Span };
 };
 
 // See Update for `only` and `currentOf`.
@@ -2835,7 +2873,8 @@ export type Delete = {
   returning: SelectItem[] | null;
   with_?: Cte[];
   recursive?: boolean;
-  span: Span;
+  // `table` and `alias` are where those fields were written (see Insert).
+  span: Span & { table?: Span; alias?: Span };
 };
 
 // What a MERGE WHEN clause does. INSERT's `source` is INSERT's own union,
@@ -3815,7 +3854,7 @@ function parseXmlTableColumn(ctx: ParseContext<SqlTokenType>): XmlTableColumn {
 // positioned on `xmltable` (with a `(` after it). The row path and the
 // document are atoms, as in PG. Like a subquery, the item takes an alias
 // clause but no WITH ORDINALITY.
-function parseXmlTable(ctx: ParseContext<SqlTokenType>, lateral: boolean): FromItem {
+function parseXmlTable(ctx: ParseContext<SqlTokenType>, lateral: boolean, start: Position): FromItem {
   ctx.next(); // xmltable
   ctx.next(); // "("
   let namespaces: XmlNamespace[] | null = null;
@@ -3833,7 +3872,7 @@ function parseXmlTable(ctx: ParseContext<SqlTokenType>, lateral: boolean): FromI
   const tableColumns = [parseXmlTableColumn(ctx)];
   while (ctx.eat("punc", ",") !== null) tableColumns.push(parseXmlTableColumn(ctx));
   expectClose(ctx);
-  const { alias, columns } = parseAliasClause(ctx);
+  const { alias, aliasSpan, columns } = parseAliasClause(ctx);
   return {
     kind: "xmlTable",
     ...(namespaces !== null && { namespaces }),
@@ -3843,6 +3882,7 @@ function parseXmlTable(ctx: ParseContext<SqlTokenType>, lateral: boolean): FromI
     alias,
     ...(columns !== null && { columns }),
     ...(lateral && { lateral: true }),
+    span: { ...ctx.spanFrom(start), ...member("alias", aliasSpan) },
   };
 }
 
@@ -8746,10 +8786,12 @@ function parseRuleActionList(ctx: ParseContext<SqlTokenType>): RuleAction[] {
   if (actions.length === 1 && only !== undefined && isQueryNode(only)) {
     const next = ctx.peek();
     if (next !== null && next.type === "ident" && QUERY_TAIL_WORDS.has(next.value)) {
-      const intersected = parseSetOpLevel(ctx, INTERSECT_WORDS, (c) => c.parse(selectTerm), only);
-      const body = parseSetOpLevel(ctx, UNION_EXCEPT_WORDS, intersectLevel, intersected);
+      // The list's `(` is the query's own: its set operations and its span start there.
+      const from = open.position.start;
+      const intersected = parseSetOpLevel(ctx, INTERSECT_WORDS, (c) => c.parse(selectTerm), only, from);
+      const body = parseSetOpLevel(ctx, UNION_EXCEPT_WORDS, intersectLevel, intersected, from);
       const tail = parseQueryTail(ctx);
-      return [tail === null ? body : insertQueryTail(ctx, body, tail)];
+      return [widenQuery(ctx, tail === null ? body : insertQueryTail(ctx, body, tail), from)];
     }
   }
   return actions;
@@ -12611,20 +12653,31 @@ const dropStmt = custom<Stmt, SqlTokenType>((ctx) => {
 // CREATE INDEX target, or a publication's TABLE entry — `[ONLY] name [*]` or
 // `ONLY (name)`.
 // `only` and `table` are reserved, so neither can begin a name.
-const relationExpr = custom<LockTarget, SqlTokenType>(
-  (ctx) => {
-    const only = ctx.eat("ident", "only") !== null;
-    if (only && ctx.eat("punc", "(") !== null) {
-      const name = ctx.parse(qualName);
-      expectClose(ctx);
-      return { name, only };
-    }
-    const name = ctx.parse(qualName);
-    if (!only) ctx.eat("op", "*");
-    return { name, only };
-  },
-  { expected: '"only" or a name', first: [{ type: "ident", value: "only" }, ...nameWord.first()] },
-);
+function parseRelation(ctx: ParseContext<SqlTokenType>): LockTarget & { nameSpan: Span } {
+  const only = ctx.eat("ident", "only") !== null;
+  const parenthesised = only && ctx.eat("punc", "(") !== null;
+  const nameStart = ctx.position();
+  const name = ctx.parse(qualName);
+  const nameSpan = ctx.spanFrom(nameStart);
+  if (parenthesised) expectClose(ctx);
+  else if (!only) ctx.eat("op", "*");
+  return { name, only, nameSpan };
+}
+const RELATION_FIRST = {
+  expected: '"only" or a name',
+  first: [{ type: "ident" as const, value: "only" }, ...nameWord.first()],
+};
+const relationExpr = custom<LockTarget, SqlTokenType>((ctx) => {
+  const { name, only } = parseRelation(ctx);
+  return { name, only };
+}, RELATION_FIRST);
+// relationExpr with where its name was written: a DML statement's target.
+const relationTarget = custom<LockTarget & { nameSpan: Span }, SqlTokenType>(parseRelation, RELATION_FIRST);
+// An alias with where its token was written (see parseAliasAt).
+const aliasAt = custom<{ alias: string | null; aliasSpan?: Span }, SqlTokenType>(parseAliasAt, {
+  expected: "an alias",
+  first: [{ type: "ident" }, { type: "qident" }],
+});
 
 const truncateStmt = seq(
   skip(kw("truncate")),
@@ -13380,6 +13433,15 @@ const asAlias = custom<string | null, SqlTokenType>(
   },
   { expected: "an alias", first: [{ type: "ident" }, { type: "qident" }] },
 );
+// asAlias with where the alias's token was written (absent with no alias).
+function parseAliasAt(ctx: ParseContext<SqlTokenType>): { alias: string | null; aliasSpan?: Span } {
+  const tok = ctx.is("ident", "as") ? ctx.peekAhead(1) : ctx.peek();
+  const alias = ctx.parse(asAlias);
+  return alias === null || tok === null ? { alias } : { alias, aliasSpan: tok.position };
+}
+// A sub-span member of a node's `span`, only when there is one to locate.
+const member = <K extends string>(key: K, span: Span | undefined) =>
+  (span === undefined ? {} : { [key]: span }) as Partial<Record<K, Span>>;
 
 // One item of an INSERT VALUES row or an assigned value: an expression or a
 // DEFAULT, bare or in parentheses of its own (`(DEFAULT)`, which PG reads as the
@@ -13412,10 +13474,12 @@ function parenthesisedDefaultDepth(ctx: ParseContext<SqlTokenType>): number {
 // An assigned or inserted column: PG's `ColId opt_indirection` (see
 // Indirection). A field step's name is PG's ColLabel, so a reserved word is a
 // field name there (`SET c.from = …`).
-type SetTarget = { name: string; indirection: Indirection };
+type SetTarget = { name: string; indirection: Indirection; nameSpan: Span };
 const setTarget = custom<SetTarget, SqlTokenType>(
   (ctx) => {
+    const nameStart = ctx.position();
     const name = ctx.parse(nameWord);
+    const nameSpan = ctx.spanFrom(nameStart);
     const indirection: Indirection = [];
     for (;;) {
       const start = ctx.position();
@@ -13432,7 +13496,7 @@ const setTarget = custom<SetTarget, SqlTokenType>(
             : { kind: "subscript", index, upper, span: ctx.spanFrom(start) },
         );
       } else {
-        return { name, indirection };
+        return { name, indirection, nameSpan };
       }
     }
   },
@@ -13996,13 +14060,17 @@ function parseTableSample(ctx: ParseContext<SqlTokenType>): TableSample {
 // and a bare `t (a, b)` is a table-function call (see tableRef). As with the
 // shared `columnList`, the list must name at least one column, as PG's does.
 const aliasColumns = nonEmptyColumnNames;
-function parseAliasClause(ctx: ParseContext<SqlTokenType>): { alias: string | null; columns: string[] | null } {
-  const alias = ctx.parse(asAlias);
-  if (alias === null || !ctx.is("punc", "(")) return { alias, columns: null };
+function parseAliasClause(ctx: ParseContext<SqlTokenType>): {
+  alias: string | null;
+  aliasSpan?: Span;
+  columns: string[] | null;
+} {
+  const { alias, aliasSpan } = parseAliasAt(ctx);
+  if (alias === null || !ctx.is("punc", "(")) return { alias, aliasSpan, columns: null };
   ctx.next(); // "("
   const columns = ctx.parse(aliasColumns);
   expectClose(ctx);
-  return { alias, columns };
+  return { alias, aliasSpan, columns };
 }
 
 // One `name type [COLLATE collation]` entry of a column definition list, PG's
@@ -14040,6 +14108,7 @@ const atBareColumnDefinitions = (ctx: ParseContext<SqlTokenType>): boolean =>
 // a backtracking attempt.
 function parseFuncAliasClause(ctx: ParseContext<SqlTokenType>): {
   alias: string | null;
+  aliasSpan?: Span;
   columns: string[] | null;
   columnDefinitions: ColumnDefinition[] | null;
 } {
@@ -14047,25 +14116,31 @@ function parseFuncAliasClause(ctx: ParseContext<SqlTokenType>): {
     ctx.next(); // "as"
     return { alias: null, columns: null, columnDefinitions: parseColumnDefinitions(ctx) };
   }
-  const alias = ctx.parse(asAlias);
-  if (alias === null || !ctx.is("punc", "(")) return { alias, columns: null, columnDefinitions: null };
+  const { alias, aliasSpan } = parseAliasAt(ctx);
+  if (alias === null || !ctx.is("punc", "(")) return { alias, aliasSpan, columns: null, columnDefinitions: null };
   const first = peekOrReport(ctx, 1);
   const isName = first !== null && (first.type === "qident" || (first.type === "ident" && !RESERVED.has(first.value)));
   const after = isName ? peekOrReport(ctx, 2) : null;
   if (after !== null && !isPuncToken(after, ",") && !isPuncToken(after, ")")) {
-    return { alias, columns: null, columnDefinitions: parseColumnDefinitions(ctx) };
+    return { alias, aliasSpan, columns: null, columnDefinitions: parseColumnDefinitions(ctx) };
   }
   ctx.next(); // "("
   const columns = ctx.parse(aliasColumns);
   expectClose(ctx);
-  return { alias, columns, columnDefinitions: null };
+  return { alias, aliasSpan, columns, columnDefinitions: null };
 }
 
 // The rest of a table FROM item once its name is read: the alias clause, then an
 // optional TABLESAMPLE — PG's order, so an alias list always comes before the
 // sample (`t [AS] x (a) TABLESAMPLE …`).
-function tableTail(ctx: ParseContext<SqlTokenType>, name: string[], only: boolean): FromItem {
-  const { alias, columns } = parseAliasClause(ctx);
+function tableTail(
+  ctx: ParseContext<SqlTokenType>,
+  name: string[],
+  only: boolean,
+  start: Position,
+  nameSpan: Span,
+): FromItem {
+  const { alias, aliasSpan, columns } = parseAliasClause(ctx);
   const tablesample = ctx.is("ident", "tablesample") ? parseTableSample(ctx) : null;
   return {
     kind: "table",
@@ -14074,6 +14149,7 @@ function tableTail(ctx: ParseContext<SqlTokenType>, name: string[], only: boolea
     ...(columns !== null && { columns }),
     ...(tablesample !== null && { tablesample }),
     ...(only && { only: true }),
+    span: { ...ctx.spanFrom(start), name: nameSpan, ...member("alias", aliasSpan) },
   };
 }
 
@@ -14136,7 +14212,7 @@ const eatOrdinality = (ctx: ParseContext<SqlTokenType>): boolean => {
 
 // `ROWS FROM (f(…) [AS (col type, …)], …) [WITH ORDINALITY] [func alias clause]`,
 // positioned on `rows`.
-function parseRowsFrom(ctx: ParseContext<SqlTokenType>, lateral: boolean): FromItem {
+function parseRowsFrom(ctx: ParseContext<SqlTokenType>, lateral: boolean, start: Position): FromItem {
   ctx.next(); // "rows"
   ctx.next(); // "from"
   ctx.next(); // "("
@@ -14155,7 +14231,7 @@ function parseRowsFrom(ctx: ParseContext<SqlTokenType>, lateral: boolean): FromI
   } while (ctx.eat("punc", ",") !== null);
   expectClose(ctx);
   const ordinality = eatOrdinality(ctx);
-  const { alias, columns, columnDefinitions } = parseFuncAliasClause(ctx);
+  const { alias, aliasSpan, columns, columnDefinitions } = parseFuncAliasClause(ctx);
   return {
     kind: "rowsFrom",
     calls,
@@ -14165,6 +14241,7 @@ function parseRowsFrom(ctx: ParseContext<SqlTokenType>, lateral: boolean): FromI
     ...(columnDefinitions !== null && { columnDefinitions }),
     ...(lateral && { lateral: true }),
     ...(ordinality && { ordinality: true }),
+    span: { ...ctx.spanFrom(start), ...member("alias", aliasSpan) },
   };
 }
 
@@ -14179,12 +14256,19 @@ const startsRowsFrom = (ctx: ParseContext<SqlTokenType>): boolean => {
 
 // `(query) [alias clause]`, positioned on the `(` — a FROM subquery, LATERAL
 // or not.
-function parseParenSubquery(ctx: ParseContext<SqlTokenType>, lateral: boolean): FromItem {
+function parseParenSubquery(ctx: ParseContext<SqlTokenType>, lateral: boolean, start: Position): FromItem {
   ctx.next(); // "("
   const q = ctx.parse(query);
   expectClose(ctx);
-  const { alias, columns } = parseAliasClause(ctx);
-  return { kind: "subquery", query: q, alias, ...(columns !== null && { columns }), ...(lateral && { lateral: true }) };
+  const { alias, aliasSpan, columns } = parseAliasClause(ctx);
+  return {
+    kind: "subquery",
+    query: q,
+    alias,
+    ...(columns !== null && { columns }),
+    ...(lateral && { lateral: true }),
+    span: { ...ctx.spanFrom(start), ...member("alias", aliasSpan) },
+  };
 }
 
 // The reserved words a query can open with.
@@ -14252,17 +14336,18 @@ function parenRunIsQuery(ctx: ParseContext<SqlTokenType>, depth: number, continu
 // token that starts neither a query nor a FROM item — not a name, or a reserved
 // word other than `lateral`/`only` — goes to the query reading, for its error.
 function parenFromItem(ctx: ParseContext<SqlTokenType>): FromItem {
+  const start = ctx.position();
   let depth = 1;
   while (isPuncToken(ctx.peekAhead(depth), "(")) depth++;
   const word = ctx.peekAhead(depth);
   if (word?.type === "ident" && QUERY_WORDS.has(word.value)) {
-    if (depth === 1 || parenRunIsQuery(ctx, depth)) return parseParenSubquery(ctx, false);
+    if (depth === 1 || parenRunIsQuery(ctx, depth)) return parseParenSubquery(ctx, false, start);
   } else if (
     word === null ||
     (word.type !== "qident" &&
       (word.type !== "ident" || (RESERVED.has(word.value) && !FROM_LEAD_WORDS.has(word.value))))
   ) {
-    return parseParenSubquery(ctx, false);
+    return parseParenSubquery(ctx, false, start);
   }
   ctx.next(); // "("
   const inner = ctx.parse(joinTail);
@@ -14273,9 +14358,14 @@ function parenFromItem(ctx: ParseContext<SqlTokenType>): FromItem {
     croakExpected(ctx, `a join without an alias`);
   }
   expectClose(ctx);
-  const { alias, columns } = parseAliasClause(ctx);
+  const { alias, aliasSpan, columns } = parseAliasClause(ctx);
   if (alias === null) return inner;
-  return { ...inner, alias, ...(columns !== null && { columns }) };
+  return {
+    ...inner,
+    alias,
+    ...(columns !== null && { columns }),
+    span: { ...ctx.spanFrom(start), ...member("alias", aliasSpan) },
+  };
 }
 
 // A single FROM entry: a (LATERAL) subquery, a (LATERAL) table function or ROWS
@@ -14298,35 +14388,39 @@ const tableRef = custom<FromItem, SqlTokenType>(
     const only = !lateral && ctx.eat("ident", "only") !== null;
     if (only) {
       const parenthesised = ctx.eat("punc", "(") !== null;
+      const onlyNameStart = ctx.position();
       const nameParts = ctx.parse(qualName);
+      const nameSpan = ctx.spanFrom(onlyNameStart);
       if (parenthesised) expectClose(ctx);
-      return tableTail(ctx, nameParts, true);
+      return tableTail(ctx, nameParts, true, start, nameSpan);
     }
     if (ctx.is("punc", "(")) {
-      return lateral ? parseParenSubquery(ctx, true) : parenFromItem(ctx);
+      return lateral ? parseParenSubquery(ctx, true, start) : parenFromItem(ctx);
     }
-    if (startsRowsFrom(ctx)) return parseRowsFrom(ctx, lateral);
-    if (startsXmlCall(ctx, "xmltable")) return parseXmlTable(ctx, lateral);
+    if (startsRowsFrom(ctx)) return parseRowsFrom(ctx, lateral, start);
+    if (startsXmlCall(ctx, "xmltable")) return parseXmlTable(ctx, lateral, start);
     const nameStart = ctx.position();
     const bare = ctx.peek()?.type === "ident";
     const nameParts = ctx.parse(qualName);
+    const nameSpan = ctx.spanFrom(nameStart);
     if (ctx.is("punc", "(")) {
       if (bare && nameParts.length === 1 && nameParts[0] === "json_table") {
         ctx.next(); // "("
         const table = parseJsonTableCall(ctx, nameStart);
         // PG's opt_alias_clause: no WITH ORDINALITY or column definitions.
-        const { alias, columns } = parseAliasClause(ctx);
+        const { alias, aliasSpan, columns } = parseAliasClause(ctx);
         return {
           kind: "jsonTable",
           table,
           alias,
           ...(columns !== null && { columns }),
           ...(lateral && { lateral: true }),
+          span: { ...ctx.spanFrom(start), ...member("alias", aliasSpan) },
         };
       }
       const call = parseFromCallArgs(ctx, nameParts, bare, start);
       const ordinality = eatOrdinality(ctx);
-      const { alias, columns, columnDefinitions } = parseFuncAliasClause(ctx);
+      const { alias, aliasSpan, columns, columnDefinitions } = parseFuncAliasClause(ctx);
       return {
         kind: "function",
         call,
@@ -14335,6 +14429,7 @@ const tableRef = custom<FromItem, SqlTokenType>(
         ...(columnDefinitions !== null && { columnDefinitions }),
         ...(lateral && { lateral: true }),
         ...(ordinality && { ordinality: true }),
+        span: { ...ctx.spanFrom(start), ...member("alias", aliasSpan) },
       };
     }
     if (lateral) {
@@ -14343,7 +14438,7 @@ const tableRef = custom<FromItem, SqlTokenType>(
     // `t *` — PG's explicit spelling of "t and its inheritance children", which
     // is what a bare `t` already means, so it records nothing.
     ctx.eat("op", "*");
-    return tableTail(ctx, nameParts, false);
+    return tableTail(ctx, nameParts, false, start, nameSpan);
   },
   {
     expected: "a table reference",
@@ -14390,16 +14485,17 @@ const readJoin = (ctx: ParseContext<SqlTokenType>): { joinType: FromItemJoinType
 // takes the first qualifier that follows: `a JOIN b JOIN c ON p ON q` is
 // `a JOIN (b JOIN c ON p) ON q`, as in PG, while `a CROSS JOIN b JOIN c ON p`
 // stays `(a CROSS JOIN b) JOIN c ON p`.
-function parseJoins(ctx: ParseContext<SqlTokenType>, left: FromItem): FromItem {
+function parseJoins(ctx: ParseContext<SqlTokenType>, left: FromItem, start: Position): FromItem {
   while (true) {
     const join = readJoin(ctx);
     if (join === null) return left;
+    const rightStart = ctx.position();
     let right = ctx.parse(tableRef);
     let on: Expr | null = null;
     let using: string[] | null = null;
     let usingAlias: string | null = null;
     if (!join.natural && join.joinType !== "cross") {
-      right = parseJoins(ctx, right);
+      right = parseJoins(ctx, right, rightStart);
       if (ctx.eat("ident", "on") !== null) {
         on = ctx.parse(expression);
       } else if (ctx.eat("ident", "using") !== null) {
@@ -14419,15 +14515,22 @@ function parseJoins(ctx: ParseContext<SqlTokenType>, left: FromItem): FromItem {
       on,
       using,
       ...(usingAlias !== null && { usingAlias }),
+      span: ctx.spanFrom(start),
     };
   }
 }
 
 // One FROM entry and its chain of joins (see parseJoins).
-const joinTail = custom<FromItem, SqlTokenType>((ctx) => parseJoins(ctx, ctx.parse(tableRef)), {
-  expected: "a table reference",
-  first: [{ type: "punc", value: "(" }, { type: "ident" }, { type: "qident" }],
-});
+const joinTail = custom<FromItem, SqlTokenType>(
+  (ctx) => {
+    const start = ctx.position();
+    return parseJoins(ctx, ctx.parse(tableRef), start);
+  },
+  {
+    expected: "a table reference",
+    first: [{ type: "punc", value: "(" }, { type: "ident" }, { type: "qident" }],
+  },
+);
 const fromClause = sepBy(joinTail, P(","));
 
 // --- SELECT core + set-ops + WITH ---
@@ -14609,7 +14712,7 @@ const cteCycle = seq(
   field("using", nameWord),
 ).map(({ columns, set, mark, using }): CteCycle => ({ columns, set, mark: mark ?? null, using }));
 const cte = seq(
-  field("name", nameWord),
+  field("name", located(nameWord)),
   field("columns", optional(columnList)),
   skip(kw("as")),
   field("materialized", optional(cteMaterialized)),
@@ -14619,13 +14722,14 @@ const cte = seq(
   field("search", optional(cteSearch)),
   field("cycle", optional(cteCycle)),
 ).map(
-  ({ name, columns, materialized, query: q, search, cycle }): Cte => ({
-    name,
+  ({ name, columns, materialized, query: q, search, cycle }, span): Cte => ({
+    name: name.value,
     columns: columns ?? null,
     ...(materialized !== null && { materialized }),
     query: q,
     ...(search && { search }),
     ...(cycle && { cycle }),
+    span: { ...span, name: name.span },
   }),
 );
 const withPrefix = seq(
@@ -14725,21 +14829,52 @@ function eatSetOp(ctx: ParseContext<SqlTokenType>, words: readonly string[]): Se
 // One left-associative level of set operations over `operand`. Each node spans
 // from its left operand's start to the end of its right one. `first`, when
 // given, is a leftmost operand already read (INSERT's VALUES rows).
+// A set operation spans from where its left operand's text starts, that
+// operand's parentheses included: `start`, which a caller that read `first`
+// passes when `first` began before its own span (a CREATE RULE list's `(`).
 function parseSetOpLevel(
   ctx: ParseContext<SqlTokenType>,
   words: readonly string[],
   operand: (ctx: ParseContext<SqlTokenType>) => Query,
   first?: Query,
+  start?: Position,
 ): Query {
+  const from = start ?? first?.span.start ?? ctx.position();
   let left = first ?? operand(ctx);
   for (let op = eatSetOp(ctx, words); op !== null; op = eatSetOp(ctx, words)) {
     const right = operand(ctx);
     // An operand that was written in parentheses with its own WITH keeps that
     // WITH to itself: marked, so it isn't read as the whole query's.
     for (const arm of [left, right]) if (withOwners.has(arm)) arm.parens = true;
-    left = { kind: "setOp", op, left, right, span: { start: left.span.start, end: ctx.lastEnd() } };
+    left = { kind: "setOp", op, left, right, span: { start: from, end: ctx.lastEnd() } };
   }
   return left;
+}
+
+const before = (a: Position, b: Position): boolean => a.row < b.row || (a.row === b.row && a.col < b.col);
+// Widens a query that a rule read from `start` (its parentheses, its tail) to
+// everything the rule read. The span is replaced on the same node: withOwners
+// and writtenLimit know a query by its identity.
+function widenQuery(ctx: ParseContext<SqlTokenType>, node: Query, start: Position): Query {
+  if (before(start, node.span.start)) {
+    const end = before(node.span.end, ctx.lastEnd()) ? ctx.lastEnd() : node.span.end;
+    node.span = { ...node.span, start, end };
+  }
+  return node;
+}
+// After attachWith: the nodes down the left path that start right after the
+// WITH prefix (`after`) start at the WITH instead, as they hold or contain
+// it. The walk stops at a node written in parentheses, which keeps its span.
+// Sub-span members are kept; the node is the same (see widenQuery).
+function spanWith(node: Preparable, w: { span: Span }, after: Position): void {
+  let target: Preparable = node;
+  for (;;) {
+    const { start } = target.span;
+    if (start.row !== after.row || start.col !== after.col) return;
+    target.span = { ...target.span, start: w.span.start };
+    if (target.kind !== "setOp") return;
+    target = target.left;
+  }
 }
 const INTERSECT_WORDS = ["intersect"] as const;
 const UNION_EXCEPT_WORDS = ["union", "except"] as const;
@@ -14752,9 +14887,10 @@ const intersectLevel = (ctx: ParseContext<SqlTokenType>): Query =>
 // as a separate statement — leaves the `(`-dispatch in exactly one place.
 const setOpQuery = custom<Query, SqlTokenType>(
   (ctx) => {
+    const start = ctx.position();
     const body = parseSetOpLevel(ctx, UNION_EXCEPT_WORDS, intersectLevel);
     const tail = parseQueryTail(ctx);
-    return tail === null ? body : insertQueryTail(ctx, body, tail);
+    return widenQuery(ctx, tail === null ? body : insertQueryTail(ctx, body, tail), start);
   },
   {
     expected: "a query",
@@ -14772,8 +14908,12 @@ const setOpQuery = custom<Query, SqlTokenType>(
 const queryRule = custom<Query, SqlTokenType>(
   (ctx) => {
     const w = ctx.is("ident", "with") ? ctx.parse(withPrefix) : null;
+    const after = ctx.position();
     const q = ctx.parse(setOpQuery);
-    if (w !== null) attachWith(ctx, q, w);
+    if (w !== null) {
+      attachWith(ctx, q, w);
+      spanWith(q, w, after);
+    }
     return q;
   },
   {
@@ -14860,7 +15000,7 @@ const overridingClause = seq(
 // OVERRIDING until it is read), rather than as the query's narrower message.
 const insertColumns = optional(attempt(insertColumnList));
 const insertOverriding = optional(overridingClause);
-type InsertRest = Pick<Insert, "columns" | "indirection" | "overriding" | "source">;
+type InsertRest = Pick<Insert, "columns" | "indirection" | "overriding" | "source"> & { columnSpans?: Span[] };
 // The forms still open where a source should start, as an `Expected …` prefix.
 const insertRestOpen = (hasColumns: boolean, overriding: InsertOverriding | null): string =>
   overriding !== null ? "" : !hasColumns ? '"default values" or "overriding" or ' : '"overriding" or ';
@@ -14882,8 +15022,9 @@ const insertRest = custom<InsertRest, SqlTokenType>(
       return croakExpected(ctx, `${open}"values" or a query`);
     }
     const source = ctx.parse(insertSource);
-    const named = targets === null ? { columns: null } : splitTargets(targets);
-    return { ...named, ...(overriding && { overriding }), source };
+    if (targets === null) return { columns: null, ...(overriding && { overriding }), source };
+    const columnSpans = targets.map((target) => target.nameSpan);
+    return { ...splitTargets(targets), ...(overriding && { overriding }), source, columnSpans };
   },
   {
     expected: '"default values" or "overriding" or "values" or a query',
@@ -14954,12 +15095,23 @@ const onConflict = seq(
 
 // `INSERT INTO t AS a`: PG requires the AS here (its insert_target notes that
 // a bare alias would make `VALUES` a shift/reduce conflict), so no asAlias.
-const insertAlias = optional(seq(skip(kw("as")), field("name", nameWord)).map((s) => s.name));
+// A rule's value with where it was written.
+function located<T>(rule: Rule<T, SqlTokenType>): Rule<{ value: T; span: Span }, SqlTokenType> {
+  return custom<{ value: T; span: Span }, SqlTokenType>(
+    (ctx) => {
+      const start = ctx.position();
+      const value = ctx.parse(rule);
+      return { value, span: ctx.spanFrom(start) };
+    },
+    { expected: rule.expected(), first: rule.first() },
+  );
+}
+const insertAlias = optional(seq(skip(kw("as")), field("name", located(nameWord))).map((s) => s.name));
 
 const insertStmt = seq(
   skip(kw("insert")),
   skip(kw("into")),
-  field("table", qualName),
+  field("table", located(qualName)),
   field("alias", insertAlias),
   field("rest", insertRest),
   field("onConflict", optional(onConflict)),
@@ -14967,22 +15119,27 @@ const insertStmt = seq(
 ).map(
   ({ table, alias, rest, onConflict: oc, returning }, span): Insert => ({
     kind: "insert",
-    table,
-    ...(typeof alias === "string" && { alias }),
+    table: table.value,
+    ...(alias && { alias: alias.value }),
     columns: rest.columns,
     ...(rest.indirection && { indirection: rest.indirection }),
     ...(rest.overriding && { overriding: rest.overriding }),
     source: rest.source,
     onConflict: oc ?? null,
     returning: returning ?? null,
-    span,
+    span: {
+      ...span,
+      table: table.span,
+      ...member("alias", alias?.span),
+      ...(rest.columnSpans && { columns: rest.columnSpans }),
+    },
   }),
 );
 
 const updateStmt = seq(
   skip(kw("update")),
-  field("target", relationExpr),
-  field("alias", asAlias),
+  field("target", relationTarget),
+  field("alias", aliasAt),
   field("set", setAssignments),
   field("from", optional(seq(skip(kw("from")), field("f", fromClause)).map((s) => s.f))),
   field("where", optional(whereOrCurrent)),
@@ -14992,20 +15149,20 @@ const updateStmt = seq(
     kind: "update",
     table: target.name,
     ...(target.only && { only: true as const }),
-    alias,
+    alias: alias.alias,
     set,
     from: from ?? null,
     ...whereFields(where),
     returning: returning ?? null,
-    span,
+    span: { ...span, table: target.nameSpan, ...member("alias", alias.aliasSpan) },
   }),
 );
 
 const deleteStmt = seq(
   skip(kw("delete")),
   skip(kw("from")),
-  field("target", relationExpr),
-  field("alias", asAlias),
+  field("target", relationTarget),
+  field("alias", aliasAt),
   field("using", optional(seq(skip(kw("using")), field("f", fromClause)).map((s) => s.f))),
   field("where", optional(whereOrCurrent)),
   field("returning", optional(returningClause)),
@@ -15014,11 +15171,11 @@ const deleteStmt = seq(
     kind: "delete",
     table: target.name,
     ...(target.only && { only: true as const }),
-    alias,
+    alias: alias.alias,
     using: using ?? null,
     ...whereFields(where),
     returning: returning ?? null,
-    span,
+    span: { ...span, table: target.nameSpan, ...member("alias", alias.aliasSpan) },
   }),
 );
 
@@ -15127,13 +15284,17 @@ const mergeStmt = custom<Merge, SqlTokenType>((ctx) => {
 const dmlStatement = custom<Stmt, SqlTokenType>(
   (ctx) => {
     const w = ctx.is("ident", "with") ? ctx.parse(withPrefix) : null;
+    const after = ctx.position();
     let node: Preparable;
     if (ctx.is("ident", "insert")) node = ctx.parse(insertStmt);
     else if (ctx.is("ident", "update")) node = ctx.parse(updateStmt);
     else if (ctx.is("ident", "delete")) node = ctx.parse(deleteStmt);
     else if (ctx.is("ident", "merge")) node = ctx.parse(mergeStmt);
     else node = ctx.parse(setOpQuery);
-    if (w !== null) attachWith(ctx, node, w);
+    if (w !== null) {
+      attachWith(ctx, node, w);
+      spanWith(node, w, after);
+    }
     return node;
   },
   {

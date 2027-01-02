@@ -89,6 +89,12 @@ export type Quote = NameQuote | "'";
 export interface QualifiedName {
   parts: string[];
   quotes?: (Quote | null)[];
+  /**
+   * Where the name was written, set on a FROM table's name and an INSERT,
+   * UPDATE or DELETE target (absent elsewhere; an expression `name` node has
+   * its own).
+   */
+  span?: Span;
 }
 
 /** A CAST type (L4 reuses it for column types): words as written, and up to two signed numbers. */

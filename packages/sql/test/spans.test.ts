@@ -6,10 +6,13 @@
 // word after CREATE; both are pinned here, at the lexer, through the battery,
 // and as a property over every corpus (spanBoundaryFailures, harness/spans.ts).
 
-import { createInputStream, stripSpans, type Token } from "@parser-kit/core";
+import { createInputStream, type Span, stripSpans, type Token } from "@parser-kit/core";
 import { describe, expect, it } from "vitest";
+import { mysql } from "../src/mysql/index";
 import type { Expr } from "../src/postgres/grammar";
 import { postgres } from "../src/postgres/index";
+import { sqlite } from "../src/sqlite/index";
+import { sqlserver } from "../src/sqlserver/index";
 import { CORPUS } from "./corpus";
 import { sliceSpan, spanBoundaryFailures, spannedNodes } from "./harness/spans";
 import { ACCOUNTS } from "./mysql/accounts-corpus";
@@ -184,6 +187,97 @@ describe("PostgreSQL statement spans", () => {
   });
 });
 
+// A statement that starts with WITH or `(` spans from that token, in every
+// dialect (PostgreSQL's used to start at the body). Bounds only: a DML
+// statement's span also carries sub-spans (reference-spans.test.ts).
+const LEADING_SOURCES = [
+  "WITH c AS (SELECT 1) SELECT 1",
+  "(SELECT 1) UNION (SELECT 2)",
+  "(SELECT 1)",
+  "((SELECT 1)) ORDER BY 1",
+  "WITH c AS (SELECT 1) UPDATE t SET a = 1",
+  "WITH c AS (SELECT 1) DELETE FROM t",
+  "WITH c AS (SELECT 1) INSERT INTO t SELECT 1",
+];
+const bounds = (span: Span) => ({ start: span.start, end: span.end });
+const whole = (source: string): Span => {
+  const rows = source.split("\n");
+  return { start: { row: 1, col: 0 }, end: { row: rows.length, col: rows.at(-1)!.length } };
+};
+
+describe("statements that start with WITH or a parenthesis", () => {
+  const dialects = [
+    ["PostgreSQL", postgres.parse],
+    ["MySQL", mysql.parse],
+    ["SQLite", sqlite.parse],
+    ["SQL Server", sqlserver.parse],
+  ] as const;
+  for (const [name, parse] of dialects) {
+    // A dialect that refuses a form (SQLite a leading `(`, MySQL a WITH before INSERT) has nothing to span.
+    const sources = LEADING_SOURCES.filter(parses(parse));
+    it.each(sources)(`${name}: %j spans the whole statement`, (source) => {
+      const [stmt] = parse(source) as { span: Span }[];
+      expect(bounds(stmt!.span)).toEqual(whole(source));
+    });
+  }
+
+  it("PostgreSQL: a WITH-led MERGE spans from its WITH", () => {
+    const source = "WITH c AS (SELECT 1) MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE";
+    const [stmt] = postgres.parse(source);
+    expect(bounds(stmt!.span)).toEqual(whole(source));
+  });
+
+  const pgQueries = (source: string) =>
+    spannedNodes(postgres.parse(source))
+      .filter(({ kind }) => ["select", "setOp", "values", "tableCmd"].includes(kind))
+      .map(({ kind, span }) => `${kind} ${sliceSpan(source, span)}`);
+
+  it.each([
+    [
+      "SELECT * FROM (WITH c AS (SELECT 1) SELECT * FROM c) s",
+      [
+        "select SELECT * FROM (WITH c AS (SELECT 1) SELECT * FROM c) s",
+        "select WITH c AS (SELECT 1) SELECT * FROM c",
+        "select SELECT 1",
+      ],
+    ],
+    [
+      "WITH c AS (SELECT 1) SELECT 1 UNION SELECT 2",
+      [
+        "setOp WITH c AS (SELECT 1) SELECT 1 UNION SELECT 2",
+        "select WITH c AS (SELECT 1) SELECT 1",
+        "select SELECT 1",
+        "select SELECT 2",
+      ],
+    ],
+    [
+      "WITH c AS (SELECT 1) (SELECT 1) UNION SELECT 2",
+      ["setOp WITH c AS (SELECT 1) (SELECT 1) UNION SELECT 2", "select SELECT 1", "select SELECT 1", "select SELECT 2"],
+    ],
+    [
+      "WITH c AS (SELECT 1) (SELECT 1 UNION SELECT 2) UNION SELECT 3",
+      [
+        "setOp WITH c AS (SELECT 1) (SELECT 1 UNION SELECT 2) UNION SELECT 3",
+        "setOp SELECT 1 UNION SELECT 2",
+        "select SELECT 1",
+        "select SELECT 1",
+        "select SELECT 2",
+        "select SELECT 3",
+      ],
+    ],
+    ["SELECT * FROM ((SELECT 1)) s", ["select SELECT * FROM ((SELECT 1)) s", "select (SELECT 1)"]],
+    ["INSERT INTO t (SELECT 1)", ["select (SELECT 1)"]],
+    ["CREATE VIEW v AS (SELECT 1)", ["select (SELECT 1)"]],
+    [
+      "CREATE RULE r AS ON INSERT TO t DO (SELECT 1) UNION SELECT 2",
+      ["setOp (SELECT 1) UNION SELECT 2", "select SELECT 1", "select SELECT 2"],
+    ],
+    ["CREATE RULE r AS ON INSERT TO t DO (SELECT 1) ORDER BY 1", ["select (SELECT 1) ORDER BY 1"]],
+  ])("PostgreSQL: %j spans each query over what its rule read", (source, expected) => {
+    expect(pgQueries(source)).toEqual(expected);
+  });
+});
+
 // --- the property, over every corpus ---
 
 const PG_SOURCES = [
@@ -196,6 +290,9 @@ const PG_SOURCES = [
     ...PG_BATTERY.map((row) => row.sql),
     ...DUMP_STATEMENTS,
     ...BATTERY.map(([expression]) => `SELECT ${expression}`),
+    // A FROM subquery (unaliased, too) is no expression, though its kind is one's.
+    "SELECT * FROM (SELECT 1)",
+    "SELECT * FROM (SELECT 1) AS s",
   ]),
 ].filter(parses(postgres.parse));
 
@@ -278,11 +375,13 @@ const EXPR_KINDS: Record<Expr["kind"], true> = {
 const OPTION_WORDS = new Set(['"system_user"', '"current_catalog"', '"current_schema"']);
 
 // Nodes of an expression's kind that stand where no expression does, so their
-// text reads otherwise in a select list: a count FETCH leaves out (its span is
+// text reads otherwise in a select list: a FROM subquery, a count FETCH leaves out (its span is
 // the ROW word), and an option's value (a reloption, a CONNECTION LIMIT, a
 // VACUUM option), whose sign the grammar folds into the number and whose name
 // is a word, not a column.
 const notAnExpression = (node: Record<string, unknown>, text: string): boolean =>
+  // A FROM subquery (it owns an alias, spanned or not), whose kind is an expression's too.
+  ("alias" in node && "query" in node) ||
   (node.kind === "number" && node.implicit === true) ||
   (node.kind === "number" && /^[-+]/.test(text)) ||
   (node.kind === "name" && node.quoted === undefined && OPTION_WORDS.has(text));
