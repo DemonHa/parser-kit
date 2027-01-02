@@ -61,6 +61,11 @@ import {
 export interface Name {
   name: string;
   quote?: Quote;
+  /**
+   * Where the name was written, set on a CTE's name, an INSERT's columns and
+   * an INSERT, UPDATE or DELETE alias (absent elsewhere).
+   */
+  span?: Span;
 }
 
 export type ConflictAction = "rollback" | "abort" | "fail" | "ignore" | "replace";

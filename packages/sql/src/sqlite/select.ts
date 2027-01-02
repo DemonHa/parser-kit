@@ -102,6 +102,8 @@ export interface Alias {
   name: string;
   quote?: Quote;
   as?: true;
+  /** Where the name (or string) was written, without AS (set by the parser). */
+  span?: Span;
 }
 
 /** `VALUES (…), (…)`: SQLite takes rows of different sizes at parse time on 3.39 (the union rule). */
@@ -304,13 +306,14 @@ export const buildQueries = (kit: QueryKit): Queries => {
   /** `AS nm`, or a bare alias where `bare` takes the word (a string or a quoted name always): `as(X)`. */
   const alias = (ctx: Ctx, bare: NamePosition): Alias | undefined => {
     if (eatWord(ctx, "as")) {
+      const at = ctx.position();
       const name = nm(ctx, "column", "an alias");
-      return { ...name, as: true };
+      return { ...name, as: true, span: spanFrom(at, ctx) };
     }
     const tok = ctx.peek();
     if (tok !== null && (tok.type === "string" || nameAt(ctx, bare))) {
       ctx.next();
-      return nameOf(tok);
+      return { ...nameOf(tok), span: tok.position };
     }
     return undefined;
   };
@@ -324,7 +327,7 @@ export const buildQueries = (kit: QueryKit): Queries => {
    */
   const cte = (ctx: Ctx, position: "cte" | "column"): Cte => {
     const start = ctx.position();
-    const name = nm(ctx, position, "a CTE name");
+    const name: Name = { ...nm(ctx, position, "a CTE name"), span: spanFrom(start, ctx) };
     const columns = isPunc(ctx.peek(), "(") ? kit.columnList(ctx) : undefined;
     expectWord(ctx, "as");
     let materialized: Cte["materialized"];
@@ -413,6 +416,7 @@ export const buildQueries = (kit: QueryKit): Queries => {
     const parts = [nm(ctx, "column", "a table name")];
     if (eatPunc(ctx, ".")) parts.push(nm(ctx, "column", "a table name"));
     const name = qualified(parts);
+    const nameSpan = spanFrom(start, ctx);
     if (eatPunc(ctx, "(")) {
       const args = isPunc(ctx.peek(), ")") ? [] : exprList(ctx);
       expectPunc(ctx, ")");
@@ -432,7 +436,7 @@ export const buildQueries = (kit: QueryKit): Queries => {
     }
     return {
       kind: "table",
-      name,
+      name: { ...name, span: nameSpan },
       ...(a !== undefined && { alias: a }),
       ...(indexed !== undefined && { indexed }),
       span: spanFrom(start, ctx),

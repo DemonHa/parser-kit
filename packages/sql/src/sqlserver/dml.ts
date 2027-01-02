@@ -105,7 +105,8 @@ export interface Insert extends DmlHead {
   output?: Output;
   source: InsertSource;
   option?: QueryHint[];
-  span: Span;
+  /** `columns[i]` is where that column was written (with a non-empty list only). */
+  span: Span & { columns?: Span[] };
 }
 
 export interface Update extends DmlHead {
@@ -306,12 +307,15 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
   };
 
   /** `( name, … )` of names of one or more parts, the cursor on `(`; `empty` allows `()`. */
-  const columnList = (ctx: Ctx, empty: boolean): string[][] => {
+  const columnList = (ctx: Ctx, empty: boolean, spans?: Span[]): string[][] => {
     expectPunc(ctx, "(");
     const columns: string[][] = [];
     if (empty && eatPunc(ctx, ")")) return columns;
-    do columns.push(dotted(ctx, "a column name"));
-    while (eatPunc(ctx, ","));
+    do {
+      const at = ctx.position();
+      columns.push(dotted(ctx, "a column name"));
+      spans?.push(ctx.spanFrom(at));
+    } while (eatPunc(ctx, ","));
     expectPunc(ctx, ")");
     return columns;
   };
@@ -352,11 +356,12 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
       }
       return { kind: "function", name, args, span: ctx.spanFrom(start) };
     }
+    const nameSpan = ctx.spanFrom(start);
     if (isWord(ctx.peek(), "with") && isPunc(ctx.peekAhead(1), "(")) {
       const hints = queries.withHints(ctx);
-      return { kind: "table", name, hints, span: ctx.spanFrom(start) };
+      return { kind: "table", name, hints, span: { ...ctx.spanFrom(start), name: nameSpan } };
     }
-    return { kind: "table", name, span: ctx.spanFrom(start) };
+    return { kind: "table", name, span: { ...ctx.spanFrom(start), name: nameSpan } };
   };
 
   /** OUTPUT items, … [INTO target [(columns)] [OUTPUT items, …]], the cursor on OUTPUT. */
@@ -504,8 +509,9 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
     if (t !== undefined) node.top = t;
     if (eatWord(ctx, "into")) node.into = true;
     const tgt = target(ctx, true);
+    const columnSpans: Span[] = [];
     if (isPunc(ctx.peek(), "(") && namesAhead(ctx)) {
-      (node as Insert).columns = columnList(ctx, true);
+      (node as Insert).columns = columnList(ctx, true, columnSpans);
     }
     const out = output(ctx);
     let source: InsertSource;
@@ -544,7 +550,7 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
       source,
       // 156 on the servers: no OPTION after EXEC.
       ...(source.kind === "exec" ? {} : option(ctx)),
-      span: ctx.spanFrom(start),
+      span: { ...ctx.spanFrom(start), ...(columnSpans.length > 0 && { columns: columnSpans }) },
     } as Insert;
   };
 
@@ -618,11 +624,13 @@ export const dmlRules = (deps: DmlDeps): DmlRules => {
     if (isWord(ctx.peek(), "as")) {
       ctx.next();
       if (isWord(ctx.peek(), "using")) return ctx.croak(USING_MESSAGE);
-      return { name: readName(ctx, "an alias"), as: true };
+      const at = ctx.position();
+      return { name: readName(ctx, "an alias"), as: true, span: ctx.spanFrom(at) };
     }
     const tok = ctx.peek();
     if (!isNameToken(tok) || isWord(tok, "using", "with")) return undefined;
-    return { name: nameText(ctx.next()!) };
+    ctx.next();
+    return { name: nameText(tok!), span: tok!.position };
   };
 
   const whenClause = (ctx: Ctx, seen: Set<string>): MergeWhen => {

@@ -74,7 +74,8 @@ export interface ParenQuery {
 
 export interface With {
   recursive?: true;
-  ctes: { name: string; columns?: string[]; query: Query; span: Span }[];
+  /** A CTE's `span.name` is where its name was written. */
+  ctes: { name: string; columns?: string[]; query: Query; span: Span & { name?: Span } }[];
   span: Span;
 }
 
@@ -107,6 +108,8 @@ export interface Alias {
   name: string;
   as?: true;
   string?: true;
+  /** Where the name (or string) was written, without AS (set by the parser). */
+  span?: Span;
 }
 
 export interface GroupBy {
@@ -203,7 +206,8 @@ export type TableRef =
       hints: IndexHint[];
       /** `TABLESAMPLE SYSTEM|BERNOULLI (n)` (8.4). */
       sample?: { method: "system" | "bernoulli"; percent: Expr };
-      span: Span;
+      /** `name` is where the name was written (the alias has its own span). */
+      span: Span & { name?: Span };
     }
   | { kind: "derived"; lateral?: true; query: Query; alias?: Alias; columns?: string[]; span: Span }
   | { kind: "jsonTable"; doc: Expr; path: JsonPath; columns: JsonTableColumn[]; alias?: Alias; span: Span }
@@ -410,12 +414,16 @@ export const queryRules = (base: QueryBase): QueryRules => {
 
   /** An alias after a select item or a reference: `[AS] name`, or (`strings`) `[AS] 'text'`. */
   const readAlias = (ctx: Ctx, strings: boolean, implicit: (ctx: Ctx) => boolean): Alias | undefined => {
+    const located = (alias: Omit<Alias, "span">, at: Span["start"]): Alias => ({ ...alias, span: ctx.spanFrom(at) });
     if (eatWord(ctx, "as")) {
-      if (strings && ctx.peek()?.type === "string") return { name: ctx.next()!.value, as: true, string: true };
-      return { name: readName(ctx, "an alias"), as: true };
+      const at = ctx.position();
+      if (strings && ctx.peek()?.type === "string")
+        return located({ name: ctx.next()!.value, as: true, string: true }, at);
+      return located({ name: readName(ctx, "an alias"), as: true }, at);
     }
-    if (strings && ctx.peek()?.type === "string") return { name: ctx.next()!.value, string: true };
-    if (isNameToken(ctx.peek()) && implicit(ctx)) return { name: readName(ctx, "an alias") };
+    const at = ctx.position();
+    if (strings && ctx.peek()?.type === "string") return located({ name: ctx.next()!.value, string: true }, at);
+    if (isNameToken(ctx.peek()) && implicit(ctx)) return located({ name: readName(ctx, "an alias") }, at);
     return undefined;
   };
 
@@ -935,7 +943,9 @@ export const queryRules = (base: QueryBase): QueryRules => {
       return finishDerived(ctx, start, query, true);
     }
     if (word(tok, "json_table") && punc(ctx.peekAhead(1), "(")) return readJsonTable(ctx);
+    const nameStart = ctx.position();
     const name = readTableName(ctx);
+    const nameSpan = ctx.spanFrom(nameStart);
     const node: Omit<Extract<TableRef, { kind: "table" }>, "span"> = { kind: "table", name, hints: [] };
     if (word(ctx.peek(), "partition")) {
       ctx.next();
@@ -965,7 +975,7 @@ export const queryRules = (base: QueryBase): QueryRules => {
       expectPunc(ctx, ")");
       node.sample = { method, percent };
     }
-    return { ...node, span: ctx.spanFrom(start) };
+    return { ...node, span: { ...ctx.spanFrom(start), name: nameSpan } };
   };
 
   /** A join's kind at the cursor, consumed, or null. */
@@ -1268,12 +1278,13 @@ export const queryRules = (base: QueryBase): QueryRules => {
     do {
       const at = ctx.position();
       const name = nameBeforeParen(ctx, base.functionSymbol, "a CTE name");
+      const nameSpan = ctx.spanFrom(at);
       const columns = isPunc(ctx.peek(), "(") ? readNames(ctx) : undefined;
       expectWord(ctx, "as");
       expectPunc(ctx, "(");
       const query = readQuery(ctx, false);
       expectPunc(ctx, ")");
-      ctes.push({ name, ...(columns && { columns }), query, span: ctx.spanFrom(at) });
+      ctes.push({ name, ...(columns && { columns }), query, span: { ...ctx.spanFrom(at), name: nameSpan } });
     } while (eatPunc(ctx, ","));
     return { ...(recursive && { recursive: true as const }), ctes, span: ctx.spanFrom(start) };
   };

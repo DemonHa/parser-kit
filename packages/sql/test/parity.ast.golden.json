@@ -32,7 +32,37 @@
             "name": [
               "users"
             ],
-            "alias": "u"
+            "alias": "u",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 19
+                }
+              },
+              "alias": {
+                "start": {
+                  "row": 1,
+                  "col": 20
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -130,7 +160,37 @@
             "name": [
               "users"
             ],
-            "alias": "u"
+            "alias": "u",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 49
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 42
+                },
+                "end": {
+                  "row": 1,
+                  "col": 47
+                }
+              },
+              "alias": {
+                "start": {
+                  "row": 1,
+                  "col": 48
+                },
+                "end": {
+                  "row": 1,
+                  "col": 49
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -189,7 +249,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 23
+              },
+              "end": {
+                "row": 1,
+                "col": 24
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 23
+                },
+                "end": {
+                  "row": 1,
+                  "col": 24
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -281,7 +361,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 33
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 33
+                },
+                "end": {
+                  "row": 1,
+                  "col": 34
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -442,7 +542,27 @@
                     "name": [
                       "u"
                     ],
-                    "alias": null
+                    "alias": null,
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 27
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 28
+                      },
+                      "name": {
+                        "start": {
+                          "row": 1,
+                          "col": 27
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 28
+                        }
+                      }
+                    }
                   }
                 ],
                 "where": null,
@@ -484,7 +604,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 37
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 37
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -561,7 +701,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 31
+              },
+              "end": {
+                "row": 1,
+                "col": 32
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 31
+                },
+                "end": {
+                  "row": 1,
+                  "col": 32
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -713,7 +873,27 @@
                 }
               }
             },
-            "alias": "t"
+            "alias": "t",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 33
+              },
+              "alias": {
+                "start": {
+                  "row": 1,
+                  "col": 32
+                },
+                "end": {
+                  "row": 1,
+                  "col": 33
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -770,7 +950,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
           }
         ],
         "where": {
@@ -827,7 +1027,27 @@
                   "name": [
                     "u"
                   ],
-                  "alias": null
+                  "alias": null,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 46
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 47
+                    },
+                    "name": {
+                      "start": {
+                        "row": 1,
+                        "col": 46
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 47
+                      }
+                    }
+                  }
                 }
               ],
               "where": null,
@@ -932,7 +1152,27 @@
                 "name": [
                   "t"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
               }
             ],
             "where": null,
@@ -986,7 +1226,27 @@
                 "name": [
                   "u"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 36
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 37
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 36
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 37
+                    }
+                  }
+                }
               }
             ],
             "where": null,
@@ -1051,7 +1311,27 @@
               "name": [
                 "v"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 63
+                },
+                "end": {
+                  "row": 1,
+                  "col": 64
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 63
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 64
+                  }
+                }
+              }
             }
           ],
           "where": null,
@@ -1119,7 +1399,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -1208,6 +1508,26 @@
                   "col": 26
                 }
               }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 27
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 8
+                }
+              }
             }
           }
         ],
@@ -1240,7 +1560,27 @@
             "name": [
               "cte"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 45
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 42
+                },
+                "end": {
+                  "row": 1,
+                  "col": 45
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -1254,7 +1594,7 @@
         "span": {
           "start": {
             "row": 1,
-            "col": 28
+            "col": 0
           },
           "end": {
             "row": 1,
@@ -1318,6 +1658,26 @@
                   "col": 33
                 }
               }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 15
+                },
+                "end": {
+                  "row": 1,
+                  "col": 16
+                }
+              }
             }
           }
         ],
@@ -1348,7 +1708,27 @@
             "name": [
               "r"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 49
+              },
+              "end": {
+                "row": 1,
+                "col": 50
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 49
+                },
+                "end": {
+                  "row": 1,
+                  "col": 50
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -1362,7 +1742,7 @@
         "span": {
           "start": {
             "row": 1,
-            "col": 35
+            "col": 0
           },
           "end": {
             "row": 1,
@@ -1477,7 +1857,39 @@
           "end": {
             "row": 1,
             "col": 54
-          }
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          },
+          "columns": [
+            {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            },
+            {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          ]
         }
       }
     ]
@@ -1531,7 +1943,29 @@
           "end": {
             "row": 1,
             "col": 55
-          }
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          },
+          "columns": [
+            {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          ]
         }
       }
     ]
@@ -1577,7 +2011,27 @@
                 "name": [
                   "u"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 28
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 29
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 28
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 29
+                    }
+                  }
+                }
               }
             ],
             "where": null,
@@ -1610,6 +2064,16 @@
           "end": {
             "row": 1,
             "col": 29
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
           }
         }
       }
@@ -1666,7 +2130,27 @@
             "name": [
               "u"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 36
+              },
+              "end": {
+                "row": 1,
+                "col": 37
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 36
+                },
+                "end": {
+                  "row": 1,
+                  "col": 37
+                }
+              }
+            }
           }
         ],
         "where": {
@@ -1746,6 +2230,26 @@
           "end": {
             "row": 1,
             "col": 67
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
+          },
+          "alias": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
           }
         }
       }
@@ -1766,7 +2270,27 @@
             "name": [
               "u"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 22
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                }
+              }
+            }
           }
         ],
         "where": {
@@ -1844,6 +2368,26 @@
           "end": {
             "row": 1,
             "col": 53
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          },
+          "alias": {
+            "start": {
+              "row": 1,
+              "col": 14
+            },
+            "end": {
+              "row": 1,
+              "col": 15
+            }
           }
         }
       }
@@ -2341,7 +2885,27 @@
               "name": [
                 "users"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 37
+                },
+                "end": {
+                  "row": 1,
+                  "col": 42
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 37
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 42
+                  }
+                }
+              }
             }
           ],
           "where": {
@@ -2776,7 +3340,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 24
+                },
+                "end": {
+                  "row": 1,
+                  "col": 25
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -2865,7 +3449,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 19
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 20
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -2966,7 +3570,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 33
+              },
+              "end": {
+                "row": 1,
+                "col": 34
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 33
+                },
+                "end": {
+                  "row": 1,
+                  "col": 34
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -3083,7 +3707,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 28
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 29
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -3194,7 +3838,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 34
+              },
+              "end": {
+                "row": 1,
+                "col": 35
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 34
+                },
+                "end": {
+                  "row": 1,
+                  "col": 35
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -3281,7 +3945,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 24
+              },
+              "end": {
+                "row": 1,
+                "col": 25
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 24
+                },
+                "end": {
+                  "row": 1,
+                  "col": 25
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -3369,7 +4053,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 27
+              },
+              "end": {
+                "row": 1,
+                "col": 28
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 27
+                },
+                "end": {
+                  "row": 1,
+                  "col": 28
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -3429,14 +4133,74 @@
               "name": [
                 "users"
               ],
-              "alias": "u"
+              "alias": "u",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 21
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 19
+                  }
+                },
+                "alias": {
+                  "start": {
+                    "row": 1,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 21
+                  }
+                }
+              }
             },
             "right": {
               "kind": "table",
               "name": [
                 "teams"
               ],
-              "alias": "t"
+              "alias": "t",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 27
+                },
+                "end": {
+                  "row": 1,
+                  "col": 34
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 27
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 32
+                  }
+                },
+                "alias": {
+                  "start": {
+                    "row": 1,
+                    "col": 33
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 34
+                  }
+                }
+              }
             },
             "on": {
               "kind": "binary",
@@ -3486,7 +4250,17 @@
                 }
               }
             },
-            "using": null
+            "using": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 54
+              }
+            }
           }
         ],
         "where": null,
@@ -3549,29 +4323,109 @@
                 "name": [
                   "a"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 15
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 14
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 15
+                    }
+                  }
+                }
               },
               "right": {
                 "kind": "table",
                 "name": [
                   "b"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 26
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 27
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 26
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 27
+                    }
+                  }
+                }
               },
               "on": null,
               "using": [
                 "id"
-              ]
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
             },
             "right": {
               "kind": "table",
               "name": [
                 "c"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 50
+                },
+                "end": {
+                  "row": 1,
+                  "col": 51
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 50
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 51
+                  }
+                }
+              }
             },
             "on": null,
-            "using": null
+            "using": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 51
+              }
+            }
           }
         ],
         "where": null,
@@ -3631,7 +4485,27 @@
               "name": [
                 "a"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 14
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 15
+                  }
+                }
+              }
             },
             "right": {
               "kind": "function",
@@ -3671,10 +4545,40 @@
                 }
               },
               "alias": "t",
-              "lateral": true
+              "lateral": true,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 27
+                },
+                "end": {
+                  "row": 1,
+                  "col": 51
+                },
+                "alias": {
+                  "start": {
+                    "row": 1,
+                    "col": 50
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 51
+                  }
+                }
+              }
             },
             "on": null,
-            "using": null
+            "using": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 51
+              }
+            }
           }
         ],
         "where": null,
@@ -3764,6 +4668,36 @@
                   }
                 }
               }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 62
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              },
+              "alias": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 20
+                }
+              }
             }
           }
         ],
@@ -3846,7 +4780,37 @@
               ],
               "repeatable": null
             },
-            "only": true
+            "only": true,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 56
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 19
+                },
+                "end": {
+                  "row": 1,
+                  "col": 20
+                }
+              },
+              "alias": {
+                "start": {
+                  "row": 1,
+                  "col": 24
+                },
+                "end": {
+                  "row": 1,
+                  "col": 25
+                }
+              }
+            }
           },
           {
             "kind": "subquery",
@@ -3902,7 +4866,27 @@
             "columns": [
               "c",
               "d"
-            ]
+            ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 58
+              },
+              "end": {
+                "row": 1,
+                "col": 85
+              },
+              "alias": {
+                "start": {
+                  "row": 1,
+                  "col": 77
+                },
+                "end": {
+                  "row": 1,
+                  "col": 78
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -4008,7 +4992,27 @@
               "alias": "g",
               "columns": [
                 "n"
-              ]
+              ],
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 41
+                },
+                "alias": {
+                  "start": {
+                    "row": 1,
+                    "col": 36
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 37
+                  }
+                }
+              }
             },
             "right": {
               "kind": "table",
@@ -4017,7 +5021,27 @@
                 "u"
               ],
               "alias": null,
-              "only": true
+              "only": true,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 47
+                },
+                "end": {
+                  "row": 1,
+                  "col": 57
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 53
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 56
+                  }
+                }
+              }
             },
             "on": {
               "kind": "bool",
@@ -4033,7 +5057,17 @@
                 }
               }
             },
-            "using": null
+            "using": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 65
+              }
+            }
           },
           {
             "kind": "subquery",
@@ -4085,7 +5119,27 @@
             "columns": [
               "one"
             ],
-            "lateral": true
+            "lateral": true,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 67
+              },
+              "end": {
+                "row": 1,
+                "col": 93
+              },
+              "alias": {
+                "start": {
+                  "row": 1,
+                  "col": 86
+                },
+                "end": {
+                  "row": 1,
+                  "col": 87
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -4148,14 +5202,54 @@
                 "name": [
                   "a"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 16
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 17
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 16
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 17
+                    }
+                  }
+                }
               },
               "right": {
                 "kind": "table",
                 "name": [
                   "b"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 23
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 24
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 23
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 24
+                    }
+                  }
+                }
               },
               "on": {
                 "kind": "bool",
@@ -4172,6 +5266,26 @@
                 }
               },
               "using": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 15
+                },
+                "end": {
+                  "row": 1,
+                  "col": 35
+                },
+                "alias": {
+                  "start": {
+                    "row": 1,
+                    "col": 34
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 35
+                  }
+                }
+              },
               "alias": "j"
             },
             "right": {
@@ -4179,12 +5293,52 @@
               "name": [
                 "c"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 41
+                },
+                "end": {
+                  "row": 1,
+                  "col": 42
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 41
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 42
+                  }
+                }
+              }
             },
             "on": null,
             "using": [
               "id"
             ],
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 66
+              },
+              "alias": {
+                "start": {
+                  "row": 1,
+                  "col": 58
+                },
+                "end": {
+                  "row": 1,
+                  "col": 59
+                }
+              }
+            },
             "alias": "x",
             "columns": [
               "p",
@@ -4287,7 +5441,7 @@
               "span": {
                 "start": {
                   "row": 1,
-                  "col": 70
+                  "col": 69
                 },
                 "end": {
                   "row": 1,
@@ -4295,7 +5449,27 @@
                 }
               }
             },
-            "alias": "s"
+            "alias": "s",
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 68
+              },
+              "end": {
+                "row": 1,
+                "col": 99
+              },
+              "alias": {
+                "start": {
+                  "row": 1,
+                  "col": 98
+                },
+                "end": {
+                  "row": 1,
+                  "col": 99
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -4406,7 +5580,27 @@
               "b",
               "n"
             ],
-            "ordinality": true
+            "ordinality": true,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 66
+              },
+              "alias": {
+                "start": {
+                  "row": 1,
+                  "col": 55
+                },
+                "end": {
+                  "row": 1,
+                  "col": 56
+                }
+              }
+            }
           },
           {
             "kind": "function",
@@ -4445,7 +5639,27 @@
               }
             },
             "alias": "u",
-            "ordinality": true
+            "ordinality": true,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 68
+              },
+              "end": {
+                "row": 1,
+                "col": 97
+              },
+              "alias": {
+                "start": {
+                  "row": 1,
+                  "col": 96
+                },
+                "end": {
+                  "row": 1,
+                  "col": 97
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -4551,7 +5765,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 22
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -4888,7 +6122,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 53
+              },
+              "end": {
+                "row": 1,
+                "col": 54
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 53
+                },
+                "end": {
+                  "row": 1,
+                  "col": 54
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -5216,7 +6470,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 62
+              },
+              "end": {
+                "row": 1,
+                "col": 63
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 62
+                },
+                "end": {
+                  "row": 1,
+                  "col": 63
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -5418,7 +6692,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 84
+              },
+              "end": {
+                "row": 1,
+                "col": 85
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 84
+                },
+                "end": {
+                  "row": 1,
+                  "col": 85
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -5624,7 +6918,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 41
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 41
+                },
+                "end": {
+                  "row": 1,
+                  "col": 42
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -5710,7 +7024,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 22
+              },
+              "end": {
+                "row": 1,
+                "col": 23
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -5936,7 +7270,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 103
+              },
+              "end": {
+                "row": 1,
+                "col": 104
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 103
+                },
+                "end": {
+                  "row": 1,
+                  "col": 104
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -6140,7 +7494,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 85
+              },
+              "end": {
+                "row": 1,
+                "col": 86
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 85
+                },
+                "end": {
+                  "row": 1,
+                  "col": 86
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -6298,7 +7672,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 57
+              },
+              "end": {
+                "row": 1,
+                "col": 58
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 57
+                },
+                "end": {
+                  "row": 1,
+                  "col": 58
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -6466,7 +7860,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 67
+              },
+              "end": {
+                "row": 1,
+                "col": 68
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 67
+                },
+                "end": {
+                  "row": 1,
+                  "col": 68
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -6550,7 +7964,27 @@
                     "name": [
                       "u"
                     ],
-                    "alias": null
+                    "alias": null,
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 28
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 29
+                      },
+                      "name": {
+                        "start": {
+                          "row": 1,
+                          "col": 28
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 29
+                        }
+                      }
+                    }
                   }
                 ],
                 "where": null,
@@ -6656,7 +8090,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 53
+              },
+              "end": {
+                "row": 1,
+                "col": 54
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 53
+                },
+                "end": {
+                  "row": 1,
+                  "col": 54
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -6938,7 +8392,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 54
+              },
+              "end": {
+                "row": 1,
+                "col": 55
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 54
+                },
+                "end": {
+                  "row": 1,
+                  "col": 55
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -7356,7 +8830,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 99
+              },
+              "end": {
+                "row": 1,
+                "col": 100
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 99
+                },
+                "end": {
+                  "row": 1,
+                  "col": 100
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -7581,7 +9075,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 97
+              },
+              "end": {
+                "row": 1,
+                "col": 98
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 97
+                },
+                "end": {
+                  "row": 1,
+                  "col": 98
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -7726,7 +9240,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 93
+              },
+              "end": {
+                "row": 1,
+                "col": 94
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 93
+                },
+                "end": {
+                  "row": 1,
+                  "col": 94
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -7792,7 +9326,27 @@
                     "name": [
                       "u"
                     ],
-                    "alias": null
+                    "alias": null,
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 29
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 30
+                      },
+                      "name": {
+                        "start": {
+                          "row": 1,
+                          "col": 29
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 30
+                        }
+                      }
+                    }
                   }
                 ],
                 "where": null,
@@ -7835,7 +9389,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 37
+              },
+              "end": {
+                "row": 1,
+                "col": 38
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 37
+                },
+                "end": {
+                  "row": 1,
+                  "col": 38
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -7892,7 +9466,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 29
+              },
+              "end": {
+                "row": 1,
+                "col": 30
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 29
+                },
+                "end": {
+                  "row": 1,
+                  "col": 30
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -8019,7 +9613,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 81
+              },
+              "end": {
+                "row": 1,
+                "col": 82
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 81
+                },
+                "end": {
+                  "row": 1,
+                  "col": 82
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -8163,7 +9777,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 92
+              },
+              "end": {
+                "row": 1,
+                "col": 93
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 92
+                },
+                "end": {
+                  "row": 1,
+                  "col": 93
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -8403,7 +10037,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 100
+              },
+              "end": {
+                "row": 1,
+                "col": 101
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 100
+                },
+                "end": {
+                  "row": 1,
+                  "col": 101
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -8696,7 +10350,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 42
+                },
+                "end": {
+                  "row": 1,
+                  "col": 43
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -8807,7 +10481,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 59
+              },
+              "end": {
+                "row": 1,
+                "col": 60
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 59
+                },
+                "end": {
+                  "row": 1,
+                  "col": 60
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -8882,7 +10576,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 21
+                },
+                "end": {
+                  "row": 1,
+                  "col": 22
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -8960,7 +10674,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 30
+                },
+                "end": {
+                  "row": 1,
+                  "col": 31
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -9059,7 +10793,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 41
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 41
+                },
+                "end": {
+                  "row": 1,
+                  "col": 42
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -9172,7 +10926,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 42
+              },
+              "end": {
+                "row": 1,
+                "col": 43
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 42
+                },
+                "end": {
+                  "row": 1,
+                  "col": 43
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -9289,7 +11063,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 30
+              },
+              "end": {
+                "row": 1,
+                "col": 31
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 30
+                },
+                "end": {
+                  "row": 1,
+                  "col": 31
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -9418,7 +11212,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 51
+              },
+              "end": {
+                "row": 1,
+                "col": 52
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 51
+                },
+                "end": {
+                  "row": 1,
+                  "col": 52
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -9555,7 +11369,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 60
+              },
+              "end": {
+                "row": 1,
+                "col": 61
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 60
+                },
+                "end": {
+                  "row": 1,
+                  "col": 61
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -9614,7 +11448,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 16
+              },
+              "end": {
+                "row": 1,
+                "col": 17
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 16
+                },
+                "end": {
+                  "row": 1,
+                  "col": 17
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -9782,7 +11636,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 94
+              },
+              "end": {
+                "row": 1,
+                "col": 95
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 94
+                },
+                "end": {
+                  "row": 1,
+                  "col": 95
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -9884,7 +11758,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 76
+              },
+              "end": {
+                "row": 1,
+                "col": 77
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 76
+                },
+                "end": {
+                  "row": 1,
+                  "col": 77
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -10005,7 +11899,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 63
+              },
+              "end": {
+                "row": 1,
+                "col": 64
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 63
+                },
+                "end": {
+                  "row": 1,
+                  "col": 64
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -10119,7 +12033,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 43
+              },
+              "end": {
+                "row": 1,
+                "col": 44
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 43
+                },
+                "end": {
+                  "row": 1,
+                  "col": 44
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -10271,7 +12205,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 99
+              },
+              "end": {
+                "row": 1,
+                "col": 100
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 99
+                },
+                "end": {
+                  "row": 1,
+                  "col": 100
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -10447,7 +12401,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 109
+              },
+              "end": {
+                "row": 1,
+                "col": 110
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 109
+                },
+                "end": {
+                  "row": 1,
+                  "col": 110
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -10506,7 +12480,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -10628,7 +12622,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -10806,7 +12820,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -10937,7 +12971,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 51
+              },
+              "end": {
+                "row": 1,
+                "col": 52
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 51
+                },
+                "end": {
+                  "row": 1,
+                  "col": 52
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -11022,7 +13076,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 39
+              },
+              "end": {
+                "row": 1,
+                "col": 40
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 39
+                },
+                "end": {
+                  "row": 1,
+                  "col": 40
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -11271,7 +13345,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -11359,6 +13453,26 @@
                   "col": 32
                 }
               }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 33
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 6
+                }
+              }
             }
           },
           {
@@ -11408,6 +13522,26 @@
                   "col": 66
                 }
               }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 35
+              },
+              "end": {
+                "row": 1,
+                "col": 67
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 35
+                },
+                "end": {
+                  "row": 1,
+                  "col": 36
+                }
+              }
             }
           }
         ],
@@ -11438,14 +13572,54 @@
             "name": [
               "a"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 82
+              },
+              "end": {
+                "row": 1,
+                "col": 83
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 82
+                },
+                "end": {
+                  "row": 1,
+                  "col": 83
+                }
+              }
+            }
           },
           {
             "kind": "table",
             "name": [
               "b"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 85
+              },
+              "end": {
+                "row": 1,
+                "col": 86
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 85
+                },
+                "end": {
+                  "row": 1,
+                  "col": 86
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -11459,7 +13633,7 @@
         "span": {
           "start": {
             "row": 1,
-            "col": 68
+            "col": 0
           },
           "end": {
             "row": 1,
@@ -11577,6 +13751,26 @@
                 }
               },
               "using": "path"
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 122
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 15
+                },
+                "end": {
+                  "row": 1,
+                  "col": 16
+                }
+              }
             }
           }
         ],
@@ -11607,7 +13801,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 137
+              },
+              "end": {
+                "row": 1,
+                "col": 138
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 137
+                },
+                "end": {
+                  "row": 1,
+                  "col": 138
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -11621,7 +13835,7 @@
         "span": {
           "start": {
             "row": 1,
-            "col": 123
+            "col": 0
           },
           "end": {
             "row": 1,
@@ -15524,7 +17738,27 @@
               "name": [
                 "users"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 42
+                },
+                "end": {
+                  "row": 1,
+                  "col": 47
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 42
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 47
+                  }
+                }
+              }
             }
           ],
           "where": null,
@@ -16113,7 +18347,27 @@
               "name": [
                 "t"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 59
+                },
+                "end": {
+                  "row": 1,
+                  "col": 60
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 59
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 60
+                  }
+                }
+              }
             }
           ],
           "where": null,
@@ -16698,7 +18952,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 91
+              },
+              "end": {
+                "row": 1,
+                "col": 92
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 91
+                },
+                "end": {
+                  "row": 1,
+                  "col": 92
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -17467,7 +19741,27 @@
               "name": [
                 "t"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 82
+                },
+                "end": {
+                  "row": 1,
+                  "col": 83
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 82
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 83
+                  }
+                }
+              }
             }
           ],
           "where": {
@@ -17590,7 +19884,27 @@
                   "name": [
                     "x"
                   ],
-                  "alias": null
+                  "alias": null,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 64
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 65
+                    },
+                    "name": {
+                      "start": {
+                        "row": 1,
+                        "col": 64
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 65
+                      }
+                    }
+                  }
                 }
               ],
               "where": null,
@@ -17638,11 +19952,21 @@
           "span": {
             "start": {
               "row": 1,
-              "col": 36
+              "col": 15
             },
             "end": {
               "row": 1,
               "col": 78
+            },
+            "table": {
+              "start": {
+                "row": 1,
+                "col": 48
+              },
+              "end": {
+                "row": 1,
+                "col": 49
+              }
             }
           },
           "with_": [
@@ -17690,6 +20014,26 @@
                   "end": {
                     "row": 1,
                     "col": 34
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 20
+                },
+                "end": {
+                  "row": 1,
+                  "col": 35
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 21
                   }
                 }
               }
@@ -17839,7 +20183,27 @@
               "name": [
                 "t"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 75
+                },
+                "end": {
+                  "row": 1,
+                  "col": 76
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 75
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 76
+                  }
+                }
+              }
             }
           ],
           "where": null,
@@ -17967,6 +20331,26 @@
                     "col": 72
                   }
                 }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 58
+                },
+                "end": {
+                  "row": 1,
+                  "col": 73
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 58
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 59
+                  }
+                }
               }
             }
           ],
@@ -17997,7 +20381,27 @@
               "name": [
                 "x"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 88
+                },
+                "end": {
+                  "row": 1,
+                  "col": 89
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 88
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 89
+                  }
+                }
+              }
             }
           ],
           "where": null,
@@ -18011,7 +20415,7 @@
           "span": {
             "start": {
               "row": 1,
-              "col": 74
+              "col": 53
             },
             "end": {
               "row": 1,
@@ -18427,7 +20831,29 @@
           "end": {
             "row": 1,
             "col": 74
-          }
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          },
+          "columns": [
+            {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            }
+          ]
         }
       }
     ]
@@ -19169,6 +21595,26 @@
           "end": {
             "row": 1,
             "col": 48
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          },
+          "alias": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
           }
         }
       }
@@ -19259,7 +21705,39 @@
           "end": {
             "row": 1,
             "col": 54
-          }
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          },
+          "columns": [
+            {
+              "start": {
+                "row": 1,
+                "col": 15
+              },
+              "end": {
+                "row": 1,
+                "col": 16
+              }
+            },
+            {
+              "start": {
+                "row": 1,
+                "col": 18
+              },
+              "end": {
+                "row": 1,
+                "col": 19
+              }
+            }
+          ]
         }
       }
     ]
@@ -19365,7 +21843,39 @@
           "end": {
             "row": 1,
             "col": 116
-          }
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
+          },
+          "alias": {
+            "start": {
+              "row": 1,
+              "col": 17
+            },
+            "end": {
+              "row": 1,
+              "col": 18
+            }
+          },
+          "columns": [
+            {
+              "start": {
+                "row": 1,
+                "col": 20
+              },
+              "end": {
+                "row": 1,
+                "col": 21
+              }
+            }
+          ]
         }
       }
     ]
@@ -19412,7 +21922,27 @@
                 "name": [
                   "u"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 50
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 51
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 50
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 51
+                    }
+                  }
+                }
               }
             ],
             "where": null,
@@ -19451,6 +21981,16 @@
           "end": {
             "row": 1,
             "col": 95
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
           }
         }
       }
@@ -20150,7 +22690,27 @@
                   "name": [
                     "t"
                   ],
-                  "alias": null
+                  "alias": null,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 101
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 102
+                    },
+                    "name": {
+                      "start": {
+                        "row": 1,
+                        "col": 101
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 102
+                      }
+                    }
+                  }
                 }
               ],
               "where": null,
@@ -20372,7 +22932,27 @@
               "name": [
                 "t"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 22
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 23
+                  }
+                }
+              }
             }
           ],
           "where": null,
@@ -20454,7 +23034,27 @@
               "name": [
                 "x"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 65
+                },
+                "end": {
+                  "row": 1,
+                  "col": 66
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 65
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 66
+                  }
+                }
+              }
             }
           ],
           "where": null,
@@ -20462,11 +23062,21 @@
           "span": {
             "start": {
               "row": 1,
-              "col": 45
+              "col": 24
             },
             "end": {
               "row": 1,
               "col": 66
+            },
+            "table": {
+              "start": {
+                "row": 1,
+                "col": 57
+              },
+              "end": {
+                "row": 1,
+                "col": 58
+              }
             }
           },
           "with_": [
@@ -20514,6 +23124,26 @@
                   "end": {
                     "row": 1,
                     "col": 43
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 29
+                },
+                "end": {
+                  "row": 1,
+                  "col": 44
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 29
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 30
                   }
                 }
               }
@@ -20761,7 +23391,7 @@
           "span": {
             "start": {
               "row": 1,
-              "col": 64
+              "col": 63
             },
             "end": {
               "row": 1,
@@ -20923,11 +23553,11 @@
           "span": {
             "start": {
               "row": 1,
-              "col": 9
+              "col": 8
             },
             "end": {
               "row": 1,
-              "col": 17
+              "col": 18
             }
           }
         },
@@ -21051,7 +23681,27 @@
                 "name": [
                   "t"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 63
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 64
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 63
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 64
+                    }
+                  }
+                }
               }
             ],
             "where": null,
@@ -22250,7 +24900,27 @@
               "name": [
                 "t"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 116
+                },
+                "end": {
+                  "row": 1,
+                  "col": 117
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 116
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 117
+                  }
+                }
+              }
             }
           ],
           "where": null,
@@ -22374,7 +25044,27 @@
               "name": [
                 "t"
               ],
-              "alias": null
+              "alias": null,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 31
+                },
+                "end": {
+                  "row": 1,
+                  "col": 32
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 32
+                  }
+                }
+              }
             }
           ],
           "where": null,
@@ -22989,7 +25679,27 @@
                   "name": [
                     "x"
                   ],
-                  "alias": null
+                  "alias": null,
+                  "span": {
+                    "start": {
+                      "row": 1,
+                      "col": 55
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 56
+                    },
+                    "name": {
+                      "start": {
+                        "row": 1,
+                        "col": 55
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 56
+                      }
+                    }
+                  }
                 }
               ],
               "where": null,
@@ -23037,11 +25747,21 @@
           "span": {
             "start": {
               "row": 1,
-              "col": 27
+              "col": 6
             },
             "end": {
               "row": 1,
               "col": 69
+            },
+            "table": {
+              "start": {
+                "row": 1,
+                "col": 39
+              },
+              "end": {
+                "row": 1,
+                "col": 40
+              }
             }
           },
           "with_": [
@@ -23089,6 +25809,26 @@
                   "end": {
                     "row": 1,
                     "col": 25
+                  }
+                }
+              },
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 11
+                },
+                "end": {
+                  "row": 1,
+                  "col": 26
+                },
+                "name": {
+                  "start": {
+                    "row": 1,
+                    "col": 11
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 12
                   }
                 }
               }
@@ -23157,7 +25897,27 @@
                 "name": [
                   "t"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 20
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 21
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 20
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 21
+                    }
+                  }
+                }
               }
             ],
             "where": null,
@@ -23211,7 +25971,27 @@
                 "name": [
                   "u"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 42
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 43
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 42
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 43
+                    }
+                  }
+                }
               }
             ],
             "where": null,
@@ -23488,6 +26268,16 @@
           "end": {
             "row": 1,
             "col": 84
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
           }
         }
       }
@@ -23561,7 +26351,27 @@
                     "name": [
                       "u"
                     ],
-                    "alias": null
+                    "alias": null,
+                    "span": {
+                      "start": {
+                        "row": 1,
+                        "col": 40
+                      },
+                      "end": {
+                        "row": 1,
+                        "col": 41
+                      },
+                      "name": {
+                        "start": {
+                          "row": 1,
+                          "col": 40
+                        },
+                        "end": {
+                          "row": 1,
+                          "col": 41
+                        }
+                      }
+                    }
                   }
                 ],
                 "where": {
@@ -23708,6 +26518,16 @@
           "end": {
             "row": 1,
             "col": 86
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 7
+            },
+            "end": {
+              "row": 1,
+              "col": 8
+            }
           }
         }
       }
@@ -23846,6 +26666,16 @@
           "end": {
             "row": 1,
             "col": 96
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
           }
         }
       }
@@ -23865,7 +26695,27 @@
           "name": [
             "s"
           ],
-          "alias": null
+          "alias": null,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 19
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            },
+            "name": {
+              "start": {
+                "row": 1,
+                "col": 19
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              }
+            }
+          }
         },
         "on": {
           "kind": "binary",
@@ -24081,7 +26931,27 @@
                 "name": [
                   "q"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 73
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 74
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 73
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 74
+                    }
+                  }
+                }
               }
             ],
             "where": null,
@@ -24106,7 +26976,27 @@
           "alias": "v",
           "columns": [
             "id"
-          ]
+          ],
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 58
+            },
+            "end": {
+              "row": 1,
+              "col": 85
+            },
+            "alias": {
+              "start": {
+                "row": 1,
+                "col": 79
+              },
+              "end": {
+                "row": 1,
+                "col": 80
+              }
+            }
+          }
         },
         "on": {
           "kind": "binary",
@@ -24305,7 +27195,7 @@
         "span": {
           "start": {
             "row": 1,
-            "col": 27
+            "col": 0
           },
           "end": {
             "row": 1,
@@ -24359,6 +27249,26 @@
                   "col": 25
                 }
               }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 26
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 6
+                }
+              }
             }
           }
         ],
@@ -24383,14 +27293,54 @@
             "name": [
               "a"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 21
+              },
+              "end": {
+                "row": 1,
+                "col": 22
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 21
+                },
+                "end": {
+                  "row": 1,
+                  "col": 22
+                }
+              }
+            }
           },
           "right": {
             "kind": "table",
             "name": [
               "b"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 28
+              },
+              "end": {
+                "row": 1,
+                "col": 29
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 28
+                },
+                "end": {
+                  "row": 1,
+                  "col": 29
+                }
+              }
+            }
           },
           "on": {
             "kind": "binary",
@@ -24440,7 +27390,17 @@
               }
             }
           },
-          "using": null
+          "using": null,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 21
+            },
+            "end": {
+              "row": 1,
+              "col": 44
+            }
+          }
         },
         "on": {
           "kind": "binary",
@@ -24544,7 +27504,27 @@
                 "name": [
                   "s"
                 ],
-                "alias": null
+                "alias": null,
+                "span": {
+                  "start": {
+                    "row": 1,
+                    "col": 30
+                  },
+                  "end": {
+                    "row": 1,
+                    "col": 31
+                  },
+                  "name": {
+                    "start": {
+                      "row": 1,
+                      "col": 30
+                    },
+                    "end": {
+                      "row": 1,
+                      "col": 31
+                    }
+                  }
+                }
               },
               "on": {
                 "kind": "binary",
@@ -24635,6 +27615,26 @@
                   "col": 86
                 }
               }
+            },
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 5
+              },
+              "end": {
+                "row": 1,
+                "col": 87
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 5
+                },
+                "end": {
+                  "row": 1,
+                  "col": 6
+                }
+              }
             }
           }
         ],
@@ -24665,7 +27665,27 @@
             "name": [
               "m"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 102
+              },
+              "end": {
+                "row": 1,
+                "col": 103
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 102
+                },
+                "end": {
+                  "row": 1,
+                  "col": 103
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -24679,7 +27699,7 @@
         "span": {
           "start": {
             "row": 1,
-            "col": 88
+            "col": 0
           },
           "end": {
             "row": 1,
@@ -24703,7 +27723,27 @@
           "name": [
             "s"
           ],
-          "alias": null
+          "alias": null,
+          "span": {
+            "start": {
+              "row": 1,
+              "col": 19
+            },
+            "end": {
+              "row": 1,
+              "col": 20
+            },
+            "name": {
+              "start": {
+                "row": 1,
+                "col": 19
+              },
+              "end": {
+                "row": 1,
+                "col": 20
+              }
+            }
+          }
         },
         "on": {
           "kind": "binary",
@@ -25113,6 +28153,16 @@
           "end": {
             "row": 1,
             "col": 73
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
           }
         }
       }
@@ -25153,7 +28203,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 14
+              },
+              "end": {
+                "row": 1,
+                "col": 15
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -25452,6 +28522,16 @@
           "end": {
             "row": 1,
             "col": 63
+          },
+          "table": {
+            "start": {
+              "row": 1,
+              "col": 12
+            },
+            "end": {
+              "row": 1,
+              "col": 13
+            }
           }
         }
       }
@@ -26191,6 +29271,16 @@
               "end": {
                 "row": 1,
                 "col": 101
+              },
+              "table": {
+                "start": {
+                  "row": 1,
+                  "col": 85
+                },
+                "end": {
+                  "row": 1,
+                  "col": 86
+                }
               }
             }
           },
@@ -27698,7 +30788,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 5,
+                "col": 5
+              },
+              "end": {
+                "row": 5,
+                "col": 6
+              },
+              "name": {
+                "start": {
+                  "row": 5,
+                  "col": 5
+                },
+                "end": {
+                  "row": 5,
+                  "col": 6
+                }
+              }
+            }
           }
         ],
         "where": {
@@ -27798,7 +30908,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 3,
+                "col": 13
+              },
+              "end": {
+                "row": 3,
+                "col": 14
+              },
+              "name": {
+                "start": {
+                  "row": 3,
+                  "col": 13
+                },
+                "end": {
+                  "row": 3,
+                  "col": 14
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -28097,7 +31227,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 41
+              },
+              "end": {
+                "row": 1,
+                "col": 42
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 41
+                },
+                "end": {
+                  "row": 1,
+                  "col": 42
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -28207,7 +31357,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 60
+              },
+              "end": {
+                "row": 1,
+                "col": 61
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 60
+                },
+                "end": {
+                  "row": 1,
+                  "col": 61
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -28281,7 +31451,27 @@
             "name": [
               "café"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 45
+              },
+              "end": {
+                "row": 1,
+                "col": 51
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 45
+                },
+                "end": {
+                  "row": 1,
+                  "col": 51
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -28558,7 +31748,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 46
+              },
+              "end": {
+                "row": 1,
+                "col": 47
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 46
+                },
+                "end": {
+                  "row": 1,
+                  "col": 47
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -28719,7 +31929,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 40
+              },
+              "end": {
+                "row": 1,
+                "col": 41
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 40
+                },
+                "end": {
+                  "row": 1,
+                  "col": 41
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -28810,7 +32040,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 76
+              },
+              "end": {
+                "row": 1,
+                "col": 77
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 76
+                },
+                "end": {
+                  "row": 1,
+                  "col": 77
+                }
+              }
+            }
           }
         ],
         "where": null,
@@ -28924,7 +32174,27 @@
             "name": [
               "t"
             ],
-            "alias": null
+            "alias": null,
+            "span": {
+              "start": {
+                "row": 1,
+                "col": 39
+              },
+              "end": {
+                "row": 1,
+                "col": 40
+              },
+              "name": {
+                "start": {
+                  "row": 1,
+                  "col": 39
+                },
+                "end": {
+                  "row": 1,
+                  "col": 40
+                }
+              }
+            }
           }
         ],
         "where": null,

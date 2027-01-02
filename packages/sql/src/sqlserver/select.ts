@@ -107,7 +107,8 @@ export interface Cte {
   name: string;
   columns?: string[];
   query: Query;
-  span: Span;
+  /** `name` is where the name was written. */
+  span: Span & { name?: Span };
 }
 
 /** One namespace of `WITH XMLNAMESPACES ( … )`: `'uri' AS prefix`, or `DEFAULT 'uri'` (no prefix). */
@@ -213,6 +214,8 @@ export type Query = Select | SetOperation | ParenQuery;
 export interface Alias {
   name: string;
   as?: true;
+  /** Where the name was written, without AS (set by the parser). */
+  span?: Span;
 }
 
 /** An index a hint names: by id (a number, as written) or by name (`[1]` is the index named 1). */
@@ -317,7 +320,8 @@ export type TableRef =
       alias?: Alias;
       sample?: TableSample;
       hints?: TableHints;
-      span: Span;
+      /** `name` is where the name was written (the alias has its own span). */
+      span: Span & { name?: Span };
     }
   | { kind: "variable"; name: string; alias?: Alias; span: Span }
   | { kind: "derived"; query: Query; alias: Alias; columns?: string[]; span: Span }
@@ -733,11 +737,15 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
 
   /** A table alias at the cursor: `AS name` or a bare name (never a string, never a word that continues the clause). */
   const tableAlias = (ctx: Ctx): Alias | undefined => {
-    if (eatWord(ctx, "as")) return { name: readName(ctx, "an alias"), as: true };
+    if (eatWord(ctx, "as")) {
+      const at = ctx.position();
+      return { name: readName(ctx, "an alias"), as: true, span: ctx.spanFrom(at) };
+    }
     const tok = ctx.peek();
     if (!isNameToken(tok) || (tok!.type === "ident" && NOT_TABLE_ALIAS.has(tok!.value))) return undefined;
     if (windowClauseAhead(ctx)) return undefined;
-    return { name: nameText(ctx.next()!) };
+    ctx.next();
+    return { name: nameText(tok!), span: tok!.position };
   };
 
   // --- TOP, INTO ---
@@ -881,6 +889,7 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
    * hint there is a function call, 480 on the servers).
    */
   const tableTail = (ctx: Ctx, name: string[], start: Pos): TableRef => {
+    const nameSpan = ctx.spanFrom(start);
     const systemTime = systemTimeAhead(ctx) ? readSystemTime(ctx) : undefined;
     let hints: TableHints | undefined;
     if (systemTime === undefined && legacyHintAhead(ctx)) hints = { ...legacyHint(ctx), beforeAlias: true };
@@ -908,7 +917,7 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
       ...(alias !== undefined && { alias }),
       ...(sample !== undefined && { sample }),
       ...(hints !== undefined && { hints }),
-      span: ctx.spanFrom(start),
+      span: { ...ctx.spanFrom(start), name: nameSpan },
     };
   };
 
@@ -2211,13 +2220,19 @@ export const queryRules = (deps: QueryDeps): QueryRules => {
         ctx.croak("A CTE named xmlnamespaces needs brackets: [xmlnamespaces]");
       }
       const name = readName(ctx, "a CTE name");
+      const nameSpan = ctx.spanFrom(at);
       const columns = isPunc(ctx.peek(), "(") ? nameList(ctx, "a column name") : undefined;
       expectWord(ctx, "as");
       expectPunc(ctx, "(");
       if (isWord(ctx.peek(), "with")) ctx.croak("A CTE takes no WITH of its own");
       const query = readQuery(ctx, NONE, false);
       expectPunc(ctx, ")");
-      ctes.push({ name, ...(columns !== undefined && { columns }), query, span: ctx.spanFrom(at) });
+      ctes.push({
+        name,
+        ...(columns !== undefined && { columns }),
+        query,
+        span: { ...ctx.spanFrom(at), name: nameSpan },
+      });
     } while (eatPunc(ctx, ","));
     return { ...(namespaces !== undefined && { namespaces }), ctes };
   };

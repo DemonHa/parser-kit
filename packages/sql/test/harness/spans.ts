@@ -84,11 +84,51 @@ export function spanBoundaryFailures(
         ends.add(start + offset);
       }
     }
-    for (const { kind, span } of spannedNodes(tree)) {
-      const start = offsetOf(lineStarts, span.start);
-      const end = offsetOf(lineStarts, span.end);
-      if (starts.has(start) && ends.has(end) && start < end) continue;
-      failures.push(`${JSON.stringify(source)}: ${kind} spans ${JSON.stringify(source.slice(start, end))}`);
+    failures.push(...treeSpanFailures(source, tree, starts, ends));
+  }
+  return failures;
+}
+
+/**
+ * The span failures of one parsed `tree` of `source`, given the offsets where
+ * tokens start and end: each node's span, and each of its sub-spans (a `Span`
+ * or `Span[]` member of `span` beside `start` and `end`, which locates the
+ * node's field of the same name), must start and end at token boundaries; a
+ * sub-span must also lie inside its node's span and name a field the node has.
+ */
+export function treeSpanFailures(
+  source: string,
+  tree: unknown,
+  starts: ReadonlySet<number>,
+  ends: ReadonlySet<number>,
+): string[] {
+  const failures: string[] = [];
+  const lineStarts = lineStartsOf(source);
+  const at = JSON.stringify(source);
+  for (const { kind, span, node } of spannedNodes(tree)) {
+    const start = offsetOf(lineStarts, span.start);
+    const end = offsetOf(lineStarts, span.end);
+    if (!starts.has(start) || !ends.has(end) || start >= end) {
+      failures.push(`${at}: ${kind} spans ${JSON.stringify(source.slice(start, end))}`);
+    }
+    for (const [key, value] of Object.entries(span)) {
+      if (key === "start" || key === "end") continue;
+      const members = Array.isArray(value) ? value : [value];
+      if (node[key] === undefined) failures.push(`${at}: ${kind}'s span.${key} locates no field`);
+      for (const member of members) {
+        if (!isSpan(member)) {
+          failures.push(`${at}: ${kind}'s span.${key} is not a span`);
+          continue;
+        }
+        const from = offsetOf(lineStarts, member.start);
+        const to = offsetOf(lineStarts, member.end);
+        const text = JSON.stringify(source.slice(from, to));
+        if (!starts.has(from) || !ends.has(to) || from >= to) {
+          failures.push(`${at}: ${kind}'s span.${key} spans ${text}`);
+        } else if (from < start || to > end) {
+          failures.push(`${at}: ${kind}'s span.${key} ${text} lies outside its node`);
+        }
+      }
     }
   }
   return failures;

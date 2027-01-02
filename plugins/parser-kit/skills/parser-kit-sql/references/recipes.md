@@ -7,6 +7,7 @@ Every block below is a complete module that the parser-kit repo type-checks and 
 - [Parse, and handle errors](#parse-and-handle-errors)
 - [Editor diagnostics](#editor-diagnostics)
 - [The tables a query reads](#the-tables-a-query-reads)
+- [Where names were written](#where-names-were-written)
 - [Cap the rows a query returns](#cap-the-rows-a-query-returns)
 - [A schema from CREATE TABLE statements](#a-schema-from-create-table-statements)
 - [Print and format](#print-and-format)
@@ -110,6 +111,49 @@ tablesRead("copy (select * from c) to stdout; copy d to stdout; copy e from stdi
 ```
 
 These are the tables a statement *reads*: the target of an `INSERT`, `UPDATE`, `DELETE` or `MERGE` (its `table` field), of `CREATE TABLE … AS` and of `COPY … FROM` isn't included unless the statement also reads it. Names come back as written for quoted parts and folded to lower case otherwise. A name qualified with a schema is never a CTE. This sketch drops CTE names everywhere in the input, so a CTE that shadows a real table (`WITH orders AS (SELECT * FROM orders) …`) hides that table too; track CTE scope per query if that matters.
+
+## Where names were written
+
+(unreleased) To underline a table, an alias or a column name in the source, or to rewrite one in place, read its span. Where the name is a string field, its position is a *sub-span* of the node's own `span`, named after the field (`span.name`, `span.alias`, `span.table`, `span.columns[i]`). Where the field is an object (MySQL's, SQLite's and SQL Server's aliases, SQLite's names), the object carries its own `span`. Spans are `{ row, col }` pairs, rows from 1 and columns from 0.
+
+```ts
+import type { Span } from "@parser-kit/core";
+import { mysql } from "@parser-kit/sql/mysql";
+import { postgres } from "@parser-kit/sql/postgres";
+
+/** The text `span` covers in `source`. */
+function slice(source: string, span: Span): string {
+  const lines = source.split("\n");
+  const offset = (p: Span["start"]) => lines.slice(0, p.row - 1).reduce((n, line) => n + line.length + 1, 0) + p.col;
+  return source.slice(offset(span.start), offset(span.end));
+}
+
+const sql = 'SELECT u.email FROM sales."Users" AS u';
+const [select] = postgres.parse(sql);
+if (select?.kind !== "select") throw new Error("expected a SELECT");
+const [users] = select.from ?? [];
+if (users?.kind !== "table") throw new Error("expected a table");
+slice(sql, users.span!); // → 'sales."Users" AS u'
+slice(sql, users.span!.name!); // → 'sales."Users"'
+slice(sql, users.span!.alias!); // → "u"
+
+const insert = "INSERT INTO orders (id, total) VALUES (1, 2)";
+const [stmt] = postgres.parse(insert);
+if (stmt?.kind !== "insert") throw new Error("expected an INSERT");
+slice(insert, stmt.span.table!); // → "orders"
+stmt.span.columns!.map((span) => slice(insert, span)); // → ["id", "total"]
+
+// MySQL's alias is an object with a span of its own.
+const my = "SELECT * FROM `db`.`t` AS a";
+const [query] = mysql.parse(my);
+if (query?.kind !== "query" || query.body.kind !== "select") throw new Error("expected a SELECT");
+const [t] = query.body.from ?? [];
+if (t?.kind !== "table") throw new Error("expected a table");
+slice(my, t.span.name!); // → "`db`.`t`"
+slice(my, t.alias!.span!); // → "a"
+```
+
+A sub-span is the name's own tokens, quotes included, without `ONLY`, `*` or `AS`. The members make such a node's `span` more than `{ start, end }`, so compare spans by their `start` and `end`; `stripSpans` removes them with the span. PostgreSQL's FROM items and CTEs have a `span` of their own too (unreleased).
 
 ## Cap the rows a query returns
 

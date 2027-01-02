@@ -3667,9 +3667,10 @@ describe("PostgreSQL set-operation precedence and query-level tails", () => {
     expect(union.span).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: 42 } });
     // The right-hand arm ends at its own last token, before the tail.
     expect(union.right.span).toEqual({ start: { row: 1, col: 15 }, end: { row: 1, col: 23 } });
-    // A parenthesised query keeps its start and stretches to the tail written after it.
+    // A parenthesised query spans its parentheses and the tail written after it, as a
+    // statement spans from its first token.
     const [paren] = postgres.parse("(SELECT 1) ORDER BY 1;");
-    expect(paren!.span).toEqual({ start: { row: 1, col: 1 }, end: { row: 1, col: 21 } });
+    expect(paren!.span).toEqual({ start: { row: 1, col: 0 }, end: { row: 1, col: 21 } });
   });
 
   it("rejects a repeated LIMIT, OFFSET or ORDER BY, within one tail or across parentheses", () => {
@@ -4455,6 +4456,14 @@ describe("PostgreSQL WITH … VALUES", () => {
     expect(() => postgres.parse("SELECT (WITH a AS (SELECT 1) (WITH b AS (SELECT 2) SELECT 3) LIMIT 1);")).toThrow(
       /multiple WITH clauses not allowed/,
     );
+  });
+
+  it("keeps its WITH and LIMIT checks when a WITH or parentheses move a query's span", () => {
+    expect(() => postgres.parse("WITH a AS (SELECT 1) (WITH b AS (SELECT 1) SELECT 1);")).toThrow(
+      /multiple WITH clauses not allowed/,
+    );
+    expect(() => postgres.parse("((SELECT 1 LIMIT 1)) LIMIT 2;")).toThrow(/multiple LIMIT clauses not allowed/);
+    expect(firstStmt("(WITH a AS (SELECT 1) SELECT 1) UNION SELECT 2;").left.parens).toBe(true);
   });
 
   it("puts a WITH over a set operation on the set-op node when its first arm has its own", () => {

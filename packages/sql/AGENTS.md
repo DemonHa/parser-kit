@@ -2093,8 +2093,14 @@ internals and grammar-authoring gotchas.
   R1/R2 check), `parity.ts` and `coverage.ts`. A runner returns its result
   (failures, a golden's text, or a coverage report); the test file asserts them empty and takes the
   snapshot, in that order, so a golden path is the test file's to choose.
-  `spans.ts` (`spanBoundaryFailures`, `sliceSpan`) checks that every node of
-  any dialect spans whole tokens, for `test/spans.test.ts`.
+  `spans.ts` (`spanBoundaryFailures`, `treeSpanFailures`, `sliceSpan`) checks
+  that every node of any dialect spans whole tokens, for `test/spans.test.ts`,
+  and so does every sub-span: a member of a node's `span` beside `start` and
+  `end`, named after the string field it locates (`span.name`, `span.alias`,
+  `span.table`, `span.columns[i]`), which must also lie inside its node and
+  name one of its fields. A located field that is an object (an `Alias`,
+  SQLite's `Name` / `QualifiedName`) carries its own `span` instead.
+  `test/reference-spans.test.ts` pins each dialect's located names.
   `harness.test.ts` breaks one behaviour per runner to prove it reports it.
   `harness/bounded.ts` runs a call under a `vm` timeout, which interrupts a
   synchronous loop as a vitest timeout can't, for the hang tests:

@@ -201,11 +201,15 @@ export const buildDml = (kit: DmlKit): Dml => {
     if (eatPunc(ctx, ".")) parts.push(nm(ctx, "column", what));
     return qualified(parts);
   };
-  /** `idlist`: plain names, the cursor on `(`. */
-  const idlist = (ctx: Ctx): Name[] => {
+  /** `idlist`: plain names, the cursor on `(`; `located` (INSERT's) gives each its span. */
+  const idlist = (ctx: Ctx, located = false): Name[] => {
     expectPunc(ctx, "(");
-    const names = [nm(ctx, "column", "a column name")];
-    while (eatPunc(ctx, ",")) names.push(nm(ctx, "column", "a column name"));
+    const names: Name[] = [];
+    do {
+      const at = ctx.position();
+      const name = nm(ctx, "column", "a column name");
+      names.push(located ? { ...name, span: spanFrom(at, ctx) } : name);
+    } while (eatPunc(ctx, ","));
     expectPunc(ctx, ")");
     return names;
   };
@@ -217,7 +221,17 @@ export const buildDml = (kit: DmlKit): Dml => {
     return tok.value as ConflictAction;
   };
   /** `AS nm`, the only alias form DML takes. */
-  const asAlias = (ctx: Ctx): Name | undefined => (eatWord(ctx, "as") ? nm(ctx, "column", "an alias") : undefined);
+  /** `AS nm`, with where the name was written. */
+  const asAlias = (ctx: Ctx): Name | undefined => {
+    if (!eatWord(ctx, "as")) return undefined;
+    const at = ctx.position();
+    return { ...nm(ctx, "column", "an alias"), span: spanFrom(at, ctx) };
+  };
+  /** A DML target: `fullname`, with where it was written. */
+  const target = (ctx: Ctx): QualifiedName => {
+    const at = ctx.position();
+    return { ...fullname(ctx), span: spanFrom(at, ctx) };
+  };
   const indexed = (ctx: Ctx): Indexed | undefined => {
     if (eatWord(ctx, "indexed")) {
       expectWord(ctx, "by");
@@ -299,9 +313,9 @@ export const buildDml = (kit: DmlKit): Dml => {
       or = conflict(ctx);
     }
     expectWord(ctx, "into");
-    const table = fullname(ctx);
+    const table = target(ctx);
     const alias = asAlias(ctx);
-    const columns = isPunc(ctx.peek(), "(") ? idlist(ctx) : undefined;
+    const columns = isPunc(ctx.peek(), "(") ? idlist(ctx, true) : undefined;
     let source: Insert["source"];
     if (!trigger && isWord(ctx.peek(), "default")) {
       ctx.next();
@@ -338,7 +352,7 @@ export const buildDml = (kit: DmlKit): Dml => {
   const update = (ctx: Ctx, start: Position, w: With | undefined, trigger: boolean): Update => {
     expectWord(ctx, "update");
     const or = conflict(ctx);
-    const table = fullname(ctx);
+    const table = target(ctx);
     const alias = asAlias(ctx);
     const idxStart = ctx.position();
     const idx = indexed(ctx);
@@ -365,7 +379,7 @@ export const buildDml = (kit: DmlKit): Dml => {
   const del = (ctx: Ctx, start: Position, w: With | undefined, trigger: boolean): Delete => {
     expectWord(ctx, "delete");
     expectWord(ctx, "from");
-    const table = fullname(ctx);
+    const table = target(ctx);
     const alias = asAlias(ctx);
     const idxStart = ctx.position();
     const idx = indexed(ctx);
