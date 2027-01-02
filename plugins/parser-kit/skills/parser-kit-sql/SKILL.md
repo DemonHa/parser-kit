@@ -4,7 +4,7 @@ description: "Parse, analyse, rewrite, print or format PostgreSQL, MySQL, SQLite
 license: MIT
 metadata:
   package: "@parser-kit/sql"
-  package-version: "0.7.5"
+  package-version: "0.8.0"
 ---
 
 # Using @parser-kit/sql
@@ -62,7 +62,7 @@ The full list is the README's [AST conventions](https://github.com/DemonHa/parse
 
 - **Names are `string[]`**, one element per dotted part, folded to lower case unless quoted: `MyTable` gives `["mytable"]`, `"MyTable"` gives `["MyTable"]`, `s.t` gives `["s", "t"]`. Compare against folded names. (since 0.2.0) Where a quoted word means something else to PostgreSQL, the tree marks it: a role field is a `RoleName`, a string or `{ name, quoted: true }` for a quoted `"current_user"` / `"current_role"` / `"session_user"` (a real role, not the pseudo-role), so narrow with `typeof role === "string"`; SET / SHOW / RESET carry `generic: true` for a special form's name written as a parameter (`SET "time zone" = …`), and so (since 0.3.0) do `ALTER SYSTEM` (a new `alterSystem` statement) and a routine's `RESET` option; see the README's AST conventions.
 - **Absent fields differ by age.** The original fields are always present, with `null` or `false` when the clause isn't written (`where: null`, `ifExists: false`). Fields added later are **left out** when absent, never `null`, and flags typed `?: true` are `true` or missing. Test them with `"field" in node` or `=== true`, not `!== null`.
-- **Only some nodes have spans:** statements, expressions, column definitions and constraints; (unreleased) FROM items and CTE entries too (PostgreSQL's had none), and where table names, aliases, DML targets, CTE names and INSERT columns were written, as sub-spans of a node's `span` (`span.name`, `span.alias`, `span.table`, `span.columns[i]`) or an alias object's own `span` (see the recipes' "Where names were written"). PostgreSQL's select items and ORDER BY items don't have one (MySQL's, SQLite's and SQL Server's select items do, and their aliases too in MySQL and SQLite). (unreleased) A statement that starts with `WITH` or `(` spans from that token in PostgreSQL too.
+- **Only some nodes have spans:** statements, expressions, column definitions and constraints; (since 0.8.0) FROM items and CTE entries too (PostgreSQL's had none), and where table names, aliases, DML targets, CTE names and INSERT columns were written, as sub-spans of a node's `span` (`span.name`, `span.alias`, `span.table`, `span.columns[i]`) or an alias object's own `span` (see the recipes' "Where names were written"). PostgreSQL's select items and ORDER BY items don't have one (MySQL's, SQLite's and SQL Server's select items do, and their aliases too in MySQL and SQLite). (since 0.8.0) A statement that starts with `WITH` or `(` spans from that token in PostgreSQL too.
 - **Numbers** are `{ kind: "number", value }`, plus `raw` (the literal's text) when `value` alone loses something: `1.50`, `1e2`, `007`, or values beyond 2^53. Use `raw` when it's there.
 - **Strings are decoded**: `E'\x41'` and `'A'` both give `value: "A"`.
 - **Comments are not in the AST.** `postgres.format` keeps them; `stringify` can't.
