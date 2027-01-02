@@ -194571,7 +194571,17 @@
             ],
             "alias": {
               "name": "x",
-              "as": true
+              "as": true,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
             },
             "lock": "read",
             "span": {
@@ -194627,7 +194637,17 @@
               "t"
             ],
             "alias": {
-              "name": "x"
+              "name": "x",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 15
+                }
+              }
             },
             "lock": "read",
             "span": {
@@ -194706,7 +194726,17 @@
             ],
             "alias": {
               "name": "x",
-              "as": true
+              "as": true,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 18
+                }
+              }
             },
             "lock": "read",
             "span": {
@@ -194726,7 +194756,17 @@
             ],
             "alias": {
               "name": "y",
-              "as": true
+              "as": true,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 30
+                },
+                "end": {
+                  "row": 1,
+                  "col": 31
+                }
+              }
             },
             "lock": "write",
             "span": {
@@ -194872,7 +194912,17 @@
               "t"
             ],
             "alias": {
-              "name": "local"
+              "name": "local",
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 14
+                },
+                "end": {
+                  "row": 1,
+                  "col": 19
+                }
+              }
             },
             "lock": "read",
             "span": {
@@ -194913,7 +194963,17 @@
             ],
             "alias": {
               "name": "read",
-              "as": true
+              "as": true,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 17
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                }
+              }
             },
             "lock": "read",
             "span": {
@@ -209731,7 +209791,17 @@
             ],
             "alias": {
               "name": "o",
-              "as": true
+              "as": true,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 22
+                },
+                "end": {
+                  "row": 1,
+                  "col": 23
+                }
+              }
             },
             "lock": "read local",
             "span": {
@@ -209767,7 +209837,17 @@
             ],
             "alias": {
               "name": "c",
-              "as": true
+              "as": true,
+              "span": {
+                "start": {
+                  "row": 1,
+                  "col": 68
+                },
+                "end": {
+                  "row": 1,
+                  "col": 69
+                }
+              }
             },
             "lock": "read",
             "span": {

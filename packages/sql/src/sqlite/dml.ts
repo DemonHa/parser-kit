@@ -220,8 +220,7 @@ export const buildDml = (kit: DmlKit): Dml => {
     ctx.next();
     return tok.value as ConflictAction;
   };
-  /** `AS nm`, the only alias form DML takes. */
-  /** `AS nm`, with where the name was written. */
+  /** `AS nm`, the only alias form DML takes, with where the name was written. */
   const asAlias = (ctx: Ctx): Name | undefined => {
     if (!eatWord(ctx, "as")) return undefined;
     const at = ctx.position();

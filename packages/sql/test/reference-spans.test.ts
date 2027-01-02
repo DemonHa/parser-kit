@@ -291,6 +291,13 @@ describe("MySQL reference spans", () => {
     }
   });
 
+  it("locates LOCK TABLES' aliases", () => {
+    const source = "LOCK TABLES t AS a READ, u b WRITE";
+    const [a, b] = parse(source).tables as Node[];
+    expectAt(source, a!.alias.span, "a");
+    expectAt(source, b!.alias.span, "b");
+  });
+
   it("locates a joined UPDATE's tables", () => {
     const source = "UPDATE orders o JOIN customers c ON o.cid = c.id SET o.total = c.total";
     const [o, c] = tables(parse(source));

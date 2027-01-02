@@ -747,8 +747,13 @@ export const sessionRules = (base: SessionBase): SessionRules => {
     const start = ctx.position();
     const name = readTableName(ctx);
     const node: Omit<LockedTable, "span" | "lock"> = { name };
-    if (eatWord(ctx, "as")) node.alias = { name: readName(ctx, "an alias"), as: true };
-    else if (isNameToken(ctx.peek())) node.alias = { name: nameText(ctx.next()!) };
+    if (eatWord(ctx, "as")) {
+      const at = ctx.position();
+      node.alias = { name: readName(ctx, "an alias"), as: true, span: ctx.spanFrom(at) };
+    } else if (isNameToken(ctx.peek())) {
+      const tok = ctx.next()!;
+      node.alias = { name: nameText(tok), span: tok.position };
+    }
     let lock: LockedTable["lock"];
     if (eatWord(ctx, "read")) lock = eatWord(ctx, "local") ? "read local" : "read";
     else if (eatWord(ctx, "write")) lock = "write";
