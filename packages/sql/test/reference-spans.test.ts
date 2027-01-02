@@ -126,6 +126,18 @@ describe("PostgreSQL reference spans", () => {
     ]);
   });
 
+  it("spans JSON_TABLE and XMLTABLE FROM items, with their aliases", () => {
+    const source =
+      "SELECT * FROM LATERAL JSON_TABLE(d, '$' COLUMNS (a int)) AS jt, XMLTABLE('/r' PASSING x COLUMNS a int) xt";
+    const [json, xml] = parse(source).from as Node[];
+    expect(json!.kind).toBe("jsonTable");
+    expectAt(source, json!.span, "LATERAL JSON_TABLE(d, '$' COLUMNS (a int)) AS jt");
+    expectAt(source, json!.span.alias, "jt");
+    expect(xml!.kind).toBe("xmlTable");
+    expectAt(source, xml!.span, "XMLTABLE('/r' PASSING x COLUMNS a int) xt");
+    expectAt(source, xml!.span.alias, "xt");
+  });
+
   it("starts a join over a parenthesised join at its parenthesis", () => {
     const source = "SELECT * FROM (a JOIN b ON x) JOIN c ON y";
     const [outer, inner] = all(parse(source), (node) => node.kind === "join");
